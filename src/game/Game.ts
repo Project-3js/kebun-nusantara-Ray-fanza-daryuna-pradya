@@ -1,0 +1,771 @@
+import * as THREE from 'three';
+import { AssetCache } from '../assets/AssetCache';
+import type { UiStore, ToastMessage, PromptView, PlotCardView, TutorialView } from '../app/uiStore';
+import { CameraRig } from '../camera/CameraRig';
+import { STAGE_LABELS, getCrop } from '../config/crops';
+import { AUTOSAVE_INTERVAL_MS, INTERACTION, plotLayout } from '../config/gameConfig';
+import { FERTILIZER_ITEM_ID, getItem } from '../config/items';
+import { GameClock } from '../core/clock';
+import {
+  FARM_ERROR_MESSAGES,
+  TOOLS,
+  availableSeeds,
+  isReady,
+  performAction,
+  resolveAction,
+  type ActionContext,
+  type FarmAction,
+  type Plot,
+  type ToolId,
+} from '../farming/farming';
+import { claimSeedCrate, compostCandidate, makeCompost, seedCrateAvailable } from '../farming/farmProps';
+import { cropStage, formatDuration, growthProgress, remainingMs } from '../farming/growth';
+import { PlotRenderer } from '../farming/PlotRenderer';
+import { InputManager, type InputFrame } from '../input/InputManager';
+import { InteractionSystem, type InteractionTarget } from '../interaction/InteractionSystem';
+import { countItem, summarize, usedSlots } from '../inventory/inventory';
+import { SaveManager, SaveValidationError } from '../persistence/SaveManager';
+import { sanitizeSettings } from '../persistence/schema';
+import type { ToolVisual } from '../player/characterModel';
+import { Player, type ActionAnimation } from '../player/Player';
+import { GameRenderer, resolveQuality } from '../rendering/GameRenderer';
+import {
+  TUTORIAL_STEPS,
+  currentTutorialStep,
+  recordTutorialEvent,
+  restartTutorial,
+  skipTutorial,
+  type TutorialEvent,
+} from '../tutorial/tutorial';
+import { World } from '../world/World';
+import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
+
+/** Commands the React UI may send. The UI never mutates game state directly. */
+export interface GameCommands {
+  newGame(): Promise<void>;
+  continueGame(): Promise<void>;
+  pause(): void;
+  resume(): void;
+  quitToMenu(): Promise<void>;
+  setTool(tool: ToolId): void;
+  selectSeed(cropId: string): void;
+  interact(): void;
+  setStick(x: number, y: number): void;
+  toggleBackpack(open?: boolean): void;
+  skipTutorial(): void;
+  replayTutorial(): void;
+  updateSettings(patch: Partial<GameSettings>): Promise<void>;
+  dismissToast(id: number): void;
+}
+
+const TOOL_VISUAL: Record<ToolId, ToolVisual> = { auto: 'none', hoe: 'hoe', seeds: 'seeds', can: 'can', fertilizer: 'fertilizer' };
+const ACTION_ANIMATION: Record<FarmAction, ActionAnimation> = { till: 'till', plant: 'plant', water: 'water', fertilize: 'fertilize', harvest: 'harvest' };
+const TUTORIAL_EVENT: Record<FarmAction, TutorialEvent | null> = { till: 'tilled', plant: 'planted', water: 'watered', fertilize: null, harvest: 'harvested' };
+const STAT_KEY: Record<FarmAction, keyof GameState['stats']> = { till: 'tilled', plant: 'planted', water: 'watered', fertilize: 'fertilized', harvest: 'harvested' };
+
+type Mode = 'boot' | 'menu' | 'playing' | 'paused';
+
+export class Game implements GameCommands {
+  private readonly cache = new AssetCache();
+  private readonly saves: SaveManager;
+  private readonly clock = new GameClock();
+  private renderer!: GameRenderer;
+  private world!: World;
+  private player!: Player;
+  private camera!: CameraRig;
+  private plots!: PlotRenderer;
+  private input!: InputManager;
+  private interaction!: InteractionSystem;
+
+  private state: GameState | null = null;
+  private loadedState: { state: GameState; recovered: boolean } | null = null;
+  private loadedSavedAt: number | null = null;
+  private settings: GameSettings = DEFAULT_SETTINGS;
+  private savesAvailable = true;
+  private mode: Mode = 'boot';
+
+  private rafId = 0;
+  private lastFrame = 0;
+  private elapsed = 0;
+  private hudTimer = 0;
+  private plotSyncTimer = 0;
+  private dirty = false;
+  private lastSaveAttempt = 0;
+  private saveInFlight: Promise<void> | null = null;
+  private saveAgain = false;
+  private toasts: ToastMessage[] = [];
+  private toastSeq = 0;
+  private readonly toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private backpackOpen = false;
+  private movedDistance = 0;
+  private lookAmount = 0;
+  private faceTargetId: string | null = null;
+  private faceTimer = 0;
+  private lastHintAt = 0;
+  /** An interaction pressed during an animation runs as soon as the animation ends. */
+  private queuedInteract = false;
+  private disposed = false;
+  private readonly cleanup: Array<() => void> = [];
+  private readonly menuCenter = new THREE.Vector3(0, 0, 1);
+
+  private readonly container: HTMLElement;
+  readonly store: UiStore;
+
+  constructor(container: HTMLElement, store: UiStore, saveManager?: SaveManager) {
+    this.container = container;
+    this.store = store;
+    this.saves = saveManager ?? new SaveManager();
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+
+  async boot(): Promise<void> {
+    let saveProblem: string | null = null;
+    try {
+      await this.saves.init();
+      this.settings = await this.saves.loadSettings();
+      const loaded = await this.saves.load();
+      if (loaded.status === 'ok') {
+        this.loadedState = { state: loaded.state, recovered: loaded.recoveredFromBackup };
+        this.loadedSavedAt = loaded.savedAt;
+      }
+      if (loaded.status === 'corrupted') saveProblem = 'Your saved farm could not be read, so it can’t be continued. Starting a new game will replace it.';
+    } catch (error) {
+      console.error('Save system unavailable', error);
+      this.savesAvailable = false;
+      saveProblem = 'This browser is blocking local storage, so progress can’t be saved.';
+    }
+    if (this.disposed) return;
+
+    const isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    const quality = resolveQuality(this.settings.graphicsQuality, isTouch, window.devicePixelRatio || 1);
+    try {
+      this.renderer = new GameRenderer(this.container, quality);
+    } catch (error) {
+      console.error('WebGL initialisation failed', error);
+      this.store.patch({ screen: 'error', errorMessage: 'This browser or device couldn’t start 3D graphics. Try another browser, or turn on hardware acceleration.' });
+      return;
+    }
+
+    this.world = new World(this.cache, quality.foliageDensity);
+    this.renderer.scene.add(this.world.root);
+
+    this.player = new Player(this.cache);
+    this.renderer.scene.add(this.player.object);
+
+    const slots = plotLayout();
+    this.plots = new PlotRenderer(this.cache, slots);
+    this.renderer.scene.add(this.plots.group);
+
+    const targets: InteractionTarget[] = [
+      ...slots.map((s) => ({ id: s.id, kind: 'plot' as const, x: s.x, z: s.z, reach: INTERACTION.plotReach })),
+      ...this.world.props.map((p) => ({ id: p.id, kind: p.id, x: p.x, z: p.z, reach: INTERACTION.propReach })),
+    ];
+    for (const prop of this.world.props) prop.mesh.userData.targetId = prop.id;
+    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh)]);
+
+    this.camera = new CameraRig(1);
+    this.applySettings();
+    this.input = new InputManager(this.renderer.canvas);
+    this.input.onDeviceChange = (device) => this.store.patch({ inputDevice: device });
+
+    this.observeResize();
+    this.listenLifecycle();
+
+    const preview = this.loadedState?.state;
+    if (preview) this.player.place(preview.player.x, preview.player.z, preview.player.facing, this.world.heightAt(preview.player.x, preview.player.z));
+    else {
+      const fresh = createNewGameState(0);
+      this.player.place(fresh.player.x, fresh.player.z, fresh.player.facing, 0);
+    }
+    this.plots.sync(preview?.plots ?? createNewGameState(0).plots, this.clock.now());
+
+    this.mode = 'menu';
+    this.store.patch({
+      screen: 'menu',
+      hasSave: this.loadedState !== null,
+      lastSavedAt: this.loadedSavedAt,
+      saveProblem,
+      settings: this.settings,
+      inputDevice: this.input.device,
+    });
+    this.lastFrame = performance.now();
+    this.rafId = requestAnimationFrame(this.frame);
+  }
+
+  private observeResize(): void {
+    const resize = (): void => {
+      const w = Math.max(1, this.container.clientWidth);
+      const h = Math.max(1, this.container.clientHeight);
+      this.renderer.resize(w, h);
+      this.camera.setAspect(w / h);
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(this.container);
+    this.cleanup.push(() => observer.disconnect());
+  }
+
+  private listenLifecycle(): void {
+    const onHide = (): void => {
+      if (document.visibilityState === 'hidden') void this.saveNow();
+    };
+    const onPageHide = (): void => void this.saveNow();
+    const onLost = (e: Event): void => {
+      e.preventDefault();
+      this.toast('Graphics were interrupted. They’ll come back in a moment.', 'warning');
+    };
+    const onRestored = (): void => this.toast('Graphics restored.', 'info');
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onPageHide);
+    this.renderer.canvas.addEventListener('webglcontextlost', onLost);
+    this.renderer.canvas.addEventListener('webglcontextrestored', onRestored);
+    this.cleanup.push(() => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onPageHide);
+      this.renderer.canvas.removeEventListener('webglcontextlost', onLost);
+      this.renderer.canvas.removeEventListener('webglcontextrestored', onRestored);
+    });
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    cancelAnimationFrame(this.rafId);
+    for (const t of this.toastTimers.values()) clearTimeout(t);
+    for (const fn of this.cleanup) fn();
+    this.input?.dispose();
+    this.renderer?.dispose();
+    this.cache.dispose();
+    this.saves.close();
+  }
+
+  // ---------------------------------------------------------------- frame loop
+
+  private readonly frame = (t: number): void => {
+    if (this.disposed) return;
+    this.rafId = requestAnimationFrame(this.frame);
+    const dt = Math.min(0.1, Math.max(0, (t - this.lastFrame) / 1000));
+    this.lastFrame = t;
+    this.elapsed += dt;
+    const now = this.clock.now();
+    const input = this.input.consume();
+
+    if (input.togglePause) {
+      if (this.mode === 'playing') this.pause();
+      else if (this.mode === 'paused') this.resume();
+    }
+
+    if (this.mode === 'playing' && this.state) this.updatePlaying(dt, now, input);
+    else if (this.mode === 'menu') {
+      this.camera.updateMenu(dt, this.menuCenter);
+      this.player.idle(dt);
+    } else this.player.idle(dt);
+
+    this.plotSyncTimer -= dt;
+    if (this.plotSyncTimer <= 0) {
+      this.plotSyncTimer = 0.25;
+      const plots = this.state?.plots ?? this.loadedState?.state.plots;
+      if (plots) this.plots.sync(plots, now);
+    }
+    this.plots.animate(this.elapsed);
+    this.world.update(this.elapsed);
+    this.renderer.followSun(this.player.position);
+    this.renderer.render(this.camera.camera);
+
+    if (this.mode === 'playing' || this.mode === 'paused') {
+      this.hudTimer -= dt;
+      if (this.hudTimer <= 0) {
+        this.hudTimer = 0.125;
+        this.publishHud(now);
+      }
+      if (this.dirty && now - this.lastSaveAttempt > AUTOSAVE_INTERVAL_MS) void this.saveNow();
+    }
+  };
+
+  private updatePlaying(dt: number, now: number, input: InputFrame): void {
+    const s = this.state!;
+    s.playTimeSec += dt;
+
+    if (input.toolSlot !== null) {
+      const tool = TOOLS[input.toolSlot - 1];
+      if (tool === 'seeds' && s.selectedTool === 'seeds') this.cycleSeed();
+      else if (tool) this.setTool(tool);
+    }
+    if (input.toggleBackpack) this.toggleBackpack();
+
+    this.lookAmount += Math.hypot(input.look.x, input.look.y) + Math.abs(input.zoom) * 0.2;
+    if (this.lookAmount > 140) this.tutorialEvent('camera');
+    this.camera.update(dt, this.player.position, { lookX: input.look.x, lookY: input.look.y, zoom: input.zoom }, this.world.cameraOccluders, (x, z) => this.world.heightAt(x, z));
+
+    const f = this.camera.forward();
+    const r = this.camera.right();
+    let move = { x: r.x * input.move.x + f.x * input.move.y, z: r.z * input.move.x + f.z * input.move.y };
+    const manual = Math.hypot(input.move.x, input.move.y) > 0.12;
+    if (manual) {
+      if (this.interaction.goal || this.interaction.selectedId) this.interaction.cancelAutoMove(true);
+      this.faceTargetId = null;
+      this.queuedInteract = false;
+    } else if (this.interaction.goal) {
+      const steer = this.interaction.steer(this.player.position.x, this.player.position.z, dt);
+      if (steer === 'arrived') {
+        this.faceTargetId = this.interaction.selectedId;
+        this.faceTimer = 0.45;
+        move = { x: 0, z: 0 };
+      } else if (steer === 'stuck') {
+        this.toast('Can’t find a way there. Try walking closer.', 'warning');
+        move = { x: 0, z: 0 };
+      } else if (steer) move = steer;
+    } else move = { x: 0, z: 0 };
+
+    const px = this.player.position.x;
+    const pz = this.player.position.z;
+    this.player.update(dt, move, input.run, this.world.colliders, this.world.radius, (x, z) => this.world.heightAt(x, z));
+    const stepped = Math.hypot(this.player.position.x - px, this.player.position.z - pz);
+    if (manual) {
+      this.movedDistance += stepped;
+      if (this.movedDistance > 3) this.tutorialEvent('moved');
+    }
+    if (stepped > 0.001) this.dirty = true;
+
+    if (this.faceTargetId && this.faceTimer > 0) {
+      this.faceTimer -= dt;
+      const target = this.interaction.get(this.faceTargetId);
+      if (target) this.player.faceTowards(target.x, target.z, dt);
+    }
+
+    s.player = { x: this.player.position.x, z: this.player.position.z, facing: this.player.facing };
+
+    if (input.tap) {
+      const outcome = this.interaction.handleTap(input.tap, this.camera.camera, this.player.position.x, this.player.position.z);
+      if (outcome.type === 'confirm') this.interact();
+    }
+
+    const focusId = this.interaction.updateFocus(this.player.position.x, this.player.position.z, this.player.facing);
+    const focus = this.interaction.get(focusId);
+    this.plots.setFocus(focus?.kind === 'plot' ? focus.id : null);
+
+    if (input.interact) this.interact();
+    else if (this.queuedInteract && !this.player.isBusy) {
+      this.queuedInteract = false;
+      this.interact();
+    }
+    this.plots.setGuide(this.tutorialGuidePlot(now));
+  }
+
+  // ---------------------------------------------------------------- gameplay
+
+  interact(): void {
+    if (this.mode !== 'playing' || !this.state) return;
+    if (this.player.isBusy) {
+      this.queuedInteract = true;
+      return;
+    }
+    const target = this.interaction.get(this.interaction.focusedId);
+    if (!target) {
+      const t = performance.now();
+      if (t - this.lastHintAt > 2500 && !this.interaction.goal) {
+        this.lastHintAt = t;
+        this.toast('Walk up to a plot, or tap one, to farm it.', 'info');
+      }
+      return;
+    }
+    this.player.facing = Math.atan2(target.x - this.player.position.x, target.z - this.player.position.z);
+    if (target.kind === 'plot') this.interactPlot(target.id);
+    else this.interactProp(target.kind);
+    this.publishHud(this.clock.now());
+  }
+
+  private actionContext(now: number): ActionContext {
+    const s = this.state!;
+    return { now, backpack: s.backpack, selectedSeedCropId: s.selectedSeedCropId };
+  }
+
+  private interactPlot(plotId: string): void {
+    const s = this.state!;
+    const now = this.clock.now();
+    const index = s.plots.findIndex((p) => p.id === plotId);
+    const plot = s.plots[index];
+    if (!plot) return;
+    const ctx = this.actionContext(now);
+    const plan = resolveAction(plot, s.selectedTool, ctx);
+    if (!plan.action) {
+      if (plot.state.kind === 'planted') {
+        const crop = getCrop(plot.state.cropId);
+        if (crop) this.toast(`${crop.displayName} is growing. Ready in ${formatDuration(remainingMs(plot.state.plantedAt, crop.growthDurationSec, now))}.`, 'info');
+      }
+      return;
+    }
+    if (!plan.enabled) {
+      if (plan.reason) this.toast(plan.reason, 'warning');
+      return;
+    }
+    const result = performAction(plan.action, plot, ctx);
+    if (!result.ok) {
+      this.toast(FARM_ERROR_MESSAGES[result.error], 'warning');
+      return;
+    }
+    s.plots = s.plots.map((p, i) => (i === index ? result.plot : p));
+    s.backpack = result.backpack;
+    s.stats[STAT_KEY[plan.action]] += 1;
+    this.player.setTool(TOOL_VISUAL[plan.tool ?? 'auto']);
+    this.player.playAction(ACTION_ANIMATION[plan.action]);
+    const event = TUTORIAL_EVENT[plan.action];
+    if (event) this.tutorialEvent(event);
+
+    if (result.harvest) {
+      const h = result.harvest;
+      const name = getItem(h.produceItemId)?.name.toLowerCase() ?? h.produceItemId;
+      const gains = `+${h.produceQuantity} ${name}, +${h.seedQuantity} seed${h.seedQuantity === 1 ? '' : 's'}`;
+      const prefix = h.quality === 'premium' ? 'Premium harvest! ' : h.quality === 'good' ? 'Good harvest! ' : '';
+      this.toast(`${prefix}${gains}`, 'success');
+    }
+    this.plots.sync(s.plots, now);
+    this.markDirty(true);
+  }
+
+  private interactProp(kind: 'seed-crate' | 'compost-bin'): void {
+    const s = this.state!;
+    const result = kind === 'seed-crate' ? claimSeedCrate(s.backpack) : makeCompost(s.backpack);
+    if (!result.ok) {
+      this.toast(result.message, 'info');
+      return;
+    }
+    s.backpack = result.backpack;
+    this.player.setTool('none');
+    this.player.playAction('use');
+    this.toast(result.message, 'success');
+    this.markDirty(true);
+  }
+
+  private tutorialEvent(event: TutorialEvent): void {
+    const s = this.state;
+    if (!s || s.tutorial.status !== 'active') return;
+    const before = s.tutorial;
+    s.tutorial = recordTutorialEvent(before, event);
+    if (s.tutorial !== before) {
+      this.markDirty(true);
+      if (s.tutorial.status === 'completed') this.toast('You’ve got the basics. Happy farming!', 'success');
+    }
+  }
+
+  /** Points the tutorial arrow at the plot the current step is about. */
+  private tutorialGuidePlot(now: number): string | null {
+    const s = this.state!;
+    const step = currentTutorialStep(s.tutorial);
+    if (!step) return null;
+    const want: Partial<Record<TutorialEvent, (p: Plot) => boolean>> = {
+      tilled: (p) => p.state.kind === 'wild',
+      planted: (p) => p.state.kind === 'tilled',
+      watered: (p) => p.state.kind === 'planted' && p.state.wateredAt === null && !isReady(p, now),
+      harvested: (p) => isReady(p, now),
+    };
+    const match = want[step.event];
+    if (!match) return null;
+    let best: string | null = null;
+    let bestD = Infinity;
+    for (const p of s.plots) {
+      if (!match(p)) continue;
+      const t = this.interaction.get(p.id);
+      if (!t) continue;
+      const d = Math.hypot(t.x - this.player.position.x, t.z - this.player.position.z);
+      if (d < bestD) {
+        bestD = d;
+        best = p.id;
+      }
+    }
+    // Hide the arrow over the plot already under the player's nose.
+    return best && best !== this.interaction.focusedId ? best : null;
+  }
+
+  private cycleSeed(): void {
+    const s = this.state!;
+    const seeds = availableSeeds(s.backpack);
+    if (seeds.length === 0) return;
+    const i = seeds.findIndex((c) => c.id === s.selectedSeedCropId);
+    s.selectedSeedCropId = seeds[(i + 1) % seeds.length]!.id;
+    this.markDirty();
+  }
+
+  // ---------------------------------------------------------------- HUD
+
+  private publishHud(now: number): void {
+    const s = this.state;
+    if (!s) return;
+    const focus = this.interaction.get(this.interaction.focusedId);
+    let prompt: PromptView | null = null;
+    let plotCard: PlotCardView | null = null;
+
+    if (focus?.kind === 'plot') {
+      const plot = s.plots.find((p) => p.id === focus.id)!;
+      const plan = resolveAction(plot, s.selectedTool, this.actionContext(now));
+      plotCard = this.plotCard(plot, now);
+      prompt = plan.action
+        ? { label: plan.label, tool: plan.tool, enabled: plan.enabled, ...(plan.reason ? { reason: plan.reason } : {}) }
+        : { label: 'Growing', tool: null, enabled: false, reason: plotCard.detail };
+    } else if (focus?.kind === 'seed-crate') {
+      prompt = seedCrateAvailable(s.backpack)
+        ? { label: 'Take free seeds', tool: null, enabled: true }
+        : { label: 'Seed crate', tool: null, enabled: false, reason: 'Refills when you’re nearly out of seeds.' };
+    } else if (focus?.kind === 'compost-bin') {
+      const c = compostCandidate(s.backpack);
+      prompt = c
+        ? { label: `Make compost from 4 ${c.name.toLowerCase()}`, tool: null, enabled: true }
+        : { label: 'Compost bin', tool: null, enabled: false, reason: 'Bring 4 of any one crop to make compost.' };
+    }
+
+    const backpack = summarize(s.backpack).map((stack) => {
+      const item = getItem(stack.itemId);
+      return { itemId: stack.itemId, name: item?.name ?? stack.itemId, quantity: stack.quantity, kind: item?.kind ?? 'supply', color: item?.color ?? '#888888' };
+    });
+    const seedOptions = availableSeeds(s.backpack).map((c) => ({ cropId: c.id, name: c.displayName, quantity: countItem(s.backpack, c.seed.itemId), color: c.visual.produce }));
+
+    const step = currentTutorialStep(s.tutorial);
+    const tutorial: TutorialView | null = step
+      ? { title: step.title, body: this.input.device === 'touch' ? step.touch : step.desktop, step: s.tutorial.stepIndex + 1, total: TUTORIAL_STEPS.length }
+      : null;
+
+    this.store.patch({
+      tool: s.selectedTool,
+      selectedSeedCropId: s.selectedSeedCropId,
+      seedOptions,
+      fertilizerCount: countItem(s.backpack, FERTILIZER_ITEM_ID),
+      prompt,
+      plotCard,
+      backpack,
+      backpackUsed: usedSlots(s.backpack),
+      backpackCapacity: s.backpack.capacity,
+      backpackOpen: this.backpackOpen,
+      tutorial,
+      toasts: this.toasts,
+      autoWalking: this.interaction.goal !== null,
+    });
+  }
+
+  private plotCard(plot: Plot, now: number): PlotCardView {
+    const st = plot.state;
+    if (st.kind === 'wild') return { title: 'Wild grass', detail: 'Till the soil to start farming.', progress: null, watered: null, fertilized: null, ready: false };
+    if (st.kind === 'tilled') return { title: 'Tilled soil', detail: 'Ready for seeds.', progress: null, watered: null, fertilized: null, ready: false };
+    const crop = getCrop(st.cropId);
+    if (!crop) return { title: 'Unknown crop', detail: '', progress: null, watered: null, fertilized: null, ready: false };
+    const stage = cropStage(crop, st.plantedAt, now);
+    const ready = stage === 'ready';
+    return {
+      title: crop.displayName,
+      detail: ready ? 'Ready to harvest' : `${STAGE_LABELS[stage]}, ready in ${formatDuration(remainingMs(st.plantedAt, crop.growthDurationSec, now))}`,
+      progress: growthProgress(st.plantedAt, crop.growthDurationSec, now),
+      watered: st.wateredAt !== null,
+      fertilized: st.fertilized,
+      ready,
+    };
+  }
+
+  private toast(text: string, tone: ToastMessage['tone']): void {
+    const id = ++this.toastSeq;
+    this.toasts = [...this.toasts.filter((t) => t.text !== text), { id, text, tone }].slice(-3);
+    this.store.patch({ toasts: this.toasts });
+    this.toastTimers.set(id, setTimeout(() => this.dismissToast(id), tone === 'warning' ? 4200 : 3200));
+  }
+
+  dismissToast(id: number): void {
+    const timer = this.toastTimers.get(id);
+    if (timer) clearTimeout(timer);
+    this.toastTimers.delete(id);
+    this.toasts = this.toasts.filter((t) => t.id !== id);
+    this.store.patch({ toasts: this.toasts });
+  }
+
+  // ---------------------------------------------------------------- saving
+
+  /**
+   * Marks state as changed. Changes to items or plots (`important`) are saved right away so
+   * closing the tab just after a harvest can't lose it; movement is saved periodically.
+   */
+  private markDirty(important = false): void {
+    this.dirty = true;
+    if (important) void this.saveNow();
+  }
+
+  /** Writes the current state. Requests made while a write is running coalesce into one more write. */
+  saveNow(): Promise<void> {
+    if (this.saveInFlight) {
+      this.saveAgain = true;
+      return this.saveInFlight;
+    }
+    this.saveInFlight = this.writeSave().finally(() => {
+      this.saveInFlight = null;
+      if (this.saveAgain) {
+        this.saveAgain = false;
+        void this.saveNow();
+      }
+    });
+    return this.saveInFlight;
+  }
+
+  private async writeSave(): Promise<void> {
+    if (!this.state || !this.savesAvailable) return;
+    const now = this.clock.now();
+    this.lastSaveAttempt = now;
+    this.state.lastSeenAt = this.clock.lastSeenAt;
+    const snapshot = structuredClone(this.state);
+    this.dirty = false;
+    this.store.patch({ saving: 'saving' });
+    try {
+      await this.saves.save(snapshot, now);
+      this.loadedState = { state: snapshot, recovered: false };
+      this.store.patch({ saving: 'saved', lastSavedAt: now, hasSave: true, saveProblem: null });
+    } catch (error) {
+      this.dirty = true;
+      this.store.patch({ saving: 'error' });
+      console.error('Save failed', error);
+      if (error instanceof SaveValidationError) this.toast('Your farm wasn’t saved because the data failed a safety check. Your last good save is safe.', 'warning');
+      else this.toast('Couldn’t save just now. The game will try again shortly.', 'warning');
+    }
+  }
+
+  // ---------------------------------------------------------------- commands
+
+  private enterPlaying(state: GameState): void {
+    this.clock.restore(state.lastSeenAt);
+    this.state = state;
+    this.player.place(state.player.x, state.player.z, state.player.facing, this.world.heightAt(state.player.x, state.player.z));
+    this.camera.snapBehind(this.player.position, state.player.facing);
+    this.interaction.cancelAutoMove(true);
+    this.plots.sync(state.plots, this.clock.now());
+    this.backpackOpen = false;
+    this.movedDistance = 0;
+    this.lookAmount = 0;
+    this.input.reset();
+    this.input.enabled = true;
+    this.mode = 'playing';
+    this.lastSaveAttempt = this.clock.now();
+    this.store.patch({ screen: 'playing', backpackOpen: false });
+    this.publishHud(this.clock.now());
+  }
+
+  async newGame(): Promise<void> {
+    if (this.mode !== 'menu') return;
+    const state = createNewGameState(this.clock.now());
+    this.enterPlaying(state);
+    await this.saveNow();
+  }
+
+  async continueGame(): Promise<void> {
+    if (this.mode !== 'menu' || !this.loadedState) return;
+    const { state, recovered } = this.loadedState;
+    const resumed = structuredClone(state);
+    const now = this.clock.now();
+    const before = resumed.plots.filter((p) => isReady(p, resumed.lastSeenAt)).length;
+    const after = resumed.plots.filter((p) => isReady(p, Math.max(now, resumed.lastSeenAt))).length;
+    const away = now - resumed.lastSeenAt;
+    this.enterPlaying(resumed);
+    if (recovered) this.toast('Your latest save was damaged, so the save before it was loaded.', 'warning');
+    if (this.clock.isDeviceClockBehind()) this.toast('Your device clock is behind your last visit. Crops will grow again once it catches up.', 'warning');
+    else if (away > 30_000 && after > before) {
+      const n = after - before;
+      this.toast(`Welcome back! ${n} ${n === 1 ? 'plot is' : 'plots are'} ready to harvest.`, 'success');
+    }
+  }
+
+  pause(): void {
+    if (this.mode !== 'playing') return;
+    this.mode = 'paused';
+    this.input.enabled = false;
+    this.input.reset();
+    this.store.patch({ screen: 'paused' });
+    void this.saveNow();
+  }
+
+  resume(): void {
+    if (this.mode !== 'paused') return;
+    this.mode = 'playing';
+    this.input.reset();
+    this.input.enabled = true;
+    this.store.patch({ screen: 'playing' });
+  }
+
+  async quitToMenu(): Promise<void> {
+    if (this.mode !== 'paused' && this.mode !== 'playing') return;
+    await this.saveNow();
+    this.input.enabled = false;
+    this.input.reset();
+    this.state = null;
+    this.mode = 'menu';
+    this.plots.setFocus(null);
+    this.plots.setGuide(null);
+    this.store.patch({ screen: 'menu', hasSave: this.loadedState !== null, backpackOpen: false, prompt: null, plotCard: null, tutorial: null });
+  }
+
+  setTool(tool: ToolId): void {
+    if (!this.state) return;
+    this.state.selectedTool = tool;
+    this.player.setTool(TOOL_VISUAL[tool]);
+    this.markDirty();
+    this.publishHud(this.clock.now());
+  }
+
+  selectSeed(cropId: string): void {
+    if (!this.state || !getCrop(cropId)) return;
+    this.state.selectedSeedCropId = cropId;
+    this.state.selectedTool = 'seeds';
+    this.player.setTool('seeds');
+    this.markDirty();
+    this.publishHud(this.clock.now());
+  }
+
+  setStick(x: number, y: number): void {
+    this.input.setStick(x, y);
+  }
+
+  toggleBackpack(open?: boolean): void {
+    if (!this.state) return;
+    this.backpackOpen = open ?? !this.backpackOpen;
+    if (this.backpackOpen) this.tutorialEvent('backpack');
+    this.publishHud(this.clock.now());
+  }
+
+  skipTutorial(): void {
+    if (!this.state) return;
+    this.state.tutorial = skipTutorial(this.state.tutorial);
+    this.plots.setGuide(null);
+    this.toast('Tutorial hidden. You can replay it from the pause menu.', 'info');
+    this.markDirty(true);
+    this.publishHud(this.clock.now());
+  }
+
+  replayTutorial(): void {
+    if (!this.state) return;
+    this.state.tutorial = restartTutorial();
+    this.movedDistance = 0;
+    this.lookAmount = 0;
+    this.markDirty(true);
+    this.resume();
+    this.publishHud(this.clock.now());
+  }
+
+  async updateSettings(patch: Partial<GameSettings>): Promise<void> {
+    this.settings = sanitizeSettings({ ...this.settings, ...patch });
+    this.applySettings();
+    this.store.patch({ settings: this.settings });
+    if (!this.savesAvailable) return;
+    try {
+      await this.saves.saveSettings(this.settings);
+    } catch (error) {
+      console.error('Settings save failed', error);
+    }
+  }
+
+  private applySettings(): void {
+    this.camera.sensitivity = this.settings.cameraSensitivity;
+    this.camera.invertY = this.settings.invertCameraY;
+    if (this.renderer) {
+      const isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+      const q = resolveQuality(this.settings.graphicsQuality, isTouch, window.devicePixelRatio || 1);
+      if (q.name !== this.renderer.profile.name) {
+        this.renderer.applyQuality(q);
+        const w = Math.max(1, this.container.clientWidth);
+        const h = Math.max(1, this.container.clientHeight);
+        this.renderer.resize(w, h);
+      }
+    }
+  }
+}

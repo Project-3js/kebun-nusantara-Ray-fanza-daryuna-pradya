@@ -1,0 +1,158 @@
+import * as THREE from 'three';
+import { INTERACTION } from '../config/gameConfig';
+
+export type TargetKind = 'plot' | 'seed-crate' | 'compost-bin';
+
+export interface InteractionTarget {
+  id: string;
+  kind: TargetKind;
+  x: number;
+  z: number;
+  reach: number;
+}
+
+export interface AutoMoveGoal {
+  targetId: string;
+  x: number;
+  z: number;
+}
+
+export type TapOutcome = { type: 'none' } | { type: 'select'; targetId: string; needsWalk: boolean } | { type: 'confirm'; targetId: string };
+
+/**
+ * Decides what the player is interacting with. Targets are focused by proximity and
+ * facing, or selected by tapping/clicking them. Selecting a distant target produces an
+ * auto-walk goal; manual movement cancels it.
+ */
+export class InteractionSystem {
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly byId: Map<string, InteractionTarget>;
+  focusedId: string | null = null;
+  selectedId: string | null = null;
+  goal: AutoMoveGoal | null = null;
+  private stuckTimer = 0;
+  private lastGoalDistance = Infinity;
+
+  readonly targets: readonly InteractionTarget[];
+  private readonly pickables: readonly THREE.Object3D[];
+
+  constructor(targets: readonly InteractionTarget[], pickables: readonly THREE.Object3D[]) {
+    this.targets = targets;
+    this.pickables = pickables;
+    this.byId = new Map(targets.map((t) => [t.id, t]));
+  }
+
+  get(id: string | null): InteractionTarget | undefined {
+    return id ? this.byId.get(id) : undefined;
+  }
+
+  inReach(target: InteractionTarget, px: number, pz: number): boolean {
+    return Math.hypot(target.x - px, target.z - pz) <= target.reach;
+  }
+
+  /** Raycasts the scene at a tap and returns the interaction target under it, if any. */
+  pick(ndc: { x: number; y: number }, camera: THREE.Camera): string | null {
+    this.raycaster.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), camera);
+    const hits = this.raycaster.intersectObjects(this.pickables as THREE.Object3D[], true);
+    for (const hit of hits) {
+      let o: THREE.Object3D | null = hit.object;
+      while (o) {
+        const id = o.userData.targetId as string | undefined;
+        if (id && this.byId.has(id)) return id;
+        o = o.parent;
+      }
+    }
+    return null;
+  }
+
+  handleTap(ndc: { x: number; y: number }, camera: THREE.Camera, px: number, pz: number): TapOutcome {
+    const id = this.pick(ndc, camera);
+    const target = this.get(id);
+    if (!id || !target) return { type: 'none' };
+    const near = this.inReach(target, px, pz);
+    if (near && this.focusedId === id) return { type: 'confirm', targetId: id };
+    this.selectedId = id;
+    if (near) {
+      this.goal = null;
+      return { type: 'select', targetId: id, needsWalk: false };
+    }
+    // Walk to the near edge of the target, not its centre.
+    const dx = px - target.x;
+    const dz = pz - target.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const stand = target.reach * 0.75;
+    this.goal = { targetId: id, x: target.x + (dx / d) * stand, z: target.z + (dz / d) * stand };
+    this.stuckTimer = 0;
+    this.lastGoalDistance = Infinity;
+    return { type: 'select', targetId: id, needsWalk: true };
+  }
+
+  cancelAutoMove(clearSelection = true): void {
+    this.goal = null;
+    if (clearSelection) this.selectedId = null;
+  }
+
+  /**
+   * Returns the world-space direction toward the current auto-walk goal, or null when
+   * there is no goal. Reports 'arrived' or 'stuck' when the walk ends.
+   */
+  steer(px: number, pz: number, dt: number): { x: number; z: number } | 'arrived' | 'stuck' | null {
+    if (!this.goal) return null;
+    const target = this.get(this.goal.targetId);
+    if (target && this.inReach(target, px, pz) && Math.hypot(this.goal.x - px, this.goal.z - pz) < 0.6) {
+      this.goal = null;
+      return 'arrived';
+    }
+    const dx = this.goal.x - px;
+    const dz = this.goal.z - pz;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.15) {
+      this.goal = null;
+      return 'arrived';
+    }
+    if (d < this.lastGoalDistance - 0.05) {
+      this.lastGoalDistance = d;
+      this.stuckTimer = 0;
+    } else {
+      this.stuckTimer += dt;
+      if (this.stuckTimer > INTERACTION.stuckTimeoutSec) {
+        this.goal = null;
+        this.selectedId = null;
+        return 'stuck';
+      }
+    }
+    const speed = Math.min(1, d / 0.8 + 0.35);
+    return { x: (dx / d) * speed, z: (dz / d) * speed };
+  }
+
+  /**
+   * Chooses the focused target: a selected target once it is in reach, otherwise the
+   * closest target in reach, preferring ones in front of the player.
+   */
+  updateFocus(px: number, pz: number, facing: number): string | null {
+    const selected = this.get(this.selectedId);
+    if (selected && this.inReach(selected, px, pz) && !this.goal) {
+      this.focusedId = selected.id;
+      return this.focusedId;
+    }
+    const fx = Math.sin(facing);
+    const fz = Math.cos(facing);
+    let best: string | null = null;
+    let bestScore = Infinity;
+    for (const t of this.targets) {
+      const dx = t.x - px;
+      const dz = t.z - pz;
+      const d = Math.hypot(dx, dz);
+      if (d > t.reach) continue;
+      const dot = d > 0.01 ? (dx * fx + dz * fz) / d : 1;
+      if (dot < INTERACTION.focusConeDot && d > 1.1) continue;
+      const score = d - dot * 0.8;
+      if (score < bestScore) {
+        bestScore = score;
+        best = t.id;
+      }
+    }
+    this.focusedId = best;
+    return best;
+  }
+}

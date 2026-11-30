@@ -1,0 +1,65 @@
+# Kebun Nusantara — Tropical Plantation Simulator
+
+A cozy, stylized low-poly 3D farming game set on an Indonesian tropical plantation. Built with React, Three.js and TypeScript on Vite, saving locally to IndexedDB, designed landscape-first for desktop and mobile browsers, and headed for Android and iOS packaging later.
+
+**Current phase: Phase 1 — Playable Farming Foundation.** See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
+
+## What you can do today
+
+Walk around the Tropical Lowland starting farm, till the twelve plots of the starting field, plant corn, chili or tomato, water them and add compost for bigger harvests, and harvest when they sparkle. Crops grow in real time, including while the game is closed. Spare harvest turns into compost at the compost bin, and a seed crate by the field gate gives free corn seeds whenever you run low, so you can never get stuck. A seven-step interactive tutorial teaches the basics and can be skipped or replayed.
+
+Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act, B for the backpack, 1–5 for tools (press 3 again to cycle seeds), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button.
+
+## Requirements
+
+Node.js 22 or newer and npm. A browser with WebGL 2.
+
+## Getting started
+
+```bash
+npm install
+npm run dev          # development server at http://localhost:5173
+```
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite development server with hot reload |
+| `npm run typecheck` | Strict TypeScript check of the app, tests and config |
+| `npm test` | Unit and integration tests (Vitest, fake IndexedDB) |
+| `npm run build` | Type check, then production build into `dist/` |
+| `npm run preview` | Serve the production build at http://localhost:4173 |
+| `npm run test:e2e` | Playwright end-to-end tests against the production build (run `npm run build` first) |
+| `npm run lint` | oxlint |
+
+For end-to-end tests, install a browser once with `npx playwright install chromium`. If that download is blocked, point `PW_CHROMIUM_PATH` at an existing Chromium binary.
+
+## Project layout
+
+```
+src/
+  app/          React root, UI store (game → UI bridge), context
+  ui/           React components: menu, HUD, joystick, dialogs, styles
+  game/         Game orchestrator (loop, commands, saving) and GameState
+  config/       Data: crops, items, regions, field layout, tuning
+  core/         Clock, math, RNG
+  farming/      Farming rules, growth maths, field props, crop models, plot renderer
+  inventory/    Atomic inventory containers
+  interaction/  Targeting, tap selection, auto-walk
+  input/        Unified keyboard / mouse / touch input
+  player/       Farmer model and controller
+  camera/       Hybrid follow/orbit camera
+  world/        Terrain, structures, vegetation, colliders, layout
+  rendering/    WebGL renderer, quality profiles, geometry helpers
+  assets/       Shared geometry/material cache
+  persistence/  IndexedDB save manager, schema validation, migrations
+  tutorial/     Tutorial steps and state machine
+tests/unit, tests/integration   Vitest suites
+e2e/                            Playwright suites (desktop and phone landscape)
+docs/                           Architecture, design, roadmap, decisions, testing, credits
+```
+
+## Documentation
+
+[Architecture](docs/ARCHITECTURE.md) · [Game design](docs/GAME_DESIGN.md) · [Roadmap and status](docs/DEVELOPMENT_ROADMAP.md) · [Technical decisions](docs/TECHNICAL_DECISIONS.md) · [Testing](docs/TESTING.md) · [Asset credits](docs/ASSET_CREDITS.md) · [Changelog](CHANGELOG.md)

@@ -1,0 +1,229 @@
+/**
+ * Unified input. Keyboard, mouse, touch and the on-screen controls all feed one
+ * device-independent InputFrame. Gameplay reads frames and never touches DOM events.
+ */
+
+export type InputDevice = 'desktop' | 'touch';
+
+export interface InputFrame {
+  /** Desired movement relative to the camera: x = right, y = forward. Length ≤ 1. */
+  move: { x: number; y: number };
+  run: boolean;
+  look: { x: number; y: number };
+  zoom: number;
+  interact: boolean;
+  /** A short tap or click on the game view, in normalized device coordinates. */
+  tap: { x: number; y: number } | null;
+  toolSlot: number | null;
+  togglePause: boolean;
+  toggleBackpack: boolean;
+}
+
+interface PointerTrack {
+  x: number;
+  y: number;
+  startX: number;
+  startY: number;
+  startTime: number;
+  moved: boolean;
+  type: string;
+}
+
+const TAP_MAX_MOVE = 8;
+const TAP_MAX_MS = 350;
+const TOUCH_LOOK_SCALE = 1.35;
+
+export class InputManager {
+  private readonly keys = new Set<string>();
+  private readonly pointers = new Map<number, PointerTrack>();
+  private look = { x: 0, y: 0 };
+  private zoom = 0;
+  private interact = false;
+  private tap: { x: number; y: number } | null = null;
+  private toolSlot: number | null = null;
+  private togglePause = false;
+  private toggleBackpack = false;
+  private stick = { x: 0, y: 0 };
+  private pinchDistance: number | null = null;
+  private readonly cleanup: Array<() => void> = [];
+  device: InputDevice;
+  onDeviceChange: ((device: InputDevice) => void) | null = null;
+  /** Gameplay input is ignored while menus are open. */
+  enabled = false;
+
+  private readonly element: HTMLElement;
+
+  constructor(element: HTMLElement) {
+    this.element = element;
+    this.device = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'desktop';
+    this.listen(window, 'keydown', (e) => this.onKeyDown(e as KeyboardEvent));
+    this.listen(window, 'keyup', (e) => this.keys.delete((e as KeyboardEvent).code));
+    this.listen(window, 'blur', () => this.reset());
+    this.listen(element, 'pointerdown', (e) => this.onPointerDown(e as PointerEvent));
+    this.listen(element, 'pointermove', (e) => this.onPointerMove(e as PointerEvent));
+    this.listen(element, 'pointerup', (e) => this.onPointerUp(e as PointerEvent));
+    this.listen(element, 'pointercancel', (e) => this.onPointerUp(e as PointerEvent, true));
+    this.listen(element, 'wheel', (e) => this.onWheel(e as WheelEvent), { passive: false });
+    this.listen(element, 'contextmenu', (e) => e.preventDefault());
+  }
+
+  private listen(target: EventTarget, type: string, fn: (e: Event) => void, options?: AddEventListenerOptions): void {
+    target.addEventListener(type, fn, options);
+    this.cleanup.push(() => target.removeEventListener(type, fn, options));
+  }
+
+  private setDevice(device: InputDevice): void {
+    if (device === this.device) return;
+    this.device = device;
+    this.onDeviceChange?.(device);
+  }
+
+  private onKeyDown(e: KeyboardEvent): void {
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    this.setDevice('desktop');
+    if (e.code === 'Escape') {
+      this.togglePause = true;
+      return;
+    }
+    if (!this.enabled) return;
+    if (e.repeat && (e.code === 'KeyE' || e.code === 'KeyB' || e.code === 'KeyI')) return;
+    this.keys.add(e.code);
+    if (e.code === 'KeyE') {
+      this.interact = true;
+      e.preventDefault();
+    }
+    if (e.code === 'KeyB' || e.code === 'KeyI') this.toggleBackpack = true;
+    const digit = /^Digit([1-5])$/.exec(e.code);
+    if (digit) this.toolSlot = Number(digit[1]);
+    if (e.code.startsWith('Arrow')) e.preventDefault();
+  }
+
+  private onPointerDown(e: PointerEvent): void {
+    if (e.pointerType === 'touch') this.setDevice('touch');
+    this.element.setPointerCapture?.(e.pointerId);
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, startTime: performance.now(), moved: false, type: e.pointerType });
+    if (this.pointers.size === 2) this.pinchDistance = this.currentPinchDistance();
+  }
+
+  private onPointerMove(e: PointerEvent): void {
+    const p = this.pointers.get(e.pointerId);
+    if (!p) {
+      if (e.pointerType === 'mouse') this.setDevice('desktop');
+      return;
+    }
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (Math.hypot(p.x - p.startX, p.y - p.startY) > TAP_MAX_MOVE) p.moved = true;
+    if (!this.enabled) return;
+    if (this.pointers.size >= 2) {
+      const d = this.currentPinchDistance();
+      if (this.pinchDistance !== null && d !== null) this.zoom -= (d - this.pinchDistance) * 2.2;
+      this.pinchDistance = d;
+      return;
+    }
+    if (p.moved) {
+      const scale = p.type === 'touch' ? TOUCH_LOOK_SCALE : 1;
+      this.look.x += dx * scale;
+      this.look.y += dy * scale;
+    }
+  }
+
+  private onPointerUp(e: PointerEvent, cancelled = false): void {
+    const p = this.pointers.get(e.pointerId);
+    this.pointers.delete(e.pointerId);
+    if (this.pointers.size < 2) this.pinchDistance = null;
+    if (!p || cancelled || !this.enabled) return;
+    const isTap = !p.moved && performance.now() - p.startTime < TAP_MAX_MS && (p.type !== 'mouse' || e.button === 0);
+    if (isTap && this.pointers.size === 0) {
+      const rect = this.element.getBoundingClientRect();
+      this.tap = {
+        x: ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        y: -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      };
+    }
+  }
+
+  private onWheel(e: WheelEvent): void {
+    e.preventDefault();
+    if (!this.enabled) return;
+    this.zoom += e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+  }
+
+  private currentPinchDistance(): number | null {
+    const [a, b] = [...this.pointers.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null;
+  }
+
+  /** Called by the on-screen joystick. Values are clamped to the unit circle. */
+  setStick(x: number, y: number): void {
+    const len = Math.hypot(x, y);
+    this.stick = len > 1 ? { x: x / len, y: y / len } : { x, y };
+    if (len > 0) this.setDevice('touch');
+  }
+
+  pressInteract(): void {
+    if (this.enabled) this.interact = true;
+  }
+
+  reset(): void {
+    this.keys.clear();
+    this.pointers.clear();
+    this.pinchDistance = null;
+    this.stick = { x: 0, y: 0 };
+    this.look = { x: 0, y: 0 };
+    this.zoom = 0;
+    this.interact = false;
+    this.tap = null;
+  }
+
+  /** Returns everything that happened since the last call and clears one-shot input. */
+  consume(): InputFrame {
+    let mx = 0;
+    let my = 0;
+    if (this.enabled) {
+      const k = this.keys;
+      if (k.has('KeyW') || k.has('ArrowUp')) my += 1;
+      if (k.has('KeyS') || k.has('ArrowDown')) my -= 1;
+      if (k.has('KeyD') || k.has('ArrowRight')) mx += 1;
+      if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
+      const len = Math.hypot(mx, my);
+      if (len > 1) {
+        mx /= len;
+        my /= len;
+      }
+      if (len === 0) {
+        mx = this.stick.x;
+        my = this.stick.y;
+      }
+    }
+    const stickRun = Math.hypot(this.stick.x, this.stick.y) > 0.92;
+    const frame: InputFrame = {
+      move: { x: mx, y: my },
+      run: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || stickRun,
+      look: this.look,
+      zoom: this.zoom,
+      interact: this.interact,
+      tap: this.tap,
+      toolSlot: this.toolSlot,
+      togglePause: this.togglePause,
+      toggleBackpack: this.toggleBackpack,
+    };
+    this.look = { x: 0, y: 0 };
+    this.zoom = 0;
+    this.interact = false;
+    this.tap = null;
+    this.toolSlot = null;
+    this.togglePause = false;
+    this.toggleBackpack = false;
+    return frame;
+  }
+
+  dispose(): void {
+    for (const fn of this.cleanup) fn();
+    this.cleanup.length = 0;
+  }
+}

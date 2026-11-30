@@ -1,0 +1,111 @@
+import type { ReactElement, SVGProps } from 'react';
+import type { ToolId } from '../farming/farming';
+
+/** Original line icons drawn for this game. */
+
+type IconProps = SVGProps<SVGSVGElement> & { size?: number };
+
+function Svg({ size = 24, children, ...rest }: IconProps & { children: ReactElement | ReactElement[] }): ReactElement {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}>
+      {children}
+    </svg>
+  );
+}
+
+export const AutoIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M11 3.5l1.6 4.4 4.4 1.6-4.4 1.6L11 15.5l-1.6-4.4L5 9.5l4.4-1.6z" />
+    <path d="M18 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
+  </Svg>
+);
+
+export const HoeIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M4 20L15.5 8.5" />
+    <path d="M13 4.5c2.2-.6 4.6.3 6.5 2.5l-3.2 3.2" />
+  </Svg>
+);
+
+export const SeedIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M12 20.5v-8" />
+    <path d="M12 12.5c0-3.6 2.3-5.8 6.5-5.8 0 3.6-2.3 5.8-6.5 5.8z" />
+    <path d="M12 14.5c0-2.8-1.9-4.5-5.2-4.5 0 2.8 1.9 4.5 5.2 4.5z" />
+  </Svg>
+);
+
+export const CanIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M4.5 10.5h9.5v7.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2z" />
+    <path d="M14 13l5.5-4.5" />
+    <path d="M7 10.5V9a3 3 0 0 1 3-3h.5a3 3 0 0 1 3 3v1.5" />
+    <path d="M20.5 12.5v.5M19 15v.5" />
+  </Svg>
+);
+
+export const CompostIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M6.5 8h11l1 12h-13z" />
+    <path d="M9 8l.8-3.5h4.4L15 8" />
+    <path d="M12 17.5c0-2.2 1.3-3.6 3.6-3.6 0 2.2-1.3 3.6-3.6 3.6z" />
+  </Svg>
+);
+
+export const BackpackIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M5.5 10a4.5 4.5 0 0 1 4.5-4.5h4a4.5 4.5 0 0 1 4.5 4.5v9a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19z" />
+    <path d="M9 5.5V4.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 4.5v1" />
+    <path d="M9 13h6v4H9z" />
+  </Svg>
+);
+
+export const PauseIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M9 5.5v13M15 5.5v13" />
+  </Svg>
+);
+
+export const CloseIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Svg>
+);
+
+export const DropIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M12 3.5c3.2 4 5 6.9 5 9.3a5 5 0 0 1-10 0c0-2.4 1.8-5.3 5-9.3z" />
+  </Svg>
+);
+
+export const RotateIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <rect x="7" y="3" width="10" height="18" rx="2" />
+    <path d="M3 13a9 9 0 0 0 6 7.5M21 11a9 9 0 0 0-6-7.5" />
+  </Svg>
+);
+
+export const HandIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M8 12V6.5a1.5 1.5 0 0 1 3 0V11" />
+    <path d="M11 10.5V5a1.5 1.5 0 0 1 3 0v5.5" />
+    <path d="M14 10.5V6.5a1.5 1.5 0 0 1 3 0v6.5a7 7 0 0 1-7 7h-.5a6 6 0 0 1-4.6-2.2L3.8 15a1.6 1.6 0 0 1 2.4-2.1L8 14.5" />
+  </Svg>
+);
+
+export function ToolIcon({ tool, size }: { tool: ToolId | null; size?: number }): ReactElement {
+  const props = size ? { size } : {};
+  switch (tool) {
+    case 'hoe':
+      return <HoeIcon {...props} />;
+    case 'seeds':
+      return <SeedIcon {...props} />;
+    case 'can':
+      return <CanIcon {...props} />;
+    case 'fertilizer':
+      return <CompostIcon {...props} />;
+    case 'auto':
+    case null:
+      return <HandIcon {...props} />;
+  }
+}

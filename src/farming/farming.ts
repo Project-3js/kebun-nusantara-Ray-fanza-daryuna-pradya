@@ -1,0 +1,231 @@
+import { CROPS, getCrop, type CropDefinition } from '../config/crops';
+import { FERTILIZER_ITEM_ID } from '../config/items';
+import { applyDeltas, countItem, type Container } from '../inventory/inventory';
+import { growthProgress, harvestOutcome, type HarvestOutcome } from './growth';
+
+/**
+ * Pure farming rules. Each action validates the plot and the backpack, then returns new
+ * plot and backpack values together, or an error with nothing changed.
+ */
+
+export type PlotState =
+  | { kind: 'wild' }
+  | { kind: 'tilled' }
+  | { kind: 'planted'; cropId: string; plantedAt: number; wateredAt: number | null; fertilized: boolean };
+
+export interface Plot {
+  id: string;
+  state: PlotState;
+}
+
+export type FarmAction = 'till' | 'plant' | 'water' | 'fertilize' | 'harvest';
+export type ToolId = 'auto' | 'hoe' | 'seeds' | 'can' | 'fertilizer';
+
+export const TOOLS: readonly ToolId[] = ['auto', 'hoe', 'seeds', 'can', 'fertilizer'];
+
+export const ACTION_TOOL: Record<FarmAction, ToolId> = {
+  till: 'hoe',
+  plant: 'seeds',
+  water: 'can',
+  fertilize: 'fertilizer',
+  harvest: 'auto',
+};
+
+const TOOL_ACTION: Partial<Record<ToolId, FarmAction>> = {
+  hoe: 'till',
+  seeds: 'plant',
+  can: 'water',
+  fertilizer: 'fertilize',
+};
+
+export type FarmError =
+  | 'invalid-state'
+  | 'unknown-crop'
+  | 'no-seeds'
+  | 'no-fertilizer'
+  | 'already-watered'
+  | 'already-fertilized'
+  | 'not-ready'
+  | 'crop-ready'
+  | 'backpack-full';
+
+export type FarmResult =
+  | { ok: true; plot: Plot; backpack: Container; harvest?: HarvestOutcome }
+  | { ok: false; error: FarmError };
+
+export function isReady(plot: Plot, now: number): boolean {
+  if (plot.state.kind !== 'planted') return false;
+  const crop = getCrop(plot.state.cropId);
+  return crop !== undefined && growthProgress(plot.state.plantedAt, crop.growthDurationSec, now) >= 1;
+}
+
+export function tillPlot(plot: Plot, backpack: Container): FarmResult {
+  if (plot.state.kind !== 'wild') return { ok: false, error: 'invalid-state' };
+  return { ok: true, plot: { id: plot.id, state: { kind: 'tilled' } }, backpack };
+}
+
+export function plantPlot(plot: Plot, backpack: Container, cropId: string, now: number): FarmResult {
+  if (plot.state.kind !== 'tilled') return { ok: false, error: 'invalid-state' };
+  const crop = getCrop(cropId);
+  if (!crop || crop.plotType !== 'field') return { ok: false, error: 'unknown-crop' };
+  const spent = applyDeltas(backpack, [{ itemId: crop.seed.itemId, delta: -crop.seed.quantity }]);
+  if (!spent.ok) return { ok: false, error: 'no-seeds' };
+  return {
+    ok: true,
+    plot: { id: plot.id, state: { kind: 'planted', cropId, plantedAt: now, wateredAt: null, fertilized: false } },
+    backpack: spent.container,
+  };
+}
+
+export function waterPlot(plot: Plot, backpack: Container, now: number): FarmResult {
+  const s = plot.state;
+  if (s.kind !== 'planted') return { ok: false, error: 'invalid-state' };
+  if (isReady(plot, now)) return { ok: false, error: 'crop-ready' };
+  if (s.wateredAt !== null) return { ok: false, error: 'already-watered' };
+  return { ok: true, plot: { id: plot.id, state: { ...s, wateredAt: now } }, backpack };
+}
+
+export function fertilizePlot(plot: Plot, backpack: Container, now: number): FarmResult {
+  const s = plot.state;
+  if (s.kind !== 'planted') return { ok: false, error: 'invalid-state' };
+  if (isReady(plot, now)) return { ok: false, error: 'crop-ready' };
+  if (s.fertilized) return { ok: false, error: 'already-fertilized' };
+  const spent = applyDeltas(backpack, [{ itemId: FERTILIZER_ITEM_ID, delta: -1 }]);
+  if (!spent.ok) return { ok: false, error: 'no-fertilizer' };
+  return { ok: true, plot: { id: plot.id, state: { ...s, fertilized: true } }, backpack: spent.container };
+}
+
+export function harvestPlot(plot: Plot, backpack: Container, now: number): FarmResult {
+  const s = plot.state;
+  if (s.kind !== 'planted') return { ok: false, error: 'invalid-state' };
+  const crop = getCrop(s.cropId);
+  if (!crop) return { ok: false, error: 'unknown-crop' };
+  if (!isReady(plot, now)) return { ok: false, error: 'not-ready' };
+  const outcome = harvestOutcome(crop, { watered: s.wateredAt !== null, fertilized: s.fertilized });
+  const stored = applyDeltas(backpack, [
+    { itemId: outcome.produceItemId, delta: outcome.produceQuantity },
+    { itemId: outcome.seedItemId, delta: outcome.seedQuantity },
+  ]);
+  // A full backpack blocks the harvest; the crop stays ready in the field, nothing is lost.
+  if (!stored.ok) return { ok: false, error: 'backpack-full' };
+  return { ok: true, plot: { id: plot.id, state: { kind: 'tilled' } }, backpack: stored.container, harvest: outcome };
+}
+
+export interface ActionContext {
+  now: number;
+  backpack: Container;
+  selectedSeedCropId: string | null;
+}
+
+export function performAction(action: FarmAction, plot: Plot, ctx: ActionContext): FarmResult {
+  switch (action) {
+    case 'till':
+      return tillPlot(plot, ctx.backpack);
+    case 'plant': {
+      const seed = chooseSeed(ctx.backpack, ctx.selectedSeedCropId);
+      if (!seed) return { ok: false, error: 'no-seeds' };
+      return plantPlot(plot, ctx.backpack, seed.id, ctx.now);
+    }
+    case 'water':
+      return waterPlot(plot, ctx.backpack, ctx.now);
+    case 'fertilize':
+      return fertilizePlot(plot, ctx.backpack, ctx.now);
+    case 'harvest':
+      return harvestPlot(plot, ctx.backpack, ctx.now);
+  }
+}
+
+/** Field crops the player currently holds seeds for, in catalog order. */
+export function availableSeeds(backpack: Container): CropDefinition[] {
+  return CROPS.filter((c) => c.plotType === 'field' && countItem(backpack, c.seed.itemId) >= c.seed.quantity);
+}
+
+/** The preferred seed if the player has it, otherwise the first seed they do have. */
+export function chooseSeed(backpack: Container, preferredCropId: string | null): CropDefinition | null {
+  const seeds = availableSeeds(backpack);
+  return seeds.find((c) => c.id === preferredCropId) ?? seeds[0] ?? null;
+}
+
+export interface ActionPlan {
+  action: FarmAction | null;
+  tool: ToolId | null;
+  label: string;
+  enabled: boolean;
+  /** Why an action is unavailable, shown to the player. */
+  reason?: string;
+}
+
+function canPerformWithTool(plot: Plot, tool: ToolId, now: number): boolean {
+  const s = plot.state;
+  switch (tool) {
+    case 'hoe':
+      return s.kind === 'wild';
+    case 'seeds':
+      return s.kind === 'tilled';
+    case 'can':
+      return s.kind === 'planted' && s.wateredAt === null && !isReady(plot, now);
+    case 'fertilizer':
+      return s.kind === 'planted' && !s.fertilized && !isReady(plot, now);
+    case 'auto':
+      return false;
+  }
+}
+
+function planFor(action: FarmAction, plot: Plot, ctx: ActionContext): ActionPlan {
+  const tool = ACTION_TOOL[action];
+  switch (action) {
+    case 'till':
+      return { action, tool, label: 'Till soil', enabled: true };
+    case 'plant': {
+      const seed = chooseSeed(ctx.backpack, ctx.selectedSeedCropId);
+      if (!seed) return { action, tool, label: 'Plant', enabled: false, reason: 'You’re out of seeds. The seed crate by the gate has free corn seeds.' };
+      return { action, tool, label: `Plant ${seed.displayName.toLowerCase()}`, enabled: true };
+    }
+    case 'water':
+      return { action, tool, label: 'Water', enabled: true };
+    case 'fertilize': {
+      const has = countItem(ctx.backpack, FERTILIZER_ITEM_ID) > 0;
+      return has
+        ? { action, tool, label: 'Add compost', enabled: true }
+        : { action, tool, label: 'Add compost', enabled: false, reason: 'You have no compost. Turn spare harvest into compost at the bin.' };
+    }
+    case 'harvest': {
+      const cropId = plot.state.kind === 'planted' ? plot.state.cropId : '';
+      const name = getCrop(cropId)?.displayName.toLowerCase() ?? 'crop';
+      return { action, tool, label: `Harvest ${name}`, enabled: true };
+    }
+  }
+}
+
+/** The next sensible step for a plot, used by the Auto tool and as a fallback. */
+export function recommendAction(plot: Plot, ctx: ActionContext): ActionPlan {
+  const s = plot.state;
+  if (s.kind === 'wild') return planFor('till', plot, ctx);
+  if (s.kind === 'tilled') return planFor('plant', plot, ctx);
+  if (isReady(plot, ctx.now)) return planFor('harvest', plot, ctx);
+  if (s.wateredAt === null) return planFor('water', plot, ctx);
+  if (!s.fertilized && countItem(ctx.backpack, FERTILIZER_ITEM_ID) > 0) return planFor('fertilize', plot, ctx);
+  return { action: null, tool: null, label: 'Growing', enabled: false };
+}
+
+/**
+ * Hybrid tool selection: a manually chosen tool is used when it makes sense for the plot,
+ * otherwise the recommended action is offered (and the tool switches on use).
+ */
+export function resolveAction(plot: Plot, selectedTool: ToolId, ctx: ActionContext): ActionPlan {
+  const manual = TOOL_ACTION[selectedTool];
+  if (manual && canPerformWithTool(plot, selectedTool, ctx.now)) return planFor(manual, plot, ctx);
+  return recommendAction(plot, ctx);
+}
+
+export const FARM_ERROR_MESSAGES: Record<FarmError, string> = {
+  'invalid-state': 'That doesn’t work on this plot right now.',
+  'unknown-crop': 'That seed can’t grow in this field.',
+  'no-seeds': 'You’re out of seeds. The seed crate by the gate has free corn seeds.',
+  'no-fertilizer': 'You have no compost. Turn spare harvest into compost at the bin.',
+  'already-watered': 'Already watered. One watering per crop is all it needs.',
+  'already-fertilized': 'This crop already has compost.',
+  'not-ready': 'Not ready yet. It keeps growing even while you’re away.',
+  'crop-ready': 'This crop is ready. Harvest it instead.',
+  'backpack-full': 'Your backpack is full. Make compost from spare harvest to free up space.',
+};

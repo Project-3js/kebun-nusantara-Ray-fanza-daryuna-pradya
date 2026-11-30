@@ -1,0 +1,100 @@
+import { expect, test } from '@playwright/test';
+import { openMenuOnLowQuality, startNewGame, watchErrors } from './helpers';
+
+test.skip(({ isMobile }) => isMobile, 'desktop-only flow');
+
+/** Runs in the page: reads the main save straight from IndexedDB and counts corn. */
+function readSavedCorn(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('kebun-nusantara');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const get = open.result.transaction('saves', 'readonly').objectStore('saves').get('main');
+      get.onsuccess = () => {
+        const stacks = (get.result?.data?.backpack?.stacks ?? []) as Array<{ itemId: string; quantity: number }>;
+        open.result.close();
+        resolve(stacks.filter((s) => s.itemId === 'corn').reduce((n, s) => n + s.quantity, 0));
+      };
+      get.onerror = () => reject(get.error);
+    };
+  });
+}
+
+test('title screen: Continue is disabled when there is no save', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openMenuOnLowQuality(page);
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'New game' })).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('farming loop: till, plant, water, grow while time passes, harvest, and keep it after reload', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startNewGame(page);
+  const prompt = page.locator('.prompt');
+
+  await expect(prompt).toContainText('Till soil');
+  await page.keyboard.press('KeyE');
+  await expect(prompt).toContainText('Plant corn');
+  await page.keyboard.press('KeyE');
+  await expect(prompt).toContainText('Water');
+  await page.keyboard.press('KeyE');
+  await expect(prompt).toContainText('Add compost');
+  await expect(page.getByLabel('Plot details')).toContainText('Watered');
+  await expect(page.getByRole('button', { name: 'Seeds: Corn' })).toContainText('5');
+
+  // Corn needs 90 seconds of real time. Move the page's wall clock two minutes ahead,
+  // exactly as if the player had waited (or closed the game and come back).
+  const pageNow = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(new Date(pageNow + 120_000));
+  await expect(prompt).toContainText('Harvest corn');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.toast')).toContainText('Good harvest! +3 corn, +1 seed');
+  await expect(prompt).toContainText('Plant corn');
+
+  await page.keyboard.press('KeyB');
+  const backpack = page.getByRole('complementary', { name: 'Backpack' });
+  await expect(backpack.locator('.item', { hasText: /^Corn\s*3$/ })).toBeVisible();
+  await expect(backpack.locator('.item', { hasText: 'Corn seeds' })).toContainText('6');
+
+  // Confirm the harvest reached IndexedDB before reloading.
+  await expect.poll(() => page.evaluate(readSavedCorn)).toBe(3);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.keyboard.press('KeyB');
+  await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: /^Corn\s*3$/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('movement, camera and tutorial: WASD walking and mouse-drag looking advance the tutorial', async ({ page }) => {
+  const errors = watchErrors(page);
+  await startNewGame(page);
+  const tutorial = page.getByLabel('Tutorial');
+  await expect(tutorial).toContainText('Take a walk');
+  await page.keyboard.down('KeyS');
+  await expect(tutorial).toContainText('Look around', { timeout: 40_000 });
+  await page.keyboard.up('KeyS');
+
+  // Drag across the 3D view to orbit the camera.
+  await page.mouse.move(640, 330);
+  await page.mouse.down();
+  await page.mouse.move(940, 300, { steps: 12 });
+  await page.mouse.up();
+  await expect(tutorial).toContainText('Prepare the soil', { timeout: 40_000 });
+
+  await page.getByRole('button', { name: 'Skip tutorial' }).click();
+  await expect(tutorial).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('new game asks before replacing an existing farm', async ({ page }) => {
+  await startNewGame(page);
+  await expect(page.locator('.save-dot--saved')).toBeVisible();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Save and return to title' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await expect(page.getByRole('dialog', { name: 'Start a new farm?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Keep my farm' }).click();
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+});

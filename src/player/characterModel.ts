@@ -1,0 +1,131 @@
+import * as THREE from 'three';
+import type { AssetCache } from '../assets/AssetCache';
+import { mergeParts, paint } from '../rendering/geometry';
+
+/**
+ * A stylized farmer in a woven caping hat, built from primitives so it can be swapped for
+ * a rigged GLB later. Limbs are separate pivots so they can be animated procedurally.
+ */
+
+const SKIN = '#c68b59';
+const SHIRT = '#2f5d7c';
+const SHIRT_TRIM = '#e9d9b0';
+const SARONG = '#7a3f2a';
+const SARONG_STRIPE = '#c78a3a';
+const STRAW = '#ddb86b';
+const STRAW_DARK = '#b08a45';
+const DARK = '#3a2a1c';
+
+export type ToolVisual = 'none' | 'hoe' | 'can' | 'seeds' | 'fertilizer';
+
+export interface CharacterRig {
+  root: THREE.Group;
+  body: THREE.Group;
+  torso: THREE.Mesh;
+  head: THREE.Group;
+  armL: THREE.Group;
+  armR: THREE.Group;
+  legL: THREE.Group;
+  legR: THREE.Group;
+  toolSocket: THREE.Group;
+  tools: Record<Exclude<ToolVisual, 'none'>, THREE.Mesh>;
+}
+
+function limb(cache: AssetCache, key: string, build: () => THREE.BufferGeometry, x: number, y: number): THREE.Group {
+  const pivot = new THREE.Group();
+  pivot.position.set(x, y, 0);
+  const mesh = new THREE.Mesh(cache.geometry(key, build), cache.lowPoly);
+  mesh.castShadow = true;
+  pivot.add(mesh);
+  return pivot;
+}
+
+export function buildCharacter(cache: AssetCache): CharacterRig {
+  const mat = cache.lowPoly;
+  const root = new THREE.Group();
+  root.name = 'player';
+  const body = new THREE.Group();
+  root.add(body);
+
+  const legGeo = (): THREE.BufferGeometry => mergeParts([
+    paint(new THREE.CylinderGeometry(0.1, 0.09, 0.55, 6), SARONG, { position: [0, -0.28, 0] }),
+    paint(new THREE.BoxGeometry(0.15, 0.08, 0.24), DARK, { position: [0, -0.58, 0.04] }),
+  ]);
+  const legL = limb(cache, 'char:leg', legGeo, -0.12, 0.62);
+  const legR = limb(cache, 'char:leg', legGeo, 0.12, 0.62);
+  root.add(legL, legR);
+
+  const torso = new THREE.Mesh(cache.geometry('char:torso', () => mergeParts([
+    paint(new THREE.CylinderGeometry(0.26, 0.24, 0.32, 8), SARONG, { position: [0, 0.68, 0] }),
+    paint(new THREE.CylinderGeometry(0.265, 0.265, 0.06, 8), SARONG_STRIPE, { position: [0, 0.72, 0] }),
+    paint(new THREE.CylinderGeometry(0.22, 0.27, 0.5, 8), SHIRT, { position: [0, 1.06, 0] }),
+    paint(new THREE.CylinderGeometry(0.12, 0.14, 0.06, 8), SHIRT_TRIM, { position: [0, 1.33, 0.02] }),
+    paint(new THREE.BoxGeometry(0.06, 0.32, 0.02), SHIRT_TRIM, { position: [0, 1.1, 0.25] }),
+  ])), mat);
+  torso.castShadow = true;
+  body.add(torso);
+
+  const head = new THREE.Group();
+  head.position.set(0, 1.42, 0);
+  const headMesh = new THREE.Mesh(cache.geometry('char:head', () => mergeParts([
+    paint(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 6), SKIN, { position: [0, 0.02, 0] }),
+    paint(new THREE.IcosahedronGeometry(0.19, 1), SKIN, { position: [0, 0.2, 0], scale: [1, 1.05, 0.95] }),
+    paint(new THREE.SphereGeometry(0.025, 4, 3), DARK, { position: [-0.07, 0.22, 0.17] }),
+    paint(new THREE.SphereGeometry(0.025, 4, 3), DARK, { position: [0.07, 0.22, 0.17] }),
+    paint(new THREE.BoxGeometry(0.08, 0.015, 0.02), '#8a4a3a', { position: [0, 0.13, 0.175] }),
+    paint(new THREE.IcosahedronGeometry(0.17, 0), DARK, { position: [0, 0.3, -0.04], scale: [1.05, 0.55, 1] }),
+    // Caping: the wide conical farmer's hat.
+    paint(new THREE.ConeGeometry(0.62, 0.3, 14, 1, true), STRAW, { position: [0, 0.47, 0] }),
+    paint(new THREE.ConeGeometry(0.2, 0.1, 10), STRAW_DARK, { position: [0, 0.58, 0] }),
+    paint(new THREE.TorusGeometry(0.42, 0.012, 3, 16), STRAW_DARK, { position: [0, 0.405, 0], rotation: [Math.PI / 2, 0, 0] }),
+    paint(new THREE.TorusGeometry(0.24, 0.012, 3, 14), STRAW_DARK, { position: [0, 0.505, 0], rotation: [Math.PI / 2, 0, 0] }),
+  ])), mat);
+  headMesh.castShadow = true;
+  head.add(headMesh);
+  body.add(head);
+
+  const armGeo = (): THREE.BufferGeometry => mergeParts([
+    paint(new THREE.CylinderGeometry(0.075, 0.07, 0.3, 6), SHIRT, { position: [0, -0.15, 0] }),
+    paint(new THREE.CylinderGeometry(0.06, 0.055, 0.26, 6), SKIN, { position: [0, -0.42, 0] }),
+    paint(new THREE.IcosahedronGeometry(0.065, 0), SKIN, { position: [0, -0.58, 0] }),
+  ]);
+  const armL = limb(cache, 'char:arm', armGeo, -0.31, 1.28);
+  const armR = limb(cache, 'char:arm', armGeo, 0.31, 1.28);
+  armL.rotation.z = 0.08;
+  armR.rotation.z = -0.08;
+  body.add(armL, armR);
+
+  const toolSocket = new THREE.Group();
+  toolSocket.position.set(0, -0.58, 0.02);
+  armR.add(toolSocket);
+
+  const toolMesh = (key: string, build: () => THREE.BufferGeometry): THREE.Mesh => {
+    const m = new THREE.Mesh(cache.geometry(key, build), mat);
+    m.castShadow = true;
+    m.visible = false;
+    toolSocket.add(m);
+    return m;
+  };
+
+  const tools = {
+    hoe: toolMesh('tool:hoe', () => mergeParts([
+      paint(new THREE.CylinderGeometry(0.025, 0.025, 1.2, 5), '#9a6b3c', { position: [0, 0, 0.1], rotation: [Math.PI / 2 - 0.15, 0, 0] }),
+      paint(new THREE.BoxGeometry(0.24, 0.03, 0.16), '#7d8a92', { position: [0, -0.1, 0.68], rotation: [0.3, 0, 0] }),
+    ])),
+    can: toolMesh('tool:can', () => mergeParts([
+      paint(new THREE.CylinderGeometry(0.13, 0.15, 0.26, 8), '#3f8f8a', { position: [0, -0.12, 0.08] }),
+      paint(new THREE.CylinderGeometry(0.02, 0.035, 0.32, 5), '#3f8f8a', { position: [0, -0.06, 0.3], rotation: [1.0, 0, 0] }),
+      paint(new THREE.TorusGeometry(0.09, 0.015, 3, 8, Math.PI), '#2d6c68', { position: [0, 0.01, 0.06], rotation: [0, Math.PI / 2, 0] }),
+    ])),
+    seeds: toolMesh('tool:seeds', () => mergeParts([
+      paint(new THREE.IcosahedronGeometry(0.12, 0), '#d9c08a', { position: [0, -0.08, 0.06], scale: [1, 1.2, 0.8] }),
+      paint(new THREE.CylinderGeometry(0.04, 0.06, 0.06, 6), '#a8864f', { position: [0, 0.06, 0.06] }),
+    ])),
+    fertilizer: toolMesh('tool:fertilizer', () => mergeParts([
+      paint(new THREE.BoxGeometry(0.2, 0.26, 0.12), '#6e4a2c', { position: [0, -0.12, 0.08] }),
+      paint(new THREE.BoxGeometry(0.21, 0.07, 0.13), '#6aa83e', { position: [0, -0.06, 0.08] }),
+    ])),
+  };
+
+  return { root, body, torso, head, armL, armR, legL, legR, toolSocket, tools };
+}
