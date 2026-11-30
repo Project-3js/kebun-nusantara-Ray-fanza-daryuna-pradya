@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { INTERACTION } from '../config/gameConfig';
 
-export type TargetKind = 'plot' | 'seed-crate' | 'compost-bin';
+export type TargetKind = 'plot' | 'seed-crate' | 'compost-bin' | 'facility';
 
 export interface InteractionTarget {
   id: string;
@@ -9,6 +9,8 @@ export interface InteractionTarget {
   x: number;
   z: number;
   reach: number;
+  /** Fixed spot to walk to when selected from afar (used for buildings). */
+  stand?: { x: number; z: number };
 }
 
 export interface AutoMoveGoal {
@@ -76,12 +78,16 @@ export class InteractionSystem {
       this.goal = null;
       return { type: 'select', targetId: id, needsWalk: false };
     }
-    // Walk to the near edge of the target, not its centre.
-    const dx = px - target.x;
-    const dz = pz - target.z;
-    const d = Math.hypot(dx, dz) || 1;
-    const stand = target.reach * 0.75;
-    this.goal = { targetId: id, x: target.x + (dx / d) * stand, z: target.z + (dz / d) * stand };
+    if (target.stand) {
+      this.goal = { targetId: id, x: target.stand.x, z: target.stand.z };
+    } else {
+      // Walk to the near edge of the target, not its centre.
+      const dx = px - target.x;
+      const dz = pz - target.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const stand = target.reach * 0.75;
+      this.goal = { targetId: id, x: target.x + (dx / d) * stand, z: target.z + (dz / d) * stand };
+    }
     this.stuckTimer = 0;
     this.lastGoalDistance = Infinity;
     return { type: 'select', targetId: id, needsWalk: true };

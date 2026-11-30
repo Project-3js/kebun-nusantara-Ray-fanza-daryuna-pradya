@@ -4,7 +4,7 @@
  * tills before walking never gets stuck on an old step.
  */
 
-export type TutorialEvent = 'moved' | 'camera' | 'tilled' | 'planted' | 'watered' | 'harvested' | 'backpack';
+export type TutorialEvent = 'moved' | 'camera' | 'tilled' | 'planted' | 'watered' | 'harvested' | 'backpack' | 'stored' | 'sold';
 
 export interface TutorialStep {
   id: string;
@@ -22,6 +22,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'water', event: 'watered', title: 'Water it', desktop: 'Watering is optional, but it adds extra produce. Press E to water.', touch: 'Watering is optional, but it adds extra produce. Tap the action button.' },
   { id: 'harvest', event: 'harvested', title: 'Harvest when it sparkles', desktop: 'Corn takes about a minute and a half. Crops keep growing even when the game is closed.', touch: 'Corn takes about a minute and a half. Crops keep growing even when the game is closed.' },
   { id: 'backpack', event: 'backpack', title: 'Check your backpack', desktop: 'Press B or the backpack button to see your harvest and seeds.', touch: 'Tap the backpack button to see your harvest and seeds.' },
+  { id: 'store', event: 'stored', title: 'Store it in the barn', desktop: 'The lumbung (rice barn) is west of the field. Walk up to it, press E, and move some harvest into the barn.', touch: 'The lumbung (rice barn) is west of the field. Tap it, then tap the action button and move some harvest inside.' },
+  { id: 'sell', event: 'sold', title: 'Sell at the market', desktop: 'The market stall stands beside the barn. Press E there and sell something for coins.', touch: 'The market stall stands beside the barn. Open it and sell something for coins.' },
 ];
 
 export interface TutorialState {

@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createNewGameState, type GameState } from '../../src/game/state';
 import { SaveManager, SaveValidationError } from '../../src/persistence/SaveManager';
-import { SCHEMA_VERSION, checksumOf } from '../../src/persistence/schema';
+import { MIGRATIONS, SCHEMA_VERSION, checksumOf } from '../../src/persistence/schema';
 
 const T0 = 1_700_000_000_000;
 const managers: SaveManager[] = [];
@@ -100,17 +100,16 @@ describe('SaveManager (IndexedDB)', () => {
     expect(loaded.status === 'ok' && loaded.state.plots[0]?.state.kind).toBe('tilled');
   });
 
-  it('migrates saves written by an older schema version on load', async () => {
+  it('runs registered migrations when a newer game version loads an older save', async () => {
     const factory = new IDBFactory();
-    const v1 = manager(factory);
-    const state = createNewGameState(T0);
-    await v1.save(state, T0);
-    v1.close();
-    const v2 = manager(factory, {
-      schemaVersion: 2,
-      migrations: { 1: (d) => ({ ...d, playTimeSec: 123 }) },
+    const current = manager(factory);
+    await current.save(createNewGameState(T0), T0);
+    current.close();
+    const future = manager(factory, {
+      schemaVersion: SCHEMA_VERSION + 1,
+      migrations: { ...MIGRATIONS, [SCHEMA_VERSION]: (d) => ({ ...d, playTimeSec: 123 }) },
     });
-    const loaded = await v2.load();
+    const loaded = await future.load();
     expect(loaded.status === 'ok' && loaded.state.playTimeSec).toBe(123);
   });
 

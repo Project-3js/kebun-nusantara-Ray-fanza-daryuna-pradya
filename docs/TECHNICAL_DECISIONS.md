@@ -6,7 +6,7 @@ Each entry records what was decided, why, and what would make us revisit it.
 Mandated by the brief. Three.js is used directly so the render loop is fully independent of React; React only renders menus and the HUD from low-frequency snapshots. React Three Fiber was not added: it would put scene updates in React’s reconciler, which the brief rules out for high-frequency work.
 
 ## TD-02 Dependency versions pinned and at least two weeks old
-All packages are pinned to exact versions installed with `npm install --before=<date two weeks earlier>`. Newly published releases are where supply-chain attacks usually land; a short delay lets the community catch them. Runtime dependencies are only `react`, `react-dom`, `three` and a self-hosted font.
+All packages are pinned to exact versions installed with `npm install --before=<date two weeks earlier>`. Newly published releases are where supply-chain attacks usually land; a short delay lets the community catch them. Runtime dependencies are only `react`, `react-dom`, `three` and a self-hosted font. Phase 2 added no dependencies.
 
 ## TD-03 Strict TypeScript
 `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `noUnusedLocals/Parameters` and `erasableSyntaxOnly` (from the template) are on for the app, tests and config. No `any` in the codebase. TypeScript 7 (the native compiler) is what the current Vite template ships.
@@ -49,3 +49,18 @@ As instructed. The app shell is a single static build, assets are bundled, and s
 
 ## TD-16 End-to-end tests run on Low quality
 CI browsers render in software. Tests choose Low quality through the real Settings UI, which keeps them fast without test-only code paths. Elapsed time is simulated with Playwright’s `clock.setSystemTime`, which only moves the wall clock and leaves real timers running.
+
+## TD-17 Atomic economy through one ledger and one save record
+Every action that moves items or coins builds a list of per-storage changes plus a coin change and applies it through `applyLedger`, which validates everything on copies first. On disk, the whole `GameState` (all containers and coins) is one IndexedDB record written in a single transaction, together with the backup copy. This satisfies the brief’s rule that multi-record inventory changes be atomic: there is no state in which one container is updated and the other isn’t, in memory or on disk. Splitting containers into separate IndexedDB records would add cross-record transactions without adding safety; revisit only if saves grow large enough to make whole-state writes slow (currently a few kilobytes).
+
+## TD-18 Production from timestamps, with explicit pause semantics
+Jobs store `startedAt` and `blockedAt`. Completion time is derived; a job whose output doesn’t fit waits in the queue (paused) and resumes when the player collects. Because storage only shrinks through collection, which advances the building first, finished jobs are never back-dated past a pause, and a job is removed in the same step that stores its output (idempotent completion). Ingredients are taken at queue time so a queued job can always finish.
+
+## TD-19 Deterministic orders limited to obtainable items
+Orders are generated from a seeded RNG keyed by the order counter, so offline refills are reproducible and testable. The pool contains only crops the player can grow and products of owned buildings made from them, which guarantees no order depends on an unavailable item or locked feature.
+
+## TD-20 Schema v2 and forward migration
+Phase 2 added coins, the barn, buildings, orders and a job counter. `MIGRATIONS[1]` upgrades a v1 save in place with defaults; validation then checks every new field, including that capacities match their upgrade level, so a hand-edited save can’t grant extra storage.
+
+## TD-21 End-to-end tests start from prepared saves
+Economy E2E tests start a game through the UI, then edit the save in IndexedDB (recomputing the checksum in the page, exactly as the game does) to place the farmer at a facility with known items. This keeps tests fast under software rendering without adding any test-only code to the game.

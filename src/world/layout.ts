@@ -50,5 +50,35 @@ export function insideFarmClearing(x: number, z: number, margin = 0): boolean {
   const inField = x > FENCE.minX - 2 - margin && x < FENCE.maxX + 2 + margin && z > FENCE.minZ - 4 - margin && z < FENCE.maxZ + 2 + margin;
   const nearHouse = Math.hypot(x - HOUSE.x, z - HOUSE.z) < 6.5 + margin;
   const nearWell = Math.hypot(x - WELL.x, z - WELL.z) < 2.5 + margin;
-  return inField || nearHouse || nearWell || distanceToPath(x, z) < 1.8 + margin;
+  return inField || nearHouse || nearWell || nearFacility(x, z, margin) || distanceToPath(x, z) < 1.8 + margin;
+}
+
+/** Phase 2 facilities around the farm. Models face +z before rotation. */
+export type FacilityId = 'barn' | 'market' | 'order-board' | 'corn-mill' | 'sambal-kitchen';
+
+export interface FacilitySite {
+  id: FacilityId;
+  x: number;
+  z: number;
+  rotY: number;
+  width: number;
+  depth: number;
+}
+
+export const FACILITY_SITES: Readonly<Record<FacilityId, FacilitySite>> = {
+  barn: { id: 'barn', x: -10.6, z: 3.2, rotY: Math.PI / 2, width: 3.6, depth: 2.8 },
+  market: { id: 'market', x: -10.2, z: 9.4, rotY: Math.PI / 2, width: 3.4, depth: 2.2 },
+  'order-board': { id: 'order-board', x: -7.4, z: -0.9, rotY: Math.PI / 2, width: 1.8, depth: 0.5 },
+  'corn-mill': { id: 'corn-mill', x: 4.6, z: -6.6, rotY: 0, width: 3.2, depth: 2.6 },
+  'sambal-kitchen': { id: 'sambal-kitchen', x: 10.6, z: -4.6, rotY: -0.5, width: 3.4, depth: 2.8 },
+};
+
+/** Where the player stands to use a facility: just in front of it. */
+export function facilityFront(site: FacilitySite, extra = 0.9): { x: number; z: number } {
+  const d = site.depth / 2 + extra;
+  return { x: site.x + Math.sin(site.rotY) * d, z: site.z + Math.cos(site.rotY) * d };
+}
+
+export function nearFacility(x: number, z: number, margin = 0): boolean {
+  return Object.values(FACILITY_SITES).some((s) => Math.hypot(x - s.x, z - s.z) < Math.max(s.width, s.depth) / 2 + 2.2 + margin);
 }

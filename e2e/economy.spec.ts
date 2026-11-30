@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test';
+import { STAND, continueFromPreparedSave, readSaved, watchErrors } from './helpers';
+
+test.skip(({ isMobile }) => isMobile, 'desktop economy flows');
+
+const coinPill = '.coin-pill';
+
+test('market: sell harvest for coins and buy seeds, saved immediately', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: [{ itemId: 'corn', quantity: 12 }] });
+  await expect(page.locator('.prompt')).toContainText('Visit the market');
+  await page.keyboard.press('KeyE');
+  const dialog = page.getByRole('dialog', { name: 'Market stall' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Sell all Corn' }).click();
+  await expect(page.locator('.toast')).toContainText('Sold 12 corn for 72 coins.');
+  await expect(page.locator(coinPill)).toContainText('132');
+  await dialog.getByRole('tab', { name: 'Buy' }).click();
+  await dialog.getByRole('button', { name: 'Buy 1 Corn seeds' }).click();
+  await expect(page.locator(coinPill)).toContainText('129');
+  await expect.poll(() => readSaved(page, 'coins')).toBe(129);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('corn mill: production continues while the game is closed, then collect', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.mill, coins: 60, items: [{ itemId: 'corn', quantity: 6 }] });
+  await expect(page.locator('.prompt')).toContainText('Use the corn mill');
+  await page.keyboard.press('KeyE');
+  const dialog = page.getByRole('dialog', { name: 'Corn mill' });
+  await dialog.getByRole('button', { name: 'Make Corn flour' }).click();
+  await dialog.getByRole('button', { name: 'Make Corn flour' }).click();
+  await expect(dialog).toContainText('Queue 2 of 2');
+  await expect(dialog.getByRole('button', { name: 'Make Corn flour' })).toBeDisabled();
+
+  // Close the game and come back three minutes later.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Save and return to title' }).click();
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(new Date(now + 180_000));
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('.toast')).toContainText('While you were away, the corn mill finished 2 batches.');
+
+  await page.keyboard.press('KeyE');
+  await expect(dialog).toContainText('2 of 6');
+  await dialog.getByRole('button', { name: 'Collect to backpack' }).click();
+  await expect(page.locator('.toast').filter({ hasText: 'Collected 2.' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('KeyB');
+  await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: 'Corn flour' })).toContainText('2');
+  expect(errors).toEqual([]);
+});
+
+test('barn: store harvest and take items back', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.barn, items: [{ itemId: 'corn', quantity: 8 }, { itemId: 'tomato', quantity: 3 }, { itemId: 'seed-corn', quantity: 2 }] });
+  await expect(page.locator('.prompt')).toContainText('Open the barn');
+  await page.keyboard.press('KeyE');
+  const dialog = page.getByRole('dialog', { name: 'Barn' });
+  await dialog.getByRole('button', { name: 'Store all harvest' }).click();
+  await expect(page.locator('.toast')).toContainText('Stored 11 items in the barn.');
+  await expect.poll(() => readSaved(page, 'warehouseItems')).toBe(11);
+  await dialog.getByRole('button', { name: 'Take 1 Corn' }).click();
+  await expect.poll(() => readSaved(page, 'warehouseItems')).toBe(10);
+  expect(errors).toEqual([]);
+});
+
+test('order board: deliver an order for its reward', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, {
+    ...STAND.board,
+    coins: 60,
+    items: [
+      { itemId: 'corn', quantity: 20 },
+      { itemId: 'chili', quantity: 12 },
+      { itemId: 'tomato', quantity: 12 },
+      { itemId: 'corn-flour', quantity: 3 },
+      { itemId: 'chili-powder', quantity: 3 },
+    ],
+  });
+  await expect(page.locator('.prompt')).toContainText('Read the orders');
+  await page.keyboard.press('KeyE');
+  const dialog = page.getByRole('dialog', { name: 'Order board' });
+  const ready = dialog.locator('.order.is-ready').first();
+  await expect(ready).toBeVisible();
+  const reward = Number((await ready.locator('.order__reward').innerText()).replace(/\D/g, ''));
+  await ready.getByRole('button', { name: 'Deliver' }).click();
+  await expect(page.locator('.toast')).toContainText(`paid ${reward} coins`);
+  await expect.poll(() => readSaved(page, 'coins')).toBe(60 + reward);
+  expect(errors).toEqual([]);
+});

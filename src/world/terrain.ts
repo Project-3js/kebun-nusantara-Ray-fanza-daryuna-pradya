@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { smoothstep } from '../core/math';
 import { createRng } from '../core/rng';
-import { FENCE, POND, distanceToPath } from './layout';
+import { FACILITY_SITES, FENCE, POND, distanceToPath } from './layout';
 
 export const TERRAIN_SIZE = 180;
 
@@ -62,6 +62,11 @@ export function buildTerrain(): THREE.Mesh {
     if (inField) c.lerp(FIELD_FLOOR, 0.55);
     const pathD = distanceToPath(cx, cz);
     if (pathD < 1.25) c.lerp(DIRT, 1 - smoothstep(0.7, 1.25, pathD) * 0.6);
+    for (const site of Object.values(FACILITY_SITES)) {
+      const d = Math.hypot(cx - site.x, cz - site.z);
+      const r = Math.max(site.width, site.depth) / 2 + 1.2;
+      if (d < r) c.lerp(DIRT, (1 - smoothstep(r - 1.2, r, d)) * 0.45);
+    }
     const pondD = Math.hypot(cx - POND.x, cz - POND.z);
     if (pondD < POND.radius + 1.6) c.lerp(SAND, 1 - smoothstep(POND.radius - 0.5, POND.radius + 1.6, pondD));
     c.offsetHSL(0, 0, (rng() - 0.5) * 0.035);

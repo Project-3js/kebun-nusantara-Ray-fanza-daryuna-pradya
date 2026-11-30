@@ -29,6 +29,21 @@ describe('save validation', () => {
     ['negative stat', (s) => ({ ...s, stats: { ...s.stats, harvested: -1 } })],
     ['missing player', (s) => ({ ...s, player: undefined })],
     ['not an object', () => 'hello'],
+    ['negative coins', (s) => ({ ...s, coins: -1 })],
+    ['fractional coins', (s) => ({ ...s, coins: 10.5 })],
+    ['barn capacity that does not match its level', (s) => ({ ...s, warehouse: { level: 1, storage: { capacity: 999, stacks: [] } } })],
+    ['unknown barn level', (s) => ({ ...s, warehouse: { level: 9, storage: s.warehouse.storage } })],
+    ['production storage over its limit', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, storage: { ...b.storage, stacks: [{ itemId: 'corn-flour', quantity: 7 }] } } : b)) })],
+    ['production storage with a forged limit', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, storage: { ...b.storage, maxItems: 500 } } : b)) })],
+    ['a job for a recipe of another building', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [{ id: 'job-1', recipeId: 'sambal', startedAt: T0, blockedAt: null }] } : b)) })],
+    ['duplicate job ids', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [{ id: 'job-1', recipeId: 'corn-flour', startedAt: T0, blockedAt: null }, { id: 'job-1', recipeId: 'corn-flour', startedAt: null, blockedAt: null }] } : b)) })],
+    ['a waiting job marked as started', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [{ id: 'job-1', recipeId: 'corn-flour', startedAt: T0, blockedAt: null }, { id: 'job-2', recipeId: 'corn-flour', startedAt: T0, blockedAt: null }] } : b)) })],
+    ['a queue longer than the level allows', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [1, 2, 3].map((n) => ({ id: `job-${n}`, recipeId: 'corn-flour', startedAt: n === 1 ? T0 : null, blockedAt: null })) } : b)) })],
+    ['an unbuilt building with contents', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 1 ? { ...b, queue: [{ id: 'job-1', recipeId: 'sambal', startedAt: T0, blockedAt: null }] } : b)) })],
+    ['a missing building', (s) => ({ ...s, buildings: s.buildings.slice(1) })],
+    ['an order for an unknown item', (s) => ({ ...s, orders: { active: [{ id: 'order-1', requester: 'Bu Sari', items: [{ itemId: 'gold', quantity: 1 }], reward: 10, createdAt: T0 }], refillAt: [T0, T0], seq: 1 } })],
+    ['order slots that do not add up', (s) => ({ ...s, orders: { active: [], refillAt: [T0], seq: 0 } })],
+    ['a negative job counter', (s) => ({ ...s, jobSeq: -1 })],
   ];
   for (const [name, mutate] of broken) {
     it(`rejects ${name}`, () => {

@@ -4,6 +4,7 @@ import { getCrop, type GrowthStage } from '../config/crops';
 import { FIELD, type PlotSlot } from '../config/gameConfig';
 import { createRng } from '../core/rng';
 import { mergeParts, paint } from '../rendering/geometry';
+import { sparkleGeometry, sparkleMaterial } from '../rendering/markers';
 import { buildCropGeometry } from './cropModels';
 import type { Plot } from './farming';
 import { cropStage } from './growth';
@@ -29,14 +30,6 @@ function tilledGeometry(): THREE.BufferGeometry {
     parts.push(paint(new THREE.CylinderGeometry(0.11, 0.13, SIZE - 0.2, 5), '#ffffff', { position: [-0.72 + i * 0.48, 0.11, 0], rotation: [Math.PI / 2, 0, 0], scale: [1, 1, 0.6] }, 0.08, rng));
   }
   return mergeParts(parts);
-}
-
-function sparkleGeometry(): THREE.BufferGeometry {
-  return mergeParts([
-    paint(new THREE.OctahedronGeometry(0.16, 0), '#ffffff', { scale: [0.7, 1.2, 0.7] }),
-    paint(new THREE.OctahedronGeometry(0.07, 0), '#ffffff', { position: [0.25, 0.18, 0] }),
-    paint(new THREE.OctahedronGeometry(0.05, 0), '#ffffff', { position: [-0.22, 0.28, 0.05] }),
-  ]);
 }
 
 interface PlotView {
@@ -66,7 +59,7 @@ export class PlotRenderer {
       dry: cache.material('soil-dry', () => new THREE.MeshStandardMaterial({ color: '#8a5a32', vertexColors: true, flatShading: true, roughness: 1 })),
       wet: cache.material('soil-wet', () => new THREE.MeshStandardMaterial({ color: '#5a3820', vertexColors: true, flatShading: true, roughness: 0.75 })),
     };
-    const sparkleMat = cache.material('sparkle', () => new THREE.MeshStandardMaterial({ color: '#ffd34d', emissive: '#f2a900', emissiveIntensity: 0.9, flatShading: true }));
+    const sparkleMat = cache.material('sparkle', sparkleMaterial);
     slots.forEach((slot, i) => {
       const group = new THREE.Group();
       group.position.set(slot.x, 0, slot.z);
@@ -77,7 +70,7 @@ export class PlotRenderer {
       crop.castShadow = true;
       crop.visible = false;
       crop.userData.targetId = slot.id;
-      const sparkle = new THREE.Mesh(cache.geometry('plot:sparkle', sparkleGeometry), sparkleMat);
+      const sparkle = new THREE.Mesh(cache.geometry('marker:sparkle', sparkleGeometry), sparkleMat);
       sparkle.visible = false;
       group.add(soil, crop, sparkle);
       this.group.add(group);
@@ -157,8 +150,16 @@ export class PlotRenderer {
 
   setGuide(plotId: string | null): void {
     const view = plotId ? this.views.find((v) => v.slot.id === plotId) : undefined;
-    this.guide.visible = !!view;
-    if (view) this.guide.position.set(view.slot.x, 2.2, view.slot.z);
+    this.setGuidePoint(view ? { x: view.slot.x, y: 2.2, z: view.slot.z } : null);
+  }
+
+  /** Points the tutorial arrow at any spot in the world, such as a building. */
+  setGuidePoint(point: { x: number; y: number; z: number } | null): void {
+    this.guide.visible = point !== null;
+    if (point) {
+      this.guide.position.set(point.x, point.y, point.z);
+      this.guide.userData.baseY = point.y;
+    }
   }
 
   animate(time: number): void {
@@ -172,7 +173,7 @@ export class PlotRenderer {
       this.focusRing.scale.set(s, 1, s);
     }
     if (this.guide.visible) {
-      this.guide.position.y = 2.2 + Math.sin(time * 3) * 0.18;
+      this.guide.position.y = ((this.guide.userData.baseY as number | undefined) ?? 2.2) + Math.sin(time * 3) * 0.18;
       this.guide.rotation.y = time * 1.2;
     }
   }

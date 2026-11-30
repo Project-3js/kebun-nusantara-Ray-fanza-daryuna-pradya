@@ -1,24 +1,40 @@
 import { CROPS } from './crops';
 
-export type ItemKind = 'seed' | 'produce' | 'supply';
+export type ItemKind = 'seed' | 'produce' | 'product' | 'supply';
 
 export interface ItemDefinition {
   id: string;
   name: string;
+  /** Indonesian name, shown alongside the English one for processed goods. */
+  localName?: string;
   kind: ItemKind;
   stackSize: number;
   color: string;
   cropId?: string;
+  /** Coins received per item at the market. 0 means the market won’t buy it. */
+  sellPrice: number;
+  /** Coins per item in the market shop. 0 means it isn’t sold there. */
+  buyPrice: number;
 }
 
 export const FERTILIZER_ITEM_ID = 'fertilizer';
 
+/** Processed goods made in production buildings (see config/production.ts). */
+const PRODUCTS: ReadonlyArray<Pick<ItemDefinition, 'id' | 'name' | 'localName' | 'color' | 'sellPrice'>> = [
+  { id: 'corn-flour', name: 'Corn flour', localName: 'Tepung jagung', color: '#f1d98a', sellPrice: 26 },
+  { id: 'chili-powder', name: 'Chili powder', localName: 'Bubuk cabai', color: '#b5361e', sellPrice: 38 },
+  { id: 'sambal', name: 'Tomato sambal', localName: 'Sambal tomat', color: '#d8482a', sellPrice: 65 },
+  { id: 'tomato-sauce', name: 'Tomato sauce', localName: 'Saus tomat', color: '#bf2f1c', sellPrice: 48 },
+  { id: 'marning', name: 'Spiced corn crisps', localName: 'Marning jagung', color: '#e3a63a', sellPrice: 42 },
+];
+
 const items: ItemDefinition[] = [];
 for (const c of CROPS) {
-  items.push({ id: c.id, name: c.displayName, kind: 'produce', stackSize: 50, color: c.visual.produce, cropId: c.id });
-  items.push({ id: c.seed.itemId, name: `${c.displayName} seeds`, kind: 'seed', stackSize: 30, color: c.visual.foliage, cropId: c.id });
+  items.push({ id: c.id, name: c.displayName, kind: 'produce', stackSize: 50, color: c.visual.produce, cropId: c.id, sellPrice: c.baseSellPrice, buyPrice: 0 });
+  items.push({ id: c.seed.itemId, name: `${c.displayName} seeds`, kind: 'seed', stackSize: 30, color: c.visual.foliage, cropId: c.id, sellPrice: 0, buyPrice: Math.max(2, Math.ceil(c.baseSellPrice * 0.5)) });
 }
-items.push({ id: FERTILIZER_ITEM_ID, name: 'Compost', kind: 'supply', stackSize: 30, color: '#6e4a2c' });
+for (const p of PRODUCTS) items.push({ ...p, kind: 'product', stackSize: 30, buyPrice: 0 });
+items.push({ id: FERTILIZER_ITEM_ID, name: 'Compost', kind: 'supply', stackSize: 30, color: '#6e4a2c', sellPrice: 3, buyPrice: 10 });
 
 export const ITEMS: readonly ItemDefinition[] = items;
 const ITEM_INDEX = new Map(ITEMS.map((i) => [i.id, i]));

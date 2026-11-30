@@ -2,7 +2,45 @@
 
 Last updated: 2026-11-30.
 
-## Current phase: 1 — Playable Farming Foundation
+## Current phase: 2 — Economy & Management
+
+Phase 2 started on the user’s instruction after Phase 1 passed all automated acceptance checks. The Phase 1 physical-device check listed below is still recommended.
+
+### Implemented
+
+- Backpack, barn (warehouse) and per-building production storage, with clearly separate roles.
+- Atomic transactions across storages and coins (ledger), persisted in a single IndexedDB transaction.
+- Coins; direct selling and a seed and compost shop at the market stall.
+- Order board with deterministic, always-achievable orders and no penalties.
+- Production buildings (corn mill, sambal kitchen) with data-driven recipes, queues, processing times, storage limits and upgrades; building the kitchen with coins.
+- Offline production with safe pausing when storage is full.
+- Barn upgrades.
+- Save schema v2 with migration from v1 saves.
+- Facility models, status cards, sparkles, panels for desktop and phone; tutorial steps for storing and selling.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| No item duplication | Verified | Ledger conservation fuzz test (1,500 random transfers); production idempotency tests; delivery can’t pay twice; E2E saves checked in IndexedDB |
+| No negative quantities | Verified | Ledger and inventory tests; schema rejects negative coins and quantities |
+| Storage limits work | Verified | Barn slot limits, production storage item limits, partial “store all” and “collect”, buy falls back to the barn, E2E barn flow |
+| Failed transactions roll back | Verified | Every failing ledger, market, barn, order and production test asserts the original state is unchanged |
+| Production works | Verified | Unit tests for queues, sequencing, pausing, collecting, building, upgrading; E2E corn mill flow |
+| Offline progression works | Verified | Integration test (one hour closed, save, reload, no double completion); E2E: production finishes while the game is closed and is reported on return |
+| Save/load preserves the economy state | Verified | Integration round-trip of coins, barn, buildings, queues and orders; v1 → v2 migration test on a real Phase 1 save |
+| Tests pass | Verified | 147/147 unit and integration, 12/12 E2E |
+
+### Known limitations (accepted for Phase 2)
+
+- A queued job can’t be cancelled; ingredients are committed when queued.
+- Orders come from the board, not from walking NPCs; villagers arrive with the NPC system in Phase 3.
+- The player is treated as level 1 until XP and levels exist (Phase 3), so only corn, chili and tomato seeds are sold.
+- No backpack upgrades yet.
+- Economy balance (prices, times, rewards) is a first pass; Phase 5 includes balancing.
+- All Phase 1 limitations still apply, including that runtime checks used software rendering only.
+
+## Phase 1 — Playable Farming Foundation (complete)
 
 ### Implemented
 
@@ -35,9 +73,9 @@ Last updated: 2026-11-30.
 | Save/load works for the farming state | Verified | Integration tests on IndexedDB; E2E reload keeps the harvest |
 | No critical runtime errors | Verified | E2E fails on any console error or uncaught exception |
 | Build succeeds | Verified | `npm run build` |
-| Tests pass | Verified | 94/94 unit + integration, 7/7 E2E |
+| Tests pass | Verified | 94/94 unit + integration, 7/7 E2E at the end of Phase 1 |
 
-### Outstanding before calling Phase 1 fully done
+### Still recommended from Phase 1
 
 - **Physical device check.** All runtime verification so far used headless Chromium with software rendering (SwiftShader, about 1–3 frames per second). Frame rate, touch feel and layout should be checked on a real desktop GPU, one mid-range Android phone and one iPhone (Safari) before Phase 2. The rendering budget is small (one shared material, instanced vegetation), so problems are not expected, but this is unmeasured.
 - **Safari and Firefox** have not been tested.
@@ -53,10 +91,10 @@ Last updated: 2026-11-30.
 - The JavaScript bundle is about 875 kB (239 kB gzipped), mostly Three.js. Code splitting is scheduled for Phase 5 with the PWA work.
 - Pinch-to-zoom is implemented but not covered by an automated test.
 
-## Next: Phase 2 — Economy and Management
+## Next: Phase 3 — World & Progression
 
-Warehouse and production storage with IndexedDB-transactional transfers, selling, the order board, coins, production buildings and recipes, offline production that pauses safely when storage is full. Phase 2 starts after the Phase 1 device check above.
+Unlockable regions, XP and levels, NPCs, main, side and daily quests, exploration and rare seeds, semi-automatic workers. Starts on the user’s instruction.
 
 ## Later phases
 
-3 World and progression · 4 Advanced gameplay · 5 Polishing and deployment (PWA, Vercel) · 6 Android and iOS. Details in the master brief and in [GAME_DESIGN.md](GAME_DESIGN.md).
+4 Advanced gameplay, 5 Polishing and deployment (PWA, Vercel), 6 Android and iOS. Details in the master brief and in [GAME_DESIGN.md](GAME_DESIGN.md).

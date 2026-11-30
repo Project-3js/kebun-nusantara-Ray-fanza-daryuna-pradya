@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { ItemKind } from '../config/items';
 import type { ToolId } from '../farming/farming';
 import type { InputDevice } from '../input/InputManager';
 import type { GameSettings } from '../game/state';
@@ -36,10 +37,84 @@ export interface PlotCardView {
 export interface ItemView {
   itemId: string;
   name: string;
+  localName?: string;
   quantity: number;
-  kind: 'seed' | 'produce' | 'supply';
+  kind: ItemKind;
   color: string;
 }
+
+export interface SellRow {
+  item: ItemView;
+  price: number;
+  inBackpack: number;
+  inWarehouse: number;
+}
+
+export interface ShopRow {
+  item: ItemView;
+  price: number;
+  owned: number;
+}
+
+export interface OrderView {
+  id: string;
+  requester: string;
+  reward: number;
+  lines: Array<{ item: ItemView; need: number; have: number }>;
+  ready: boolean;
+}
+
+export interface RecipeView {
+  id: string;
+  output: ItemView;
+  inputs: Array<{ item: ItemView; need: number; have: number }>;
+  durationSec: number;
+  canMake: boolean;
+  reason?: string;
+}
+
+export interface QueueView {
+  jobId: string;
+  output: ItemView;
+  progress: number;
+  remainingMs: number;
+  state: 'working' | 'paused' | 'waiting';
+}
+
+export type PanelView =
+  | {
+      kind: 'barn';
+      level: number;
+      maxLevel: number;
+      upgradeCost: number | null;
+      backpack: ItemView[];
+      warehouse: ItemView[];
+      backpackUsed: number;
+      backpackCapacity: number;
+      warehouseUsed: number;
+      warehouseCapacity: number;
+    }
+  | { kind: 'market'; sell: SellRow[]; shop: ShopRow[] }
+  | { kind: 'orders'; orders: OrderView[]; nextOrderInMs: number | null }
+  | {
+      kind: 'building';
+      id: string;
+      name: string;
+      localName: string;
+      description: string;
+      owned: boolean;
+      buildCost: number;
+      level: number;
+      maxLevel: number;
+      upgradeCost: number | null;
+      queueSlots: number;
+      storageItems: number;
+      storageUsed: number;
+      recipes: RecipeView[];
+      queue: QueueView[];
+      storage: ItemView[];
+      paused: boolean;
+    };
 
 export interface SeedOption {
   cropId: string;
@@ -72,6 +147,8 @@ export interface UiSnapshot {
   backpackUsed: number;
   backpackCapacity: number;
   backpackOpen: boolean;
+  coins: number;
+  panel: PanelView | null;
   tutorial: TutorialView | null;
   toasts: ToastMessage[];
   settings: GameSettings;
@@ -96,6 +173,8 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   backpackUsed: 0,
   backpackCapacity: 0,
   backpackOpen: false,
+  coins: 0,
+  panel: null,
   tutorial: null,
   toasts: [],
   settings: DEFAULT_SETTINGS,

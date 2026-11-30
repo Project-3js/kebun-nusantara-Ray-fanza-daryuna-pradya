@@ -2,6 +2,28 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [0.2.0] — 2026-11-30 — Phase 2: Economy & Management
+
+### Added
+- Coins (start with 60) shown in the HUD and every facility panel, with a kepeng coin icon.
+- **Barn (lumbung)**: main farm storage, 16 slots, upgradable to 24, 32 and 40 with coins. Move one or all of an item either way, or store all harvest in one tap (seeds and compost stay in the backpack).
+- **Market stall (warung)**: sell produce and products from the backpack and barn; buy seeds of growable crops and compost.
+- **Order board**: three requests from villagers at a time, paying about 40% more than the market. Orders only ask for crops the player can grow and products of buildings they own. Delivering takes from the backpack first, then the barn. Setting an order aside is free; a replacement arrives in a minute.
+- **Production**: corn mill (owned from the start: corn flour, chili powder) and sambal kitchen (built for 150 coins: sambal tomat, saus tomat, marning jagung). Recipes, times, queues, storage limits and upgrade costs are data in `config/production.ts`.
+- Production queues run from timestamps, continue while the game is closed, and pause when production storage is full without losing anything; collecting resumes them. Each job completes exactly once.
+- Facility upgrades (more queue slots and storage) that keep queued jobs and stored goods.
+- Atomic multi-storage ledger (`inventory/ledger.ts`): item changes across backpack, barn and building storages plus coins succeed together or not at all.
+- Five new procedural buildings with colliders: lumbung with saddle roof, striped warung, order board, corn mill with a millstone that turns while working, open-air kitchen with steam while cooking, and a pegged-out building site before the kitchen is built. Gold sparkles mark buildings with goods to collect and a board with an order ready to deliver.
+- Status cards for facilities (barn fill, production progress, paused state, ready goods).
+- Welcome-back summary of production finished while away.
+- Tutorial steps for storing in the barn and selling at the market (nine steps in total).
+- Save schema v2 with an automatic migration from Phase 1 saves; validation of coins, barn, buildings, queues and orders (forged capacities and duplicate job ids are rejected).
+- 147 unit and integration tests (was 94); 12 end-to-end tests (was 7).
+
+### Changed
+- Item and plot changes still save immediately; economy actions and finished production also save immediately.
+- Facility panels pause player movement while open and hide the action prompt behind them. Toasts appear above dialogs.
+
 ## [0.1.0] — 2026-11-30 — Phase 1: Playable Farming Foundation
 
 ### Added

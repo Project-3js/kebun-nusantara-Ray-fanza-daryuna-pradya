@@ -15,6 +15,8 @@ export interface ItemStack {
 export interface Container {
   /** Maximum number of stacks (slots). */
   capacity: number;
+  /** Optional cap on the total number of items, used by production storage. */
+  maxItems?: number;
   stacks: ItemStack[];
 }
 
@@ -28,8 +30,19 @@ export type InventoryError = 'invalid-quantity' | 'unknown-item' | 'insufficient
 
 export type InventoryResult = { ok: true; container: Container } | { ok: false; error: InventoryError; itemId?: string };
 
-export function createContainer(capacity: number, stacks: ItemStack[] = []): Container {
-  return { capacity, stacks: stacks.map((s) => ({ ...s })) };
+export function createContainer(capacity: number, stacks: ItemStack[] = [], maxItems?: number): Container {
+  const c: Container = { capacity, stacks: stacks.map((s) => ({ ...s })) };
+  if (maxItems !== undefined) c.maxItems = maxItems;
+  return c;
+}
+
+export function totalItems(container: Container): number {
+  return container.stacks.reduce((n, s) => n + s.quantity, 0);
+}
+
+/** Same contents, new limits. Used by upgrades; never drops items. */
+export function withCapacity(container: Container, capacity: number, maxItems?: number): Container {
+  return createContainer(capacity, container.stacks, maxItems ?? container.maxItems);
 }
 
 export function countItem(container: Container, itemId: string): number {
@@ -53,6 +66,7 @@ export function freeSpaceFor(container: Container, itemId: string): number {
   let space = 0;
   for (const s of container.stacks) if (s.itemId === itemId) space += Math.max(0, size - s.quantity);
   space += Math.max(0, container.capacity - container.stacks.length) * size;
+  if (container.maxItems !== undefined) space = Math.min(space, Math.max(0, container.maxItems - totalItems(container)));
   return space;
 }
 
@@ -111,7 +125,10 @@ export function applyDeltas(container: Container, deltas: readonly ItemDelta[]):
     }
   }
 
-  return { ok: true, container: { capacity: container.capacity, stacks } };
+  if (container.maxItems !== undefined && stacks.reduce((n, s) => n + s.quantity, 0) > container.maxItems) {
+    return { ok: false, error: 'no-space' };
+  }
+  return { ok: true, container: createContainer(container.capacity, stacks, container.maxItems) };
 }
 
 export function addItems(container: Container, itemId: string, quantity: number): InventoryResult {
@@ -127,6 +144,10 @@ export function validateContainer(container: Container): string[] {
   const problems: string[] = [];
   if (!Number.isInteger(container.capacity) || container.capacity <= 0) problems.push('capacity must be a positive integer');
   if (container.stacks.length > container.capacity) problems.push('more stacks than capacity');
+  if (container.maxItems !== undefined) {
+    if (!Number.isInteger(container.maxItems) || container.maxItems < 0) problems.push('maxItems must be a non-negative integer');
+    else if (totalItems(container) > container.maxItems) problems.push('more items than maxItems');
+  }
   for (const s of container.stacks) {
     const size = stackSizeOf(s.itemId);
     if (size === null) problems.push(`unknown item ${s.itemId}`);

@@ -1,7 +1,56 @@
+import { STARTING_COINS, WAREHOUSE_LEVELS } from '../config/economy';
 import { BACKPACK_CAPACITY, PLAYER, STARTER_KIT, plotLayout } from '../config/gameConfig';
+import { BUILDINGS, type ItemAmount } from '../config/production';
 import type { Plot, ToolId } from '../farming/farming';
 import { applyDeltas, createContainer, type Container } from '../inventory/inventory';
 import { createTutorialState, type TutorialState } from '../tutorial/tutorial';
+
+export interface ProductionJob {
+  /** Unique, never reused: makes completion idempotent. */
+  id: string;
+  recipeId: string;
+  /** Set for the job at the head of the queue; null while waiting behind it. */
+  startedAt: number | null;
+  /** When the finished job first found storage full; null if it never did. */
+  blockedAt: number | null;
+}
+
+export interface BuildingState {
+  id: string;
+  owned: boolean;
+  /** 1-based upgrade level. */
+  level: number;
+  queue: ProductionJob[];
+  /** Production storage: finished goods waiting to be collected. */
+  storage: Container;
+}
+
+export interface Order {
+  id: string;
+  requester: string;
+  items: ItemAmount[];
+  reward: number;
+  createdAt: number;
+}
+
+export interface OrderBoardState {
+  active: Order[];
+  /** Times at which empty order slots receive a new order. */
+  refillAt: number[];
+  /** Counter for order ids and deterministic order generation. */
+  seq: number;
+}
+
+export interface GameStats {
+  tilled: number;
+  planted: number;
+  watered: number;
+  fertilized: number;
+  harvested: number;
+  sold: number;
+  ordersDelivered: number;
+  produced: number;
+}
 
 /** Everything that defines a farm. This is exactly what gets saved. */
 export interface GameState {
@@ -10,12 +59,34 @@ export interface GameState {
   lastSeenAt: number;
   playTimeSec: number;
   player: { x: number; z: number; facing: number };
+  coins: number;
   backpack: Container;
+  warehouse: { level: number; storage: Container };
   plots: Plot[];
+  buildings: BuildingState[];
+  orders: OrderBoardState;
+  jobSeq: number;
   selectedTool: ToolId;
   selectedSeedCropId: string | null;
   tutorial: TutorialState;
-  stats: { tilled: number; planted: number; watered: number; fertilized: number; harvested: number };
+  stats: GameStats;
+}
+
+/** Slot capacity of every production storage; the binding limit is `storageItems`. */
+export const PRODUCTION_STORAGE_SLOTS = 10;
+
+export function createBuildingStates(): BuildingState[] {
+  return BUILDINGS.map((b) => ({
+    id: b.id,
+    owned: b.buildCost === 0,
+    level: 1,
+    queue: [],
+    storage: createContainer(PRODUCTION_STORAGE_SLOTS, [], b.levels[0]!.storageItems),
+  }));
+}
+
+export function emptyStats(): GameStats {
+  return { tilled: 0, planted: 0, watered: 0, fertilized: 0, harvested: 0, sold: 0, ordersDelivered: 0, produced: 0 };
 }
 
 export function createNewGameState(now: number): GameState {
@@ -29,12 +100,18 @@ export function createNewGameState(now: number): GameState {
     lastSeenAt: now,
     playTimeSec: 0,
     player: { x: PLAYER.spawn.x, z: PLAYER.spawn.z, facing: PLAYER.spawn.facing },
+    coins: STARTING_COINS,
     backpack: starter.container,
+    warehouse: { level: 1, storage: createContainer(WAREHOUSE_LEVELS[0]!.capacity) },
     plots: plotLayout().map((slot) => ({ id: slot.id, state: { kind: 'wild' } })),
+    buildings: createBuildingStates(),
+    // The first orders arrive immediately (see economy/orders.ts: refreshOrders).
+    orders: { active: [], refillAt: [now, now, now], seq: 0 },
+    jobSeq: 0,
     selectedTool: 'auto',
     selectedSeedCropId: 'corn',
     tutorial: createTutorialState(),
-    stats: { tilled: 0, planted: 0, watered: 0, fertilized: 0, harvested: 0 },
+    stats: emptyStats(),
   };
 }
 

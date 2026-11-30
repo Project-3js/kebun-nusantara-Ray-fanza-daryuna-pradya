@@ -29,3 +29,88 @@ export async function startNewGame(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'New game' }).click();
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
 }
+
+export interface SavePatch {
+  x: number;
+  z: number;
+  facing: number;
+  items?: Array<{ itemId: string; quantity: number }>;
+  coins?: number;
+}
+
+/** Stand points in front of each facility (see src/world/layout.ts). */
+export const STAND = {
+  market: { x: -8.1, z: 9.4, facing: -Math.PI / 2 },
+  barn: { x: -8.2, z: 3.2, facing: -Math.PI / 2 },
+  board: { x: -6.15, z: -0.9, facing: -Math.PI / 2 },
+  mill: { x: 4.6, z: -4.3, facing: Math.PI },
+} as const;
+
+/**
+ * Starts a new game through the UI, then edits the saved farm in IndexedDB (re-computing
+ * the integrity checksum in the page, as the game does) and continues it. This places the
+ * farmer at a facility with known items, so economy flows can be tested without long walks.
+ */
+export async function continueFromPreparedSave(page: Page, patch: SavePatch): Promise<void> {
+  await startNewGame(page);
+  await expect(page.locator('.save-dot--saved')).toBeVisible();
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Save and return to title' }).click();
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
+  await page.evaluate(async (p) => {
+    const fnv = (t: string): string => {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < t.length; i++) {
+        h ^= t.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return (h >>> 0).toString(16).padStart(8, '0');
+    };
+    const db = await new Promise<IDBDatabase>((res, rej) => {
+      const r = indexedDB.open('kebun-nusantara');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    const rec = await new Promise<{ data: Record<string, unknown>; checksum: string }>((res) => {
+      const g = db.transaction('saves').objectStore('saves').get('main');
+      g.onsuccess = () => res(g.result);
+    });
+    const data = rec.data as { player: unknown; backpack: { stacks: unknown }; coins: number; tutorial: { status: string } };
+    data.player = { x: p.x, z: p.z, facing: p.facing };
+    if (p.items) data.backpack.stacks = p.items;
+    if (p.coins !== undefined) data.coins = p.coins;
+    data.tutorial.status = 'skipped';
+    rec.checksum = fnv(JSON.stringify(rec.data));
+    await new Promise<void>((res, rej) => {
+      const tx = db.transaction('saves', 'readwrite');
+      tx.objectStore('saves').put(rec);
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+    });
+    db.close();
+  }, patch);
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
+}
+
+/** Reads a number from the main save straight out of IndexedDB. */
+export function readSaved(page: Page, field: 'coins' | 'warehouseItems'): Promise<number> {
+  return page.evaluate(
+    (f) =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('kebun-nusantara');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction('saves', 'readonly').objectStore('saves').get('main');
+          get.onsuccess = () => {
+            const d = get.result?.data;
+            open.result.close();
+            if (f === 'coins') resolve(d?.coins ?? -1);
+            else resolve(((d?.warehouse?.storage?.stacks ?? []) as Array<{ quantity: number }>).reduce((n, s) => n + s.quantity, 0));
+          };
+        };
+      }),
+    field,
+  );
+}

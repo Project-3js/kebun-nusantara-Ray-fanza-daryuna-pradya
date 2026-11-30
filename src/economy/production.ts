@@ -1,0 +1,202 @@
+import { getBuilding, getRecipe, recipesFor, type BuildingLevel, type RecipeDefinition } from '../config/production';
+import { applyDeltas, freeSpaceFor, summarize, withCapacity } from '../inventory/inventory';
+import { planTake, type LedgerOp } from '../inventory/ledger';
+import type { BuildingState, GameState, ProductionJob } from '../game/state';
+import { applyToState, buildingStorage, ledgerMessage, ledgerOf, type EconomyResult } from './ledgerState';
+
+/**
+ * Timestamp-based production. Jobs run one at a time per building. A finished job moves
+ * its output into the building’s storage; if storage is full it waits there (paused)
+ * and nothing is lost. Advancing is idempotent: each job id completes exactly once
+ * because it is removed from the queue in the same step that stores its output.
+ *
+ * Invariant: storage only shrinks through `collectProducts`, which advances the building
+ * first. So if a finished job finds room now, there was room when it finished too.
+ */
+
+export function levelOf(building: BuildingState): BuildingLevel {
+  const def = getBuilding(building.id);
+  const levels = def?.levels ?? [];
+  return levels[Math.min(levels.length, Math.max(1, building.level)) - 1] ?? { queueSlots: 1, storageItems: 1, upgradeCost: null };
+}
+
+export function jobDurationMs(job: ProductionJob): number {
+  return (getRecipe(job.recipeId)?.durationSec ?? 0) * 1000;
+}
+
+export interface AdvanceResult {
+  building: BuildingState;
+  completed: Array<{ jobId: string; recipeId: string }>;
+}
+
+export function advanceBuilding(building: BuildingState, now: number): AdvanceResult {
+  if (building.queue.length === 0) return { building, completed: [] };
+  let storage = building.storage;
+  const queue = building.queue.map((j) => ({ ...j }));
+  const completed: AdvanceResult['completed'] = [];
+  let changed = false;
+  while (queue.length > 0) {
+    const head = queue[0]!;
+    const recipe = getRecipe(head.recipeId);
+    if (!recipe) {
+      queue.shift();
+      changed = true;
+      continue;
+    }
+    if (head.startedAt === null) {
+      head.startedAt = now;
+      changed = true;
+    }
+    const finish = head.startedAt + recipe.durationSec * 1000;
+    if (finish > now) break;
+    const stored = applyDeltas(storage, [{ itemId: recipe.output.itemId, delta: recipe.output.quantity }]);
+    if (!stored.ok) {
+      if (head.blockedAt === null) {
+        head.blockedAt = now;
+        changed = true;
+      }
+      break;
+    }
+    storage = stored.container;
+    const depositedAt = head.blockedAt !== null ? now : finish;
+    queue.shift();
+    completed.push({ jobId: head.id, recipeId: head.recipeId });
+    changed = true;
+    if (queue[0]) queue[0] = { ...queue[0], startedAt: depositedAt, blockedAt: null };
+  }
+  if (!changed) return { building, completed };
+  return { building: { ...building, queue, storage }, completed };
+}
+
+/** Advances every building. Returns the same state object when nothing changed. */
+export function advanceAll(state: GameState, now: number): { state: GameState; completed: Array<{ buildingId: string; jobId: string; recipeId: string }> } {
+  let changed = false;
+  const completed: Array<{ buildingId: string; jobId: string; recipeId: string }> = [];
+  const buildings = state.buildings.map((b) => {
+    const r = advanceBuilding(b, now);
+    if (r.building !== b) changed = true;
+    for (const c of r.completed) completed.push({ buildingId: b.id, ...c });
+    return r.building;
+  });
+  if (!changed) return { state, completed };
+  return { state: { ...state, buildings, stats: { ...state.stats, produced: state.stats.produced + completed.length } }, completed };
+}
+
+function replaceBuilding(state: GameState, building: BuildingState): GameState {
+  return { ...state, buildings: state.buildings.map((b) => (b.id === building.id ? building : b)) };
+}
+
+export function getBuildingState(state: GameState, id: string): BuildingState | undefined {
+  return state.buildings.find((b) => b.id === id);
+}
+
+/** Can this recipe be queued right now, and if not, why? */
+export function recipeAvailability(state: GameState, buildingId: string, recipe: RecipeDefinition): { ok: boolean; reason?: string } {
+  const building = getBuildingState(state, buildingId);
+  if (!building?.owned) return { ok: false, reason: 'Build this first.' };
+  if (building.queue.length >= levelOf(building).queueSlots) return { ok: false, reason: 'The queue is full.' };
+  const ledger = ledgerOf(state);
+  for (const input of recipe.inputs) {
+    if (!planTake(ledger, input.itemId, input.quantity, ['backpack', 'warehouse'])) return { ok: false, reason: 'Not enough ingredients.' };
+  }
+  return { ok: true };
+}
+
+/** Queues a recipe, taking ingredients from the backpack first, then the barn. */
+export function queueRecipe(state: GameState, buildingId: string, recipeId: string, now: number): EconomyResult {
+  const recipe = getRecipe(recipeId);
+  if (!recipe || recipe.buildingId !== buildingId) return { ok: false, message: 'That recipe isn’t made here.' };
+  const advanced = advanceAll(state, now).state;
+  const available = recipeAvailability(advanced, buildingId, recipe);
+  if (!available.ok) return { ok: false, message: available.reason ?? 'Not possible right now.' };
+  const ledger = ledgerOf(advanced);
+  const ops: LedgerOp[] = [];
+  for (const input of recipe.inputs) ops.push(...(planTake(ledger, input.itemId, input.quantity, ['backpack', 'warehouse']) ?? []));
+  const paid = applyToState(advanced, ops);
+  if (!paid.ok) return { ok: false, message: ledgerMessage(paid.result.error, paid.result.storage, paid.result.itemId) };
+  const building = getBuildingState(paid.state, buildingId)!;
+  const job: ProductionJob = { id: `job-${advanced.jobSeq + 1}`, recipeId, startedAt: building.queue.length === 0 ? now : null, blockedAt: null };
+  const next = replaceBuilding({ ...paid.state, jobSeq: advanced.jobSeq + 1 }, { ...building, queue: [...building.queue, job] });
+  return { ok: true, state: next, message: 'Added to the queue.' };
+}
+
+/**
+ * Moves finished goods to the backpack or barn. Moves as much as fits, all in one
+ * transaction; anything that doesn’t fit stays safely in the building.
+ */
+export function collectProducts(state: GameState, buildingId: string, destination: 'backpack' | 'warehouse', now: number): EconomyResult {
+  const before = advanceAll(state, now).state;
+  const building = getBuildingState(before, buildingId);
+  if (!building || building.storage.stacks.length === 0) return { ok: false, message: 'Nothing to collect yet.' };
+  const ledger = ledgerOf(before);
+  let target = ledger.storages[destination]!;
+  const ops: LedgerOp[] = [];
+  let moved = 0;
+  for (const stack of summarize(building.storage)) {
+    const fit = Math.min(stack.quantity, freeSpaceFor(target, stack.itemId));
+    if (fit <= 0) continue;
+    const r = applyDeltas(target, [{ itemId: stack.itemId, delta: fit }]);
+    if (!r.ok) continue;
+    target = r.container;
+    ops.push({ storage: buildingStorage(buildingId), itemId: stack.itemId, delta: -fit }, { storage: destination, itemId: stack.itemId, delta: fit });
+    moved += fit;
+  }
+  if (moved === 0) return { ok: false, message: destination === 'backpack' ? 'Your backpack is full. Send it to the barn instead.' : 'The barn is full.' };
+  const applied = applyToState(before, ops);
+  if (!applied.ok) return { ok: false, message: ledgerMessage(applied.result.error, applied.result.storage, applied.result.itemId) };
+  // Space was freed: a paused job can now finish and the next one starts.
+  const resumed = advanceAll(applied.state, now).state;
+  const left = getBuildingState(resumed, buildingId)!.storage.stacks.length > 0;
+  return { ok: true, state: resumed, message: left ? `Collected ${moved}. Some didn’t fit and are still here.` : `Collected ${moved}.` };
+}
+
+export function buildFacility(state: GameState, buildingId: string): EconomyResult {
+  const def = getBuilding(buildingId);
+  const building = getBuildingState(state, buildingId);
+  if (!def || !building) return { ok: false, message: 'Unknown building.' };
+  if (building.owned) return { ok: false, message: 'Already built.' };
+  const paid = applyToState(state, [], -def.buildCost);
+  if (!paid.ok) return { ok: false, message: `Building it costs ${def.buildCost} coins.` };
+  return { ok: true, state: replaceBuilding(paid.state, { ...building, owned: true }), message: `${def.name} built!` };
+}
+
+export function upgradeFacility(state: GameState, buildingId: string): EconomyResult {
+  const def = getBuilding(buildingId);
+  const building = getBuildingState(state, buildingId);
+  if (!def || !building?.owned) return { ok: false, message: 'Build this first.' };
+  const current = levelOf(building);
+  const next = def.levels[building.level];
+  if (current.upgradeCost === null || !next) return { ok: false, message: 'Already at the highest level.' };
+  const paid = applyToState(state, [], -current.upgradeCost);
+  if (!paid.ok) return { ok: false, message: `Upgrading costs ${current.upgradeCost} coins.` };
+  const fresh = getBuildingState(paid.state, buildingId)!;
+  // Contents and queued jobs are kept; only the limits grow.
+  const upgraded: BuildingState = { ...fresh, level: building.level + 1, storage: withCapacity(fresh.storage, fresh.storage.capacity, next.storageItems) };
+  return { ok: true, state: replaceBuilding(paid.state, upgraded), message: `${def.name} upgraded to level ${building.level + 1}.` };
+}
+
+export interface ProductionStatus {
+  activeRecipeId: string | null;
+  progress: number;
+  remainingMs: number;
+  /** A finished job is waiting because storage is full. */
+  paused: boolean;
+  waiting: number;
+}
+
+export function productionStatus(building: BuildingState, now: number): ProductionStatus {
+  const head = building.queue[0];
+  if (!head || head.startedAt === null) return { activeRecipeId: null, progress: 0, remainingMs: 0, paused: false, waiting: 0 };
+  const duration = jobDurationMs(head);
+  const elapsed = Math.max(0, now - head.startedAt);
+  const done = elapsed >= duration;
+  return {
+    activeRecipeId: head.recipeId,
+    progress: duration > 0 ? Math.min(1, elapsed / duration) : 1,
+    remainingMs: Math.max(0, duration - elapsed),
+    paused: done,
+    waiting: building.queue.length - 1,
+  };
+}
+
+export { recipesFor };

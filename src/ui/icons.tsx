@@ -109,3 +109,11 @@ export function ToolIcon({ tool, size }: { tool: ToolId | null; size?: number })
       return <HandIcon {...props} />;
   }
 }
+
+/** A kepeng: the square-holed coin long used in Bali. */
+export const CoinIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" fill="#f2b531" stroke="#8a5a12" />
+    <rect x="9.6" y="9.6" width="4.8" height="4.8" rx="0.6" fill="#fff7e3" stroke="#8a5a12" />
+  </Svg>
+);

@@ -23,7 +23,7 @@ import { cropStage, formatDuration, growthProgress, remainingMs } from '../farmi
 import { PlotRenderer } from '../farming/PlotRenderer';
 import { InputManager, type InputFrame } from '../input/InputManager';
 import { InteractionSystem, type InteractionTarget } from '../interaction/InteractionSystem';
-import { countItem, summarize, usedSlots } from '../inventory/inventory';
+import { countItem, usedSlots } from '../inventory/inventory';
 import { SaveManager, SaveValidationError } from '../persistence/SaveManager';
 import { sanitizeSettings } from '../persistence/schema';
 import type { ToolVisual } from '../player/characterModel';
@@ -38,6 +38,14 @@ import {
   type TutorialEvent,
 } from '../tutorial/tutorial';
 import { World } from '../world/World';
+import { FACILITY_SITES, facilityFront, type FacilityId } from '../world/layout';
+import { buyItem, sellItem } from '../economy/market';
+import { deliverOrder, discardOrder, refreshOrders } from '../economy/orders';
+import { advanceAll, buildFacility, collectProducts, queueRecipe, upgradeFacility } from '../economy/production';
+import type { EconomyResult } from '../economy/ledgerState';
+import { moveItems, storeHarvest, upgradeWarehouse } from '../economy/warehouse';
+import { getBuilding, getRecipe } from '../config/production';
+import { buildPanelView, facilityActivity, facilityCard, facilityPrompt, itemsView } from './economyView';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
 
 /** Commands the React UI may send. The UI never mutates game state directly. */
@@ -56,6 +64,18 @@ export interface GameCommands {
   replayTutorial(): void;
   updateSettings(patch: Partial<GameSettings>): Promise<void>;
   dismissToast(id: number): void;
+  closePanel(): void;
+  moveItem(itemId: string, quantity: number, from: 'backpack' | 'warehouse', to: 'backpack' | 'warehouse'): void;
+  storeHarvest(): void;
+  upgradeBarn(): void;
+  sell(itemId: string, quantity: number): void;
+  buy(itemId: string, quantity: number): void;
+  deliverOrder(orderId: string): void;
+  discardOrder(orderId: string): void;
+  queueRecipe(buildingId: string, recipeId: string): void;
+  collect(buildingId: string, destination: 'backpack' | 'warehouse'): void;
+  buildFacility(buildingId: string): void;
+  upgradeFacility(buildingId: string): void;
 }
 
 const TOOL_VISUAL: Record<ToolId, ToolVisual> = { auto: 'none', hoe: 'hoe', seeds: 'seeds', can: 'can', fertilizer: 'fertilizer' };
@@ -89,6 +109,9 @@ export class Game implements GameCommands {
   private elapsed = 0;
   private hudTimer = 0;
   private plotSyncTimer = 0;
+  private economyTimer = 0;
+  /** The facility whose panel is open; gameplay input pauses while it is. */
+  private panel: FacilityId | null = null;
   private dirty = false;
   private lastSaveAttempt = 0;
   private saveInFlight: Promise<void> | null = null;
@@ -160,9 +183,14 @@ export class Game implements GameCommands {
     const targets: InteractionTarget[] = [
       ...slots.map((s) => ({ id: s.id, kind: 'plot' as const, x: s.x, z: s.z, reach: INTERACTION.plotReach })),
       ...this.world.props.map((p) => ({ id: p.id, kind: p.id, x: p.x, z: p.z, reach: INTERACTION.propReach })),
+      ...Object.values(FACILITY_SITES).map((site) => {
+        const front = facilityFront(site, 0);
+        return { id: site.id, kind: 'facility' as const, x: front.x, z: front.z, reach: INTERACTION.facilityReach, stand: facilityFront(site, 1.0) };
+      }),
     ];
     for (const prop of this.world.props) prop.mesh.userData.targetId = prop.id;
-    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh)]);
+    const facilityPickables = Object.values(this.world.facilities.visuals).map((v) => v.root);
+    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh), ...facilityPickables]);
 
     this.camera = new CameraRig(1);
     this.applySettings();
@@ -179,6 +207,7 @@ export class Game implements GameCommands {
       this.player.place(fresh.player.x, fresh.player.z, fresh.player.facing, 0);
     }
     this.plots.sync(preview?.plots ?? createNewGameState(0).plots, this.clock.now());
+    this.syncFacilities(preview ?? createNewGameState(0), this.clock.now());
 
     this.mode = 'menu';
     this.store.patch({
@@ -267,8 +296,15 @@ export class Game implements GameCommands {
       const plots = this.state?.plots ?? this.loadedState?.state.plots;
       if (plots) this.plots.sync(plots, now);
     }
+    if ((this.mode === 'playing' || this.mode === 'paused') && this.state) {
+      this.economyTimer -= dt;
+      if (this.economyTimer <= 0) {
+        this.economyTimer = 0.5;
+        this.tickEconomy(now, true);
+      }
+    }
     this.plots.animate(this.elapsed);
-    this.world.update(this.elapsed);
+    this.world.update(this.elapsed, dt);
     this.renderer.followSun(this.player.position);
     this.renderer.render(this.camera.camera);
 
@@ -349,7 +385,7 @@ export class Game implements GameCommands {
       this.queuedInteract = false;
       this.interact();
     }
-    this.plots.setGuide(this.tutorialGuidePlot(now));
+    this.updateTutorialGuide(now);
   }
 
   // ---------------------------------------------------------------- gameplay
@@ -371,6 +407,7 @@ export class Game implements GameCommands {
     }
     this.player.facing = Math.atan2(target.x - this.player.position.x, target.z - this.player.position.z);
     if (target.kind === 'plot') this.interactPlot(target.id);
+    else if (target.kind === 'facility') this.openPanel(target.id as FacilityId);
     else this.interactProp(target.kind);
     this.publishHud(this.clock.now());
   }
@@ -448,7 +485,20 @@ export class Game implements GameCommands {
     }
   }
 
-  /** Points the tutorial arrow at the plot the current step is about. */
+  /** Points the tutorial arrow at whatever the current step is about. */
+  private updateTutorialGuide(now: number): void {
+    const step = currentTutorialStep(this.state!.tutorial);
+    const facility: Partial<Record<TutorialEvent, { id: FacilityId; y: number }>> = { stored: { id: 'barn', y: 6.2 }, sold: { id: 'market', y: 3.6 } };
+    const f = step ? facility[step.event] : undefined;
+    if (f) {
+      const site = FACILITY_SITES[f.id];
+      this.plots.setGuidePoint(this.interaction.focusedId === f.id ? null : { x: site.x, y: f.y, z: site.z });
+      return;
+    }
+    this.plots.setGuide(this.tutorialGuidePlot(now));
+  }
+
+  /** The plot the current tutorial step is about. */
   private tutorialGuidePlot(now: number): string | null {
     const s = this.state!;
     const step = currentTutorialStep(s.tutorial);
@@ -486,6 +536,114 @@ export class Game implements GameCommands {
     this.markDirty();
   }
 
+  // ---------------------------------------------------------------- economy
+
+  /** Advances production and the order board from timestamps; also used after loading. */
+  private tickEconomy(now: number, announce: boolean): void {
+    const s = this.state;
+    if (!s) return;
+    const advanced = advanceAll(s, now);
+    const next = refreshOrders(advanced.state, now);
+    if (next !== s) {
+      this.state = next;
+      this.markDirty(true);
+    }
+    if (announce) {
+      for (const c of advanced.completed) {
+        const output = getItem(getRecipe(c.recipeId)?.output.itemId ?? '')?.name ?? 'Something';
+        this.toast(`${output} is ready at the ${getBuilding(c.buildingId)?.name.toLowerCase() ?? 'building'}.`, 'success');
+      }
+    }
+    this.syncFacilities(this.state!, now);
+  }
+
+  private syncFacilities(state: GameState, now: number): void {
+    for (const a of facilityActivity(state, now)) {
+      this.world.facilities.setBuilt(a.id, a.built);
+      this.world.facilities.setActivity(a.id, a.working, a.ready);
+    }
+  }
+
+  private openPanel(id: FacilityId): void {
+    if (!this.state) return;
+    this.tickEconomy(this.clock.now(), false);
+    this.panel = id;
+    this.backpackOpen = false;
+    this.interaction.cancelAutoMove(true);
+    this.input.reset();
+    this.input.enabled = false;
+    this.player.setTool('none');
+    this.publishHud(this.clock.now());
+  }
+
+  closePanel(): void {
+    if (this.panel === null) return;
+    this.panel = null;
+    this.input.reset();
+    this.input.enabled = this.mode === 'playing';
+    this.publishHud(this.clock.now());
+  }
+
+  /** Commits an economy action, or explains why it couldn’t happen. */
+  private commit(result: EconomyResult, event?: TutorialEvent): void {
+    if (!this.state) return;
+    if (!result.ok) {
+      this.toast(result.message, 'warning');
+      return;
+    }
+    this.state = result.state;
+    this.toast(result.message, 'success');
+    if (event) this.tutorialEvent(event);
+    this.markDirty(true);
+    const now = this.clock.now();
+    this.syncFacilities(this.state, now);
+    this.publishHud(now);
+  }
+
+  moveItem(itemId: string, quantity: number, from: 'backpack' | 'warehouse', to: 'backpack' | 'warehouse'): void {
+    if (this.state) this.commit(moveItems(this.state, itemId, quantity, from, to), to === 'warehouse' ? 'stored' : undefined);
+  }
+
+  storeHarvest(): void {
+    if (this.state) this.commit(storeHarvest(this.state), 'stored');
+  }
+
+  upgradeBarn(): void {
+    if (this.state) this.commit(upgradeWarehouse(this.state));
+  }
+
+  sell(itemId: string, quantity: number): void {
+    if (this.state) this.commit(sellItem(this.state, itemId, quantity), 'sold');
+  }
+
+  buy(itemId: string, quantity: number): void {
+    if (this.state) this.commit(buyItem(this.state, itemId, quantity));
+  }
+
+  deliverOrder(orderId: string): void {
+    if (this.state) this.commit(deliverOrder(this.state, orderId, this.clock.now()));
+  }
+
+  discardOrder(orderId: string): void {
+    if (this.state) this.commit(discardOrder(this.state, orderId, this.clock.now()));
+  }
+
+  queueRecipe(buildingId: string, recipeId: string): void {
+    if (this.state) this.commit(queueRecipe(this.state, buildingId, recipeId, this.clock.now()));
+  }
+
+  collect(buildingId: string, destination: 'backpack' | 'warehouse'): void {
+    if (this.state) this.commit(collectProducts(this.state, buildingId, destination, this.clock.now()));
+  }
+
+  buildFacility(buildingId: string): void {
+    if (this.state) this.commit(buildFacility(this.state, buildingId));
+  }
+
+  upgradeFacility(buildingId: string): void {
+    if (this.state) this.commit(upgradeFacility(this.state, buildingId));
+  }
+
   // ---------------------------------------------------------------- HUD
 
   private publishHud(now: number): void {
@@ -506,6 +664,9 @@ export class Game implements GameCommands {
       prompt = seedCrateAvailable(s.backpack)
         ? { label: 'Take free seeds', tool: null, enabled: true }
         : { label: 'Seed crate', tool: null, enabled: false, reason: 'Refills when you’re nearly out of seeds.' };
+    } else if (focus?.kind === 'facility') {
+      prompt = facilityPrompt(s, focus.id as FacilityId);
+      plotCard = facilityCard(s, focus.id as FacilityId, now);
     } else if (focus?.kind === 'compost-bin') {
       const c = compostCandidate(s.backpack);
       prompt = c
@@ -513,10 +674,7 @@ export class Game implements GameCommands {
         : { label: 'Compost bin', tool: null, enabled: false, reason: 'Bring 4 of any one crop to make compost.' };
     }
 
-    const backpack = summarize(s.backpack).map((stack) => {
-      const item = getItem(stack.itemId);
-      return { itemId: stack.itemId, name: item?.name ?? stack.itemId, quantity: stack.quantity, kind: item?.kind ?? 'supply', color: item?.color ?? '#888888' };
-    });
+    const backpack = itemsView(s.backpack);
     const seedOptions = availableSeeds(s.backpack).map((c) => ({ cropId: c.id, name: c.displayName, quantity: countItem(s.backpack, c.seed.itemId), color: c.visual.produce }));
 
     const step = currentTutorialStep(s.tutorial);
@@ -535,6 +693,10 @@ export class Game implements GameCommands {
       backpackUsed: usedSlots(s.backpack),
       backpackCapacity: s.backpack.capacity,
       backpackOpen: this.backpackOpen,
+      coins: s.coins,
+      panel: this.panel ? buildPanelView(s, this.panel, now) : null,
+      // Nothing else competes for attention while a facility panel is open.
+      ...(this.panel ? { prompt: null, plotCard: null } : {}),
       tutorial,
       toasts: this.toasts,
       autoWalking: this.interaction.goal !== null,
@@ -627,6 +789,8 @@ export class Game implements GameCommands {
   private enterPlaying(state: GameState): void {
     this.clock.restore(state.lastSeenAt);
     this.state = state;
+    this.panel = null;
+    this.tickEconomy(this.clock.now(), false);
     this.player.place(state.player.x, state.player.z, state.player.facing, this.world.heightAt(state.player.x, state.player.z));
     this.camera.snapBehind(this.player.position, state.player.facing);
     this.interaction.cancelAutoMove(true);
@@ -657,7 +821,14 @@ export class Game implements GameCommands {
     const before = resumed.plots.filter((p) => isReady(p, resumed.lastSeenAt)).length;
     const after = resumed.plots.filter((p) => isReady(p, Math.max(now, resumed.lastSeenAt))).length;
     const away = now - resumed.lastSeenAt;
-    this.enterPlaying(resumed);
+    const offline = advanceAll(resumed, Math.max(now, resumed.lastSeenAt));
+    this.enterPlaying(offline.state);
+    if (offline.completed.length > 0) {
+      const byBuilding = new Map<string, number>();
+      for (const c of offline.completed) byBuilding.set(c.buildingId, (byBuilding.get(c.buildingId) ?? 0) + 1);
+      const parts = [...byBuilding].map(([id, n]) => `the ${getBuilding(id)?.name.toLowerCase() ?? id} finished ${n} ${n === 1 ? 'batch' : 'batches'}`);
+      this.toast(`While you were away, ${parts.join(' and ')}.`, 'success');
+    }
     if (recovered) this.toast('Your latest save was damaged, so the save before it was loaded.', 'warning');
     if (this.clock.isDeviceClockBehind()) this.toast('Your device clock is behind your last visit. Crops will grow again once it catches up.', 'warning');
     else if (away > 30_000 && after > before) {
@@ -679,7 +850,7 @@ export class Game implements GameCommands {
     if (this.mode !== 'paused') return;
     this.mode = 'playing';
     this.input.reset();
-    this.input.enabled = true;
+    this.input.enabled = this.panel === null;
     this.store.patch({ screen: 'playing' });
   }
 
@@ -689,10 +860,11 @@ export class Game implements GameCommands {
     this.input.enabled = false;
     this.input.reset();
     this.state = null;
+    this.panel = null;
     this.mode = 'menu';
     this.plots.setFocus(null);
     this.plots.setGuide(null);
-    this.store.patch({ screen: 'menu', hasSave: this.loadedState !== null, backpackOpen: false, prompt: null, plotCard: null, tutorial: null });
+    this.store.patch({ screen: 'menu', hasSave: this.loadedState !== null, backpackOpen: false, prompt: null, plotCard: null, tutorial: null, panel: null });
   }
 
   setTool(tool: ToolId): void {

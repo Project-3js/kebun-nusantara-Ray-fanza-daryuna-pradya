@@ -3,6 +3,7 @@ import { useGame } from '../app/GameContext';
 import { useUi } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
 import { BackpackIcon, CloseIcon, DropIcon, PauseIcon, ToolIcon, AutoIcon } from './icons';
+import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
 
 const TOOL_LABEL: Record<ToolId, string> = { auto: 'Auto', hoe: 'Hoe', seeds: 'Seeds', can: 'Water', fertilizer: 'Compost' };
@@ -12,11 +13,17 @@ function TopBar(): ReactElement {
   const used = useUi(store, (s) => s.backpackUsed);
   const capacity = useUi(store, (s) => s.backpackCapacity);
   const saving = useUi(store, (s) => s.saving);
+  const coins = useUi(store, (s) => s.coins);
   return (
     <div className="topbar">
-      <div className="region-pill">
-        <span className="region-pill__name">Tropical Lowland</span>
-        <span className={`save-dot save-dot--${saving}`} title={saving === 'error' ? 'Last save failed' : 'Progress saves automatically'} />
+      <div className="topbar__left">
+        <div className="region-pill">
+          <span className="region-pill__name">Tropical Lowland</span>
+          <span className={`save-dot save-dot--${saving}`} title={saving === 'error' ? 'Last save failed' : 'Progress saves automatically'} />
+        </div>
+        <div className="coin-pill">
+          <Coins amount={coins} />
+        </div>
       </div>
       <div className="topbar__actions">
         <button className="hud-button" onClick={() => commands.toggleBackpack()} aria-label={`Backpack, ${used} of ${capacity} slots used`}>
@@ -177,8 +184,9 @@ function BackpackPanel(): ReactElement | null {
   const used = useUi(store, (s) => s.backpackUsed);
   const capacity = useUi(store, (s) => s.backpackCapacity);
   if (!open) return null;
-  const groups: Array<{ kind: 'produce' | 'seed' | 'supply'; title: string }> = [
+  const groups: Array<{ kind: 'produce' | 'product' | 'seed' | 'supply'; title: string }> = [
     { kind: 'produce', title: 'Harvest' },
+    { kind: 'product', title: 'Products' },
     { kind: 'seed', title: 'Seeds' },
     { kind: 'supply', title: 'Supplies' },
   ];
@@ -212,7 +220,7 @@ function BackpackPanel(): ReactElement | null {
           </section>
         );
       })}
-      <p className="hint">Turn spare harvest into compost at the bin by the field gate.</p>
+      <p className="hint">Store harvest in the barn and sell it at the market stall, both just west of the field.</p>
     </aside>
   );
 }
@@ -250,6 +258,7 @@ export function Hud(): ReactElement {
       </div>
       <ActionControl />
       <BackpackPanel />
+      <FacilityPanel />
     </div>
   );
 }

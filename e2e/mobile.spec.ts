@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { startNewGame, watchErrors } from './helpers';
+import { STAND, continueFromPreparedSave, startNewGame, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => !isMobile, 'mobile-only flow');
 
@@ -37,4 +37,13 @@ test('portrait orientation shows the rotate-device message', async ({ page }) =>
   await page.setViewportSize({ width: 412, height: 860 });
   await page.goto('/');
   await expect(page.getByRole('alert')).toContainText('Turn your phone sideways');
+});
+
+test('touch layout: open the order board with the action button', async ({ page }) => {
+  await continueFromPreparedSave(page, { ...STAND.board, items: [{ itemId: 'corn', quantity: 20 }, { itemId: 'chili', quantity: 12 }, { itemId: 'tomato', quantity: 12 }] });
+  const action = page.locator('.action-button');
+  await expect(action).toHaveAttribute('aria-label', 'Read the orders');
+  await action.tap();
+  await expect(page.getByRole('dialog', { name: 'Order board' })).toBeVisible();
+  await expect(page.locator('.order')).toHaveCount(3);
 });

@@ -24,13 +24,17 @@ npm run test:e2e      # Playwright, against the production build
 | tutorial.test.ts | Order, early events remembered, completion, skip and replay |
 | clock.test.ts | Monotonic clock, rollback, restore |
 | colliders.test.ts | Circle, box, segment and world-boundary push-out |
-| schema.test.ts | Save validation (12 corruption cases), stripping unknown fields, migrations, checksums, settings sanitization, new-game state |
+| schema.test.ts | Save validation (27 corruption and tampering cases, including forged capacities, duplicate job ids and impossible orders), stripping unknown fields, migrations, checksums, settings sanitization, new-game state |
+| ledger.test.ts | Item-limited production storage, upgrades keep contents, atomic transfers across storages, coins never negative, take-planning across backpack and barn, 1,500-step conservation fuzz test |
+| economy.test.ts | Prices and recipe margins, selling (backpack then barn), shop, buying with barn fallback, barn moves, store-all with partial fit, barn upgrade, order generation only from obtainable items (300 seeds), delivery, set aside, refill |
+| production.test.ts | Queueing takes ingredients (backpack then barn), queue limits, sequential timestamp completion including offline, idempotency, pause when full and resume on collect, partial collect, building and upgrading keep queue and storage |
 
 ### Integration (tests/integration, fake IndexedDB)
 | File | Covers |
 | --- | --- |
 | saveManager.test.ts | Round trip, backup slot, recovery from damaged main save, corruption reporting, refusing invalid writes, concurrent saves, reopen (reload), schema migration on load, settings |
 | farmingFlow.test.ts | Full loop with inventory checks, ten-cycle sustainability, offline growth across a save/load, clock rollback after load |
+| economyPersistence.test.ts | A real Phase 1 (v1) save migrated to v2 without loss; exact round trip of coins, barn, buildings, queues and orders; production while closed completes once and never again after reload |
 
 ### End-to-end (e2e, Playwright, production build)
 | Project | Test |
@@ -42,18 +46,25 @@ npm run test:e2e      # Playwright, against the production build
 | mobile-landscape (Pixel 7) | Joystick and action button present, touch farming, no desktop key hints |
 | mobile-landscape | Dragging the joystick walks |
 | mobile-landscape | Portrait shows the rotate message |
+| desktop | Market: sell all corn, buy seeds; coins verified in IndexedDB |
+| desktop | Corn mill: queue two jobs, close the game, return three minutes later, see the summary, collect |
+| desktop | Barn: store all harvest, take one back; barn contents verified in IndexedDB |
+| desktop | Order board: deliver a ready order; reward verified in IndexedDB |
+| mobile-landscape | Order board opens from the touch action button |
+
+Economy E2E tests start from a prepared save: a new game is started through the UI, then the save is edited in IndexedDB (with the checksum recomputed in the page) to put the farmer at a facility with known items, and continued.
 
 Every E2E test that plays fails on any console error or uncaught exception.
 
-## Latest results (2026-11-30)
+## Latest results (2026-11-30, Phase 2)
 
 | Check | Result |
 | --- | --- |
 | Type check (`tsc -b`) | Pass |
 | Lint (oxlint) | 0 warnings, 0 errors |
-| Unit + integration | 94 passed, 0 failed (11 files) |
+| Unit + integration | 147 passed, 0 failed (15 files) |
 | Production build | Pass |
-| End-to-end | 7 passed, 0 failed (the 7 skips are each project skipping the other device’s tests) |
+| End-to-end | 12 passed, 0 failed (the 12 skips are each project skipping the other device’s tests) |
 
 Environment: Node 22, headless Chromium 157 with SwiftShader software WebGL.
 

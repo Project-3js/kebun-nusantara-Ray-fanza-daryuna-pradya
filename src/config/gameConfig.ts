@@ -51,6 +51,7 @@ export const INTERACTION = {
   /** Max distance from the player to a target's centre for an interaction. */
   plotReach: 2.05,
   propReach: 1.9,
+  facilityReach: 2.0,
   /** Targets in front of the player win over targets behind them. */
   focusConeDot: 0.1,
   stuckTimeoutSec: 1.4,

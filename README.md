@@ -2,11 +2,15 @@
 
 A cozy, stylized low-poly 3D farming game set on an Indonesian tropical plantation. Built with React, Three.js and TypeScript on Vite, saving locally to IndexedDB, designed landscape-first for desktop and mobile browsers, and headed for Android and iOS packaging later.
 
-**Current phase: Phase 1 — Playable Farming Foundation.** See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
+**Current phase: Phase 2 — Economy & Management** (Phase 1 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
 
 ## What you can do today
 
-Walk around the Tropical Lowland starting farm, till the twelve plots of the starting field, plant corn, chili or tomato, water them and add compost for bigger harvests, and harvest when they sparkle. Crops grow in real time, including while the game is closed. Spare harvest turns into compost at the compost bin, and a seed crate by the field gate gives free corn seeds whenever you run low, so you can never get stuck. A seven-step interactive tutorial teaches the basics and can be skipped or replayed.
+Walk around the Tropical Lowland starting farm, till the twelve plots of the starting field, plant corn, chili or tomato, water them and add compost for bigger harvests, and harvest when they sparkle. Crops grow in real time, including while the game is closed.
+
+Around the field: store harvest in the **lumbung** (rice barn), sell it for coins at the **warung** market stall and buy seeds and compost there, fill requests from villagers on the **order board**, grind corn flour and chili powder at the **corn mill**, and build the **sambal kitchen** to make sambal tomat, saus tomat and marning jagung. Production keeps running while the game is closed and pauses safely when a building’s storage is full. The barn and both buildings can be upgraded with coins.
+
+A seed crate by the field gate gives free corn seeds whenever you run low, and a compost bin turns spare harvest into fertilizer, so you can never get stuck. A nine-step interactive tutorial teaches the basics and can be skipped or replayed.
 
 Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act, B for the backpack, 1–5 for tools (press 3 again to cycle seeds), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button.
 
@@ -42,10 +46,11 @@ src/
   app/          React root, UI store (game → UI bridge), context
   ui/           React components: menu, HUD, joystick, dialogs, styles
   game/         Game orchestrator (loop, commands, saving) and GameState
-  config/       Data: crops, items, regions, field layout, tuning
+  config/       Data: crops, items and prices, buildings and recipes, regions, economy tuning
   core/         Clock, math, RNG
   farming/      Farming rules, growth maths, field props, crop models, plot renderer
-  inventory/    Atomic inventory containers
+  economy/      Market, barn, order board and production rules (pure, atomic)
+  inventory/    Atomic inventory containers and the multi-storage ledger
   interaction/  Targeting, tap selection, auto-walk
   input/        Unified keyboard / mouse / touch input
   player/       Farmer model and controller
