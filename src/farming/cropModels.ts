@@ -123,6 +123,37 @@ function vine(parts: Parts, crop: CropDefinition, scale: number, withProduce: bo
   }
 }
 
+function tree(parts: Parts, crop: CropDefinition, scale: number, withProduce: boolean, rng: () => number): void {
+  const h = crop.visual.height * scale;
+  const palm = crop.id === 'coconut' || crop.id === 'banana';
+  if (palm) {
+    const trunkH = crop.id === 'coconut' ? h * 0.85 : h * 0.55;
+    parts.push(paint(new THREE.CylinderGeometry(0.09 * scale + 0.04, 0.16 * scale + 0.05, trunkH, 6), crop.id === 'coconut' ? '#8b6a45' : '#7f9a4a', { position: [0, trunkH / 2, 0] }, 0.06, rng));
+    const fronds = crop.id === 'coconut' ? 8 : 7;
+    for (let i = 0; i < fronds; i++) leaf(parts, crop.visual.foliage, (crop.id === 'coconut' ? 1.5 : 1.1) * scale + 0.2, crop.id === 'coconut' ? 0.28 : 0.42, 0.25 + rng() * 0.3, (i / fronds) * Math.PI * 2, trunkH, rng, 0.5);
+    if (withProduce) {
+      for (let i = 0; i < (crop.id === 'coconut' ? 4 : 6); i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const g = crop.id === 'coconut' ? new THREE.IcosahedronGeometry(0.17, 0) : new THREE.CapsuleGeometry(0.06, 0.2, 2, 5);
+        parts.push(paint(g, crop.visual.produce, { position: [Math.cos(a) * 0.2, trunkH - 0.2 - (i % 2) * 0.12, Math.sin(a) * 0.2], rotation: [0.3, a, 0.4] }, 0.06, rng));
+      }
+    }
+    return;
+  }
+  const trunkH = h * 0.45;
+  parts.push(paint(new THREE.CylinderGeometry(0.1 * scale + 0.04, 0.16 * scale + 0.06, trunkH, 6), '#6a4a2e', { position: [0, trunkH / 2, 0] }, 0.06, rng));
+  const canopyR = h * 0.32 + 0.15;
+  const blobs: Array<[number, number, number, number]> = [[0, trunkH + canopyR * 0.7, 0, 1], [canopyR * 0.6, trunkH + canopyR * 0.5, 0.1, 0.75], [-canopyR * 0.55, trunkH + canopyR * 0.55, -0.1, 0.75], [0, trunkH + canopyR * 1.2, -canopyR * 0.3, 0.7]];
+  for (const [x, y, z, k] of blobs) parts.push(paint(new THREE.IcosahedronGeometry(canopyR * k, 0), crop.visual.foliage, { position: [x, y, z] }, 0.14, rng));
+  if (withProduce) {
+    for (let i = 0; i < 10; i++) {
+      const a = rng() * Math.PI * 2;
+      const y = trunkH + canopyR * (0.3 + rng() * 0.9);
+      parts.push(paint(new THREE.IcosahedronGeometry(crop.id === 'durian' ? 0.16 : 0.1, 0), crop.visual.produce, { position: [Math.cos(a) * canopyR * 0.95, y, Math.sin(a) * canopyR * 0.95] }));
+    }
+  }
+}
+
 function plant(parts: Parts, crop: CropDefinition, stage: GrowthStage, rng: () => number): void {
   if (stage === 'seed') return seedStage(parts, rng);
   if (stage === 'sprout') return sproutStage(parts, rng);
@@ -137,8 +168,9 @@ function plant(parts: Parts, crop: CropDefinition, stage: GrowthStage, rng: () =
       return root(parts, crop, scale, produce, rng);
     case 'vine':
       return vine(parts, crop, scale, produce, rng);
-    case 'bush':
     case 'tree':
+      return tree(parts, crop, scale, produce, rng);
+    case 'bush':
       return bush(parts, crop, scale, produce, rng);
   }
 }
@@ -153,6 +185,12 @@ const OFFSETS: ReadonlyArray<readonly [number, number]> = [
 export function buildCropGeometry(crop: CropDefinition, stage: GrowthStage): THREE.BufferGeometry {
   const rng = createRng(crop.id.length * 131 + stage.length * 17);
   const all: Parts = [];
+  if (crop.visual.archetype === 'tree') {
+    // One tree per slot; saplings use the small seed and sprout models, scaled up.
+    plant(all, crop, stage, rng);
+    if (stage === 'seed' || stage === 'sprout') for (const p of all) p.scale(2, 2, 2);
+    return mergeParts(all);
+  }
   for (const [ox, oz] of OFFSETS) {
     const parts: Parts = [];
     plant(parts, crop, stage, rng);

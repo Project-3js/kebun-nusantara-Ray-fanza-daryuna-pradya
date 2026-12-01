@@ -36,6 +36,8 @@ export interface SavePatch {
   facing: number;
   items?: Array<{ itemId: string; quantity: number }>;
   coins?: number;
+  /** Any other top-level save fields to overwrite, e.g. xp or regions. */
+  data?: Record<string, unknown>;
 }
 
 /** Stand points in front of each facility (see src/world/layout.ts). */
@@ -44,6 +46,10 @@ export const STAND = {
   barn: { x: -8.2, z: 3.2, facing: -Math.PI / 2 },
   board: { x: -6.15, z: -0.9, facing: -Math.PI / 2 },
   mill: { x: 4.6, z: -4.3, facing: Math.PI },
+  highlandGate: { x: 0, z: -53.2, facing: Math.PI },
+  workerHut: { x: -15.2, z: 3.4, facing: -Math.PI / 2 },
+  mbokIjah: { x: -14.6, z: 8.5, facing: -Math.PI / 2 },
+  shrine: { x: -32.2, z: -20.4, facing: -2.4 },
 } as const;
 
 /**
@@ -79,6 +85,7 @@ export async function continueFromPreparedSave(page: Page, patch: SavePatch): Pr
     data.player = { x: p.x, z: p.z, facing: p.facing };
     if (p.items) data.backpack.stacks = p.items;
     if (p.coins !== undefined) data.coins = p.coins;
+    if (p.data) Object.assign(data, p.data);
     data.tutorial.status = 'skipped';
     rec.checksum = fnv(JSON.stringify(rec.data));
     await new Promise<void>((res, rej) => {
@@ -92,6 +99,27 @@ export async function continueFromPreparedSave(page: Page, patch: SavePatch): Pr
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
+}
+
+/** Reads a JSON value from the main save straight out of IndexedDB. */
+export function readSavedJson(page: Page, path: string): Promise<unknown> {
+  return page.evaluate(
+    (keyPath) =>
+      new Promise<unknown>((resolve, reject) => {
+        const open = indexedDB.open('kebun-nusantara');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction('saves', 'readonly').objectStore('saves').get('main');
+          get.onsuccess = () => {
+            open.result.close();
+            let v: unknown = get.result?.data;
+            for (const k of keyPath.split('.')) v = (v as Record<string, unknown> | undefined)?.[k];
+            resolve(v);
+          };
+        };
+      }),
+    path,
+  );
 }
 
 /** Reads a number from the main save straight out of IndexedDB. */

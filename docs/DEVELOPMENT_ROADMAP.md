@@ -2,7 +2,43 @@
 
 Last updated: 2026-11-30.
 
-## Current phase: 2 — Economy & Management
+## Current phase: 3 — World & Progression
+
+Started on the user’s instruction after Phase 2 passed all automated acceptance checks.
+
+### Implemented
+
+- XP from many activities, levels 1–20 with once-only level rewards and visible next unlocks.
+- Three unlockable regions as physical areas behind gates, with their own plots, tree slots, crops and vegetation.
+- Villagers with roles: market trader, village head, miller, side-quest givers and ambient walkers.
+- Main, side and daily quests; rewards claimable exactly once.
+- Exploration: hidden discoveries (rare seeds) and regrowing forage patches.
+- Semi-automatic field, production and warehouse workers with training levels and ordered offline rounds.
+- Save schema v3 with migration from v2.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Quest progress persists | Verified | Integration round trip of quests, regions, workers and exploration; E2E claim saved to IndexedDB |
+| Rewards cannot be claimed twice | Verified | Unit tests for main, side, daily, discoveries and level rewards; E2E main quest and side quest buttons disappear and saves show one claim |
+| Regions unlock correctly | Verified | Unit tests (level, coins, once, shop and orders update); E2E gate opens for 500 coins and stays open after reload |
+| Workers execute assigned tasks | Verified | Unit tests per worker kind, idle workers do nothing, only assigned region or building, barn-only ingredients; E2E hire, assign, offline harvest into the barn |
+| Offline tasks complete exactly once | Verified | Step-by-step and single catch-up give identical results; integration reload after two hours runs zero further rounds |
+| Progression remains achievable | Verified | Test walks the main chain checking every requirement is unlocked by earlier steps; every crop unlocks at or after its region; daily tasks only use starting-farm activities |
+| Tests pass | Verified | 208/208 unit and integration, 18/18 E2E |
+
+### Known limitations (accepted for Phase 3)
+
+- NPCs walk straight between route stops and stop to greet the player; there is no path-finding or schedule.
+- Hired workers are shown working near their assignment, but the figures are illustrative; the work itself is the timestamped simulation.
+- Worker catch-up is limited to 720 rounds per worker (about 18 hours at level 1); older rounds are skipped.
+- Quest objectives count player actions only; worker harvests don’t advance quests.
+- Regions are compact (radius 28 m) and only the lowland has buildings.
+- Bundle size grew to about 995 kB (273 kB gzipped).
+- All earlier limitations still apply, including that runtime checks used software rendering only.
+
+## Phase 2 — Economy & Management (complete)
 
 Phase 2 started on the user’s instruction after Phase 1 passed all automated acceptance checks. The Phase 1 physical-device check listed below is still recommended.
 
@@ -29,13 +65,12 @@ Phase 2 started on the user’s instruction after Phase 1 passed all automated a
 | Production works | Verified | Unit tests for queues, sequencing, pausing, collecting, building, upgrading; E2E corn mill flow |
 | Offline progression works | Verified | Integration test (one hour closed, save, reload, no double completion); E2E: production finishes while the game is closed and is reported on return |
 | Save/load preserves the economy state | Verified | Integration round-trip of coins, barn, buildings, queues and orders; v1 → v2 migration test on a real Phase 1 save |
-| Tests pass | Verified | 147/147 unit and integration, 12/12 E2E |
+| Tests pass | Verified | 147/147 unit and integration, 12/12 E2E at the end of Phase 2 |
 
 ### Known limitations (accepted for Phase 2)
 
 - A queued job can’t be cancelled; ingredients are committed when queued.
 - Orders come from the board, not from walking NPCs; villagers arrive with the NPC system in Phase 3.
-- The player is treated as level 1 until XP and levels exist (Phase 3), so only corn, chili and tomato seeds are sold.
 - No backpack upgrades yet.
 - Economy balance (prices, times, rewards) is a first pass; Phase 5 includes balancing.
 - All Phase 1 limitations still apply, including that runtime checks used software rendering only.
@@ -91,10 +126,10 @@ Phase 2 started on the user’s instruction after Phase 1 passed all automated a
 - The JavaScript bundle is about 875 kB (239 kB gzipped), mostly Three.js. Code splitting is scheduled for Phase 5 with the PWA work.
 - Pinch-to-zoom is implemented but not covered by an automated test.
 
-## Next: Phase 3 — World & Progression
+## Next: Phase 4 — Advanced Gameplay
 
-Unlockable regions, XP and levels, NPCs, main, side and daily quests, exploration and rare seeds, semi-automatic workers. Starts on the user’s instruction.
+Livestock, building and decoration placement, upgrades, day and night, weather (rain waters crops), and environmental audio. Starts on the user’s instruction.
 
 ## Later phases
 
-4 Advanced gameplay, 5 Polishing and deployment (PWA, Vercel), 6 Android and iOS. Details in the master brief and in [GAME_DESIGN.md](GAME_DESIGN.md).
+5 Polishing and deployment (PWA, Vercel), 6 Android and iOS. Details in the master brief and in [GAME_DESIGN.md](GAME_DESIGN.md).

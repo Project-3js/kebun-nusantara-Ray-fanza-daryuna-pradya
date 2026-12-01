@@ -1,28 +1,68 @@
 import * as THREE from 'three';
+import { REGION_AREAS, distanceToSegment, type RegionArea } from '../config/worldMap';
 import { smoothstep } from '../core/math';
 import { createRng } from '../core/rng';
 import { FACILITY_SITES, FENCE, POND, distanceToPath } from './layout';
 
-export const TERRAIN_SIZE = 180;
+export const TERRAIN_SIZE = 340;
+const OUTER = REGION_AREAS.filter((r) => r.id !== 'tropical-lowland');
+
+function rolling(x: number, z: number): number {
+  return 0.55 * Math.sin(x * 0.075) * Math.cos(z * 0.068) + 0.4 * Math.sin(x * 0.13 + 1.3) + 0.32 * Math.cos(z * 0.11 + 0.7) + 0.22 * Math.sin((x + z) * 0.2);
+}
+
+/** How strongly a point belongs to a region’s plateau or its pass, and the ground height there. */
+function regionInfluence(r: RegionArea, x: number, z: number): { weight: number; height: number; inner: number; centre: number } {
+  const dc = Math.hypot(x - r.cx, z - r.cz);
+  const inner = 1 - smoothstep(r.radius - 2, r.radius + 10, dc);
+  let corridor = 0;
+  let corridorHeight = 0;
+  if (r.corridor) {
+    const { d, t } = distanceToSegment(x, z, r.corridor);
+    corridor = 1 - smoothstep(r.corridor.halfWidth + 1, r.corridor.halfWidth + 9, d);
+    corridorHeight = r.height * smoothstep(0.12, 0.8, t);
+  }
+  const weight = Math.max(inner, corridor);
+  const height = inner >= corridor ? r.height : corridorHeight;
+  return { weight, height, inner, centre: dc };
+}
 
 /**
- * Deterministic height field. The farm clearing is kept flat so farming stays readable;
- * the land rolls gently beyond it and rises into hills at the edge of the region.
+ * Deterministic height field. The farm clearing is flat; hills ring the lowland basin; each
+ * outer region sits on its own plateau, reached by a pass that ramps up to it.
  */
 export function terrainHeight(x: number, z: number): number {
-  const rolling =
-    0.55 * Math.sin(x * 0.075) * Math.cos(z * 0.068) +
-    0.4 * Math.sin(x * 0.13 + 1.3) +
-    0.32 * Math.cos(z * 0.11 + 0.7) +
-    0.22 * Math.sin((x + z) * 0.2);
+  const base = rolling(x, z);
   const farmDist = Math.hypot(x + 3, z);
-  const flatten = smoothstep(16, 30, farmDist);
-  const r = Math.hypot(x, z);
+  let h = base * smoothstep(16, 30, farmDist);
+  let regionWeight = 0;
+  let plateau = 0;
+  for (const r of OUTER) {
+    const inf = regionInfluence(r, x, z);
+    if (inf.weight > regionWeight) {
+      regionWeight = inf.weight;
+      // Gentle bumps inside regions, but flat where the plots are.
+      plateau = inf.height + base * 0.35 * smoothstep(12, 22, inf.centre) * inf.inner;
+    }
+  }
+  const radius = Math.hypot(x, z);
   const angle = Math.atan2(z, x);
-  const hills = smoothstep(46, 80, r) * (7 + 3 * Math.sin(angle * 3 + 0.6) + 2 * Math.sin(angle * 7));
+  const hills = smoothstep(46, 72, radius) * (7 + 3 * Math.sin(angle * 3 + 0.6) + 2 * Math.sin(angle * 7) + 1.5 * Math.sin(x * 0.05) * Math.cos(z * 0.06));
+  h = h * (1 - regionWeight) + hills * (1 - regionWeight) + plateau * regionWeight;
+  h += smoothstep(140, 168, radius) * 16;
   const pondDist = Math.hypot(x - POND.x, z - POND.z);
-  const pond = (1 - smoothstep(POND.radius - 3, POND.radius + 1.5, pondDist)) * 1.5;
-  return rolling * flatten + hills - pond;
+  h -= (1 - smoothstep(POND.radius - 3, POND.radius + 1.5, pondDist)) * 1.5;
+  return h;
+}
+
+/** Which outer region (if any) dominates a point, for colouring. */
+function regionTint(x: number, z: number): { id: string; w: number } {
+  let best = { id: 'tropical-lowland', w: 0 };
+  for (const r of OUTER) {
+    const inf = regionInfluence(r, x, z);
+    if (inf.inner > best.w) best = { id: r.id, w: inf.inner };
+  }
+  return best;
 }
 
 const GRASS_A = new THREE.Color('#78b04a');
@@ -32,16 +72,20 @@ const DIRT = new THREE.Color('#b08a5a');
 const FIELD_FLOOR = new THREE.Color('#8fa850');
 const SAND = new THREE.Color('#d9c48d');
 const HILL = new THREE.Color('#4f8a3a');
+const HIGHLAND = new THREE.Color('#3f8f52');
+const HIGHLAND_TERRACE = new THREE.Color('#2f7442');
+const SPICE = new THREE.Color('#4b7a35');
+const ORCHARD = new THREE.Color('#86a845');
 
 export function buildTerrain(): THREE.Mesh {
-  const segments = 90;
+  const segments = 150;
   const plane = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, segments, segments);
   plane.rotateX(-Math.PI / 2);
   const pos = plane.getAttribute('position');
   const rng = createRng(7);
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + (rng() - 0.5) * 0.6;
-    const z = pos.getZ(i) + (rng() - 0.5) * 0.6;
+    const x = pos.getX(i) + (rng() - 0.5) * 0.8;
+    const z = pos.getZ(i) + (rng() - 0.5) * 0.8;
     pos.setXYZ(i, x, terrainHeight(x, z), z);
   }
   const geo = plane.toNonIndexed();
@@ -57,15 +101,28 @@ export function buildTerrain(): THREE.Mesh {
     const cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
     c.copy(GRASS_A).lerp(GRASS_B, 0.5 + 0.5 * Math.sin(cx * 0.31 + cz * 0.17) * Math.cos(cz * 0.23));
     c.lerp(GRASS_DRY, 0.25 * (0.5 + 0.5 * Math.sin(cx * 0.05 - cz * 0.09)));
-    if (cy > 2.5) c.lerp(HILL, Math.min(1, (cy - 2.5) / 5));
+    const tint = regionTint(cx, cz);
+    if (tint.id === 'highland-plantation') {
+      const terrace = Math.sin(cz * 1.1 + Math.sin(cx * 0.15) * 2) > 0.55 ? HIGHLAND_TERRACE : HIGHLAND;
+      c.lerp(terrace, tint.w * 0.8);
+    } else if (tint.id === 'spice-garden') c.lerp(SPICE, tint.w * 0.75);
+    else if (tint.id === 'fruit-orchard') c.lerp(ORCHARD, tint.w * 0.6);
+    else if (cy > 2.5) c.lerp(HILL, Math.min(1, (cy - 2.5) / 6));
     const inField = cx > FENCE.minX && cx < FENCE.maxX && cz > FENCE.minZ && cz < FENCE.maxZ;
     if (inField) c.lerp(FIELD_FLOOR, 0.55);
     const pathD = distanceToPath(cx, cz);
     if (pathD < 1.25) c.lerp(DIRT, 1 - smoothstep(0.7, 1.25, pathD) * 0.6);
+    for (const r of OUTER) {
+      if (!r.corridor) continue;
+      const d = distanceToSegment(cx, cz, r.corridor).d;
+      if (d < 2.2) c.lerp(DIRT, (1 - smoothstep(1.2, 2.2, d)) * 0.7);
+      const dc = Math.hypot(cx - r.cx, cz - r.cz);
+      if (dc < 12) c.lerp(DIRT, (1 - smoothstep(6, 12, dc)) * 0.35);
+    }
     for (const site of Object.values(FACILITY_SITES)) {
       const d = Math.hypot(cx - site.x, cz - site.z);
-      const r = Math.max(site.width, site.depth) / 2 + 1.2;
-      if (d < r) c.lerp(DIRT, (1 - smoothstep(r - 1.2, r, d)) * 0.45);
+      const rr = Math.max(site.width, site.depth) / 2 + 1.2;
+      if (d < rr) c.lerp(DIRT, (1 - smoothstep(rr - 1.2, rr, d)) * 0.45);
     }
     const pondD = Math.hypot(cx - POND.x, cz - POND.z);
     if (pondD < POND.radius + 1.6) c.lerp(SAND, 1 - smoothstep(POND.radius - 0.5, POND.radius + 1.6, pondD));

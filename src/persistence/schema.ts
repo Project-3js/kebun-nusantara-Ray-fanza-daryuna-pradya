@@ -7,10 +7,18 @@ import { ORDERS, STARTING_COINS, WAREHOUSE_LEVELS } from '../config/economy';
 import { getItem } from '../config/items';
 import { BUILDINGS, getRecipe } from '../config/production';
 import type { BuildingState, GameSettings, GameState, GraphicsQuality, Order, ProductionJob } from '../game/state';
-import { DEFAULT_SETTINGS, PRODUCTION_STORAGE_SLOTS, createBuildingStates } from '../game/state';
+import { DEFAULT_SETTINGS, PRODUCTION_STORAGE_SLOTS, createBuildingStates, emptyQuests } from '../game/state';
+import type { QuestsState, WorkerState } from '../game/state';
+import { REGIONS } from '../config/regions';
+import { DAILY_COUNT, DAILY_POOL, MAIN_QUESTS, MAX_ACTIVE_SIDE_QUESTS, SIDE_QUESTS } from '../config/quests';
+import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
+import { KEEP_OPTIONS, WORKER_LEVELS } from '../config/workers';
+import { MAX_LEVEL } from '../config/progression';
+import { cropFitsPlot } from '../farming/farming';
+import { levelForXp } from '../progression/progression';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type SaveSlot = 'main' | 'backup';
 
@@ -39,6 +47,28 @@ export const MIGRATIONS: MigrationTable = {
       orders: { active: [], refillAt: Array.from({ length: ORDERS.slots }, () => lastSeen), seq: 0 },
       jobSeq: 0,
       stats: { ...stats, sold: 0, ordersDelivered: 0, produced: 0 },
+    };
+  },
+  /**
+   * v2 → v3 (Phase 3): adds the new regions’ plots (wild), XP and levels, regions, quests,
+   * workers and exploration. Work already done counts toward XP.
+   */
+  2: (d) => {
+    const plots = Array.isArray(d.plots) ? d.plots : [];
+    const extra = plotLayout().slice(plots.length).map((slot) => ({ id: slot.id, state: { kind: 'wild' } }));
+    const st = isRecord(d.stats) ? d.stats : {};
+    const n = (k: string): number => (typeof st[k] === 'number' ? (st[k] as number) : 0);
+    const retroXp = n('tilled') + n('planted') + n('watered') + 3 * n('harvested') + 10 * n('ordersDelivered') + 3 * n('produced') + Math.floor(n('sold') / 2);
+    return {
+      ...d,
+      plots: [...plots, ...extra],
+      xp: retroXp,
+      levelRewardsClaimed: 1,
+      regions: ['tropical-lowland'],
+      quests: emptyQuests(),
+      workers: { list: [], seq: 0 },
+      exploration: { discovered: [], forage: {} },
+      stats: { ...st, foraged: 0, discovered: 0, questsClaimed: 0 },
     };
   },
 };
@@ -105,7 +135,7 @@ function validateContainerShape(v: unknown, path: string, errors: string[]): Con
   return container;
 }
 
-function validatePlotState(v: unknown, path: string, errors: string[]): PlotState | null {
+function validatePlotState(v: unknown, path: string, slotId: string, errors: string[]): PlotState | null {
   if (!isRecord(v)) {
     errors.push(`${path} is missing`);
     return null;
@@ -113,7 +143,7 @@ function validatePlotState(v: unknown, path: string, errors: string[]): PlotStat
   if (v.kind === 'wild' || v.kind === 'tilled') return { kind: v.kind };
   if (v.kind === 'planted') {
     const crop = typeof v.cropId === 'string' ? getCrop(v.cropId) : undefined;
-    if (!crop || crop.plotType !== 'field') errors.push(`${path} has an unknown crop`);
+    if (!crop || !cropFitsPlot(crop, slotId)) errors.push(`${path} has a crop that can’t grow there`);
     if (!isTimestamp(v.plantedAt)) errors.push(`${path} has an invalid planting time`);
     if (!(v.wateredAt === null || isTimestamp(v.wateredAt))) errors.push(`${path} has an invalid watering time`);
     if (typeof v.fertilized !== 'boolean') errors.push(`${path} has an invalid fertilizer flag`);
@@ -219,6 +249,95 @@ function validateOrders(v: unknown, errors: string[]): GameState['orders'] | nul
   return { active, refillAt: (v.refillAt as number[]).slice(), seq: v.seq };
 }
 
+const REGION_IDS = new Set<string>(REGIONS.map((r) => r.id));
+
+function uniqueStrings(v: unknown, allowed: Set<string>, path: string, errors: string[]): string[] | null {
+  if (!Array.isArray(v) || !v.every((x) => typeof x === 'string' && allowed.has(x)) || new Set(v).size !== v.length) {
+    errors.push(`${path} is invalid`);
+    return null;
+  }
+  return v.slice() as string[];
+}
+
+function validateQuests(v: unknown, errors: string[]): QuestsState | null {
+  if (!isRecord(v) || !isRecord(v.daily)) {
+    errors.push('quests are malformed');
+    return null;
+  }
+  const mainIndex = v.mainIndex;
+  if (!Number.isInteger(mainIndex) || (mainIndex as number) < 0 || (mainIndex as number) > MAIN_QUESTS.length) errors.push('main quest index is invalid');
+  if (!isCount(v.mainProgress)) errors.push('main quest progress is invalid');
+  const sideIds = new Set(SIDE_QUESTS.map((q) => q.id));
+  const side: QuestsState['side'] = [];
+  if (!Array.isArray(v.side) || v.side.length > MAX_ACTIVE_SIDE_QUESTS) errors.push('side quests are invalid');
+  else
+    for (const q of v.side) {
+      if (!isRecord(q) || typeof q.id !== 'string' || !sideIds.has(q.id) || !isCount(q.progress) || side.some((x) => x.id === q.id)) errors.push('a side quest is invalid');
+      else side.push({ id: q.id, progress: q.progress });
+    }
+  const sideDone = uniqueStrings(v.sideDone, sideIds, 'completed side quests', errors);
+  if (sideDone && side.some((q) => sideDone.includes(q.id))) errors.push('a side quest is both active and done');
+  const d = v.daily;
+  const dailyIds = new Set(DAILY_POOL.map((q) => q.id));
+  const items: QuestsState['daily']['items'] = [];
+  if (typeof d.day !== 'string' || !(d.day === '' || /^\d{4}-\d{2}-\d{2}$/.test(d.day)) || !Array.isArray(d.items) || d.items.length > DAILY_COUNT) errors.push('daily quests are invalid');
+  else
+    for (const q of d.items) {
+      if (!isRecord(q) || typeof q.id !== 'string' || !dailyIds.has(q.id) || !isCount(q.progress) || typeof q.claimed !== 'boolean' || items.some((x) => x.id === q.id)) errors.push('a daily quest is invalid');
+      else items.push({ id: q.id, progress: q.progress, claimed: q.claimed });
+    }
+  if (errors.length || !sideDone) return null;
+  return { mainIndex: mainIndex as number, mainProgress: v.mainProgress as number, side, sideDone, daily: { day: d.day as string, items } };
+}
+
+function validateWorkers(v: unknown, errors: string[]): GameState['workers'] | null {
+  if (!isRecord(v) || !Array.isArray(v.list) || !isCount(v.seq) || v.list.length > 4 || (v.seq as number) < v.list.length) {
+    errors.push('workers are malformed');
+    return null;
+  }
+  const list: WorkerState[] = [];
+  for (const w of v.list) {
+    const recipeOk = isRecord(w) && (w.recipeId === null || (typeof w.recipeId === 'string' && getRecipe(w.recipeId) !== undefined));
+    if (
+      !isRecord(w) ||
+      typeof w.id !== 'string' ||
+      list.some((x) => x.id === w.id) ||
+      (w.kind !== 'field' && w.kind !== 'production' && w.kind !== 'warehouse') ||
+      typeof w.name !== 'string' ||
+      !Number.isInteger(w.level) ||
+      (w.level as number) < 1 ||
+      (w.level as number) > WORKER_LEVELS.length ||
+      !(w.assignment === null || typeof w.assignment === 'string') ||
+      typeof w.replant !== 'boolean' ||
+      !recipeOk ||
+      typeof w.keep !== 'number' ||
+      !KEEP_OPTIONS.includes(w.keep) ||
+      !isTimestamp(w.lastRoundAt) ||
+      !isCount(w.rounds)
+    ) {
+      errors.push('a worker is invalid');
+      continue;
+    }
+    list.push({ id: w.id, kind: w.kind, name: w.name, level: w.level as number, assignment: w.assignment as string | null, replant: w.replant, recipeId: w.recipeId as string | null, keep: w.keep, lastRoundAt: w.lastRoundAt, rounds: w.rounds });
+  }
+  return { list, seq: v.seq };
+}
+
+function validateExploration(v: unknown, errors: string[]): GameState['exploration'] | null {
+  if (!isRecord(v) || !isRecord(v.forage)) {
+    errors.push('exploration is malformed');
+    return null;
+  }
+  const discovered = uniqueStrings(v.discovered, new Set(DISCOVERIES.map((d) => d.id)), 'discoveries', errors);
+  const spots = new Set(FORAGE_SPOTS.map((f) => f.id));
+  const forage: Record<string, number> = {};
+  for (const [k, t] of Object.entries(v.forage)) {
+    if (!spots.has(k) || !isTimestamp(t)) errors.push('forage times are invalid');
+    else forage[k] = t;
+  }
+  return discovered ? { discovered, forage } : null;
+}
+
 /**
  * Full structural validation of loaded or about-to-be-saved data. Returns a clean copy
  * built only from validated fields, so unexpected properties never leak into the game.
@@ -250,6 +369,15 @@ export function validateGameState(input: unknown): Validation<GameState> {
   const orders = validateOrders(input.orders, errors);
   if (!isCount(input.jobSeq)) errors.push('job counter is invalid');
 
+  if (!isCount(input.xp)) errors.push('xp is invalid');
+  const claimed = input.levelRewardsClaimed;
+  if (!Number.isInteger(claimed) || (claimed as number) < 1 || (claimed as number) > MAX_LEVEL || (isCount(input.xp) && (claimed as number) > levelForXp(input.xp))) errors.push('level rewards are invalid');
+  const regions = uniqueStrings(input.regions, REGION_IDS, 'regions', errors);
+  if (regions && !regions.includes('tropical-lowland')) errors.push('regions must include the lowland');
+  const quests = validateQuests(input.quests, errors);
+  const workers = validateWorkers(input.workers, errors);
+  const exploration = validateExploration(input.exploration, errors);
+
   const layout = plotLayout();
   const plots: Plot[] = [];
   if (!Array.isArray(input.plots) || input.plots.length !== layout.length) {
@@ -261,7 +389,7 @@ export function validateGameState(input: unknown): Validation<GameState> {
         errors.push(`plot ${i} has the wrong id`);
         return;
       }
-      const state = validatePlotState(raw.state, `plot ${slot.id}`, errors);
+      const state = validatePlotState(raw.state, `plot ${slot.id}`, slot.id, errors);
       if (state) plots.push({ id: slot.id, state });
     });
   }
@@ -274,10 +402,10 @@ export function validateGameState(input: unknown): Validation<GameState> {
   const tutorial = validateTutorial(input.tutorial, errors);
 
   const st = input.stats;
-  const statKeys = ['tilled', 'planted', 'watered', 'fertilized', 'harvested', 'sold', 'ordersDelivered', 'produced'] as const;
+  const statKeys = ['tilled', 'planted', 'watered', 'fertilized', 'harvested', 'sold', 'ordersDelivered', 'produced', 'foraged', 'discovered', 'questsClaimed'] as const;
   if (!isRecord(st) || !statKeys.every((k) => Number.isInteger(st[k]) && (st[k] as number) >= 0)) errors.push('stats are invalid');
 
-  if (errors.length || !isRecord(p) || !backpack || !tutorial || !isRecord(st) || !warehouse || !buildings || !orders) return { ok: false, errors };
+  if (errors.length || !isRecord(p) || !backpack || !tutorial || !isRecord(st) || !warehouse || !buildings || !orders || !regions || !quests || !workers || !exploration) return { ok: false, errors };
 
   return {
     ok: true,
@@ -293,6 +421,12 @@ export function validateGameState(input: unknown): Validation<GameState> {
       buildings,
       orders,
       jobSeq: input.jobSeq as number,
+      xp: input.xp as number,
+      levelRewardsClaimed: claimed as number,
+      regions: regions as GameState['regions'],
+      quests,
+      workers,
+      exploration,
       selectedTool: tool as ToolId,
       selectedSeedCropId: seed as string | null,
       tutorial,
@@ -305,6 +439,9 @@ export function validateGameState(input: unknown): Validation<GameState> {
         sold: st.sold as number,
         ordersDelivered: st.ordersDelivered as number,
         produced: st.produced as number,
+        foraged: st.foraged as number,
+        discovered: st.discovered as number,
+        questsClaimed: st.questsClaimed as number,
       },
     },
   };

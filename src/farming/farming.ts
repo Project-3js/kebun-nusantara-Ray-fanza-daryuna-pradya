@@ -1,4 +1,5 @@
 import { CROPS, getCrop, type CropDefinition } from '../config/crops';
+import { slotFor } from '../config/gameConfig';
 import { FERTILIZER_ITEM_ID } from '../config/items';
 import { applyDeltas, countItem, type Container } from '../inventory/inventory';
 import { growthProgress, harvestOutcome, type HarvestOutcome } from './growth';
@@ -47,6 +48,7 @@ export type FarmError =
   | 'already-fertilized'
   | 'not-ready'
   | 'crop-ready'
+  | 'wrong-plot'
   | 'backpack-full';
 
 export type FarmResult =
@@ -64,10 +66,19 @@ export function tillPlot(plot: Plot, backpack: Container): FarmResult {
   return { ok: true, plot: { id: plot.id, state: { kind: 'tilled' } }, backpack };
 }
 
+/** Whether a crop can grow in a plot: tree saplings need tree slots, and each crop has its regions. */
+export function cropFitsPlot(crop: CropDefinition, plotId: string): boolean {
+  const slot = slotFor(plotId);
+  const type = slot?.type ?? 'field';
+  const region = slot?.region ?? 'tropical-lowland';
+  return crop.plotType === type && crop.regions.includes(region);
+}
+
 export function plantPlot(plot: Plot, backpack: Container, cropId: string, now: number): FarmResult {
   if (plot.state.kind !== 'tilled') return { ok: false, error: 'invalid-state' };
   const crop = getCrop(cropId);
-  if (!crop || crop.plotType !== 'field') return { ok: false, error: 'unknown-crop' };
+  if (!crop) return { ok: false, error: 'unknown-crop' };
+  if (!cropFitsPlot(crop, plot.id)) return { ok: false, error: 'wrong-plot' };
   const spent = applyDeltas(backpack, [{ itemId: crop.seed.itemId, delta: -crop.seed.quantity }]);
   if (!spent.ok) return { ok: false, error: 'no-seeds' };
   return {
@@ -122,7 +133,7 @@ export function performAction(action: FarmAction, plot: Plot, ctx: ActionContext
     case 'till':
       return tillPlot(plot, ctx.backpack);
     case 'plant': {
-      const seed = chooseSeed(ctx.backpack, ctx.selectedSeedCropId);
+      const seed = chooseSeed(ctx.backpack, ctx.selectedSeedCropId, plot.id);
       if (!seed) return { ok: false, error: 'no-seeds' };
       return plantPlot(plot, ctx.backpack, seed.id, ctx.now);
     }
@@ -135,14 +146,17 @@ export function performAction(action: FarmAction, plot: Plot, ctx: ActionContext
   }
 }
 
-/** Field crops the player currently holds seeds for, in catalog order. */
+/** Crops the player currently holds seeds or saplings for, in catalog order. */
 export function availableSeeds(backpack: Container): CropDefinition[] {
-  return CROPS.filter((c) => c.plotType === 'field' && countItem(backpack, c.seed.itemId) >= c.seed.quantity);
+  return CROPS.filter((c) => countItem(backpack, c.seed.itemId) >= c.seed.quantity);
 }
 
-/** The preferred seed if the player has it, otherwise the first seed they do have. */
-export function chooseSeed(backpack: Container, preferredCropId: string | null): CropDefinition | null {
-  const seeds = availableSeeds(backpack);
+/**
+ * The preferred seed if the player has it and it fits the plot, otherwise the first held
+ * seed that fits. Without a plot, any held seed counts.
+ */
+export function chooseSeed(backpack: Container, preferredCropId: string | null, plotId?: string): CropDefinition | null {
+  const seeds = availableSeeds(backpack).filter((c) => (plotId ? cropFitsPlot(c, plotId) : true));
   return seeds.find((c) => c.id === preferredCropId) ?? seeds[0] ?? null;
 }
 
@@ -177,8 +191,16 @@ function planFor(action: FarmAction, plot: Plot, ctx: ActionContext): ActionPlan
     case 'till':
       return { action, tool, label: 'Till soil', enabled: true };
     case 'plant': {
-      const seed = chooseSeed(ctx.backpack, ctx.selectedSeedCropId);
-      if (!seed) return { action, tool, label: 'Plant', enabled: false, reason: 'You’re out of seeds. The seed crate by the gate has free corn seeds.' };
+      const seed = chooseSeed(ctx.backpack, ctx.selectedSeedCropId, plot.id);
+      if (!seed) {
+        const slot = slotFor(plot.id);
+        const reason = slot?.type === 'orchard'
+          ? 'This is a tree slot. Plant a sapling here; the market sells saplings once you reach their level.'
+          : slot && slot.region !== 'tropical-lowland'
+            ? 'You have no seeds that grow in this region. Check the market.'
+            : 'You’re out of seeds. The seed crate by the gate has free corn seeds.';
+        return { action, tool, label: 'Plant', enabled: false, reason };
+      }
       return { action, tool, label: `Plant ${seed.displayName.toLowerCase()}`, enabled: true };
     }
     case 'water':
@@ -227,5 +249,6 @@ export const FARM_ERROR_MESSAGES: Record<FarmError, string> = {
   'already-fertilized': 'This crop already has compost.',
   'not-ready': 'Not ready yet. It keeps growing even while you’re away.',
   'crop-ready': 'This crop is ready. Harvest it instead.',
+  'wrong-plot': 'That doesn’t grow here. Trees need tree slots, and each crop has its own region.',
   'backpack-full': 'Your backpack is full. Make compost from spare harvest to free up space.',
 };

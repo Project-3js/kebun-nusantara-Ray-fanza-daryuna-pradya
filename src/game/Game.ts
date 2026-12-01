@@ -46,6 +46,20 @@ import type { EconomyResult } from '../economy/ledgerState';
 import { moveItems, storeHarvest, upgradeWarehouse } from '../economy/warehouse';
 import { getBuilding, getRecipe } from '../config/production';
 import { buildPanelView, facilityActivity, facilityCard, facilityPrompt, itemsView } from './economyView';
+import { claimableCount, gateView, journalView, mainQuestView, npcView } from './worldView';
+import type { RegionId } from '../config/crops';
+import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
+import { getNpc, NPCS } from '../config/npcs';
+import { getRegion } from '../config/regions';
+import { REGION_AREAS, regionAt } from '../config/worldMap';
+import type { WorkerKind } from '../config/workers';
+import { applyEvents, type GameEvent } from '../progression/events';
+import { addXp, levelProgress, unlocksAtLevel } from '../progression/progression';
+import { acceptSide, abandonSide, claimDaily, claimMain, claimSide, refreshDaily, type ClaimResult } from '../quests/quests';
+import { unlockRegion } from '../regions/regions';
+import { discover, forage, forageReadyIn } from '../exploration/exploration';
+import { assignWorker, hireWorker, runWorkers, setWorkerOptions, upgradeWorker } from '../workers/workers';
+import { totalItems } from '../inventory/inventory';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
 
 /** Commands the React UI may send. The UI never mutates game state directly. */
@@ -76,6 +90,18 @@ export interface GameCommands {
   collect(buildingId: string, destination: 'backpack' | 'warehouse'): void;
   buildFacility(buildingId: string): void;
   upgradeFacility(buildingId: string): void;
+  toggleJournal(open?: boolean): void;
+  openPanel(panel: string): void;
+  claimMainQuest(questId: string): void;
+  acceptSideQuest(questId: string): void;
+  abandonSideQuest(questId: string): void;
+  claimSideQuest(questId: string): void;
+  claimDailyQuest(questId: string): void;
+  unlockRegion(regionId: string): void;
+  hireWorker(kind: WorkerKind): void;
+  assignWorker(workerId: string, assignment: string | null): void;
+  setWorkerOptions(workerId: string, patch: { replant?: boolean; recipeId?: string | null; keep?: number }): void;
+  upgradeWorker(workerId: string): void;
 }
 
 const TOOL_VISUAL: Record<ToolId, ToolVisual> = { auto: 'none', hoe: 'hoe', seeds: 'seeds', can: 'can', fertilizer: 'fertilizer' };
@@ -110,8 +136,12 @@ export class Game implements GameCommands {
   private hudTimer = 0;
   private plotSyncTimer = 0;
   private economyTimer = 0;
-  /** The facility whose panel is open; gameplay input pauses while it is. */
-  private panel: FacilityId | null = null;
+  private npcTargets: InteractionTarget[] = [];
+  /**
+   * The open panel, gameplay input pauses while one is: a facility id, 'journal',
+   * 'gate:<region>' or 'npc:<id>'.
+   */
+  private panel: string | null = null;
   private dirty = false;
   private lastSaveAttempt = 0;
   private saveInFlight: Promise<void> | null = null;
@@ -177,7 +207,7 @@ export class Game implements GameCommands {
     this.renderer.scene.add(this.player.object);
 
     const slots = plotLayout();
-    this.plots = new PlotRenderer(this.cache, slots);
+    this.plots = new PlotRenderer(this.cache, slots, (x, z) => this.world.heightAt(x, z));
     this.renderer.scene.add(this.plots.group);
 
     const targets: InteractionTarget[] = [
@@ -187,10 +217,15 @@ export class Game implements GameCommands {
         const front = facilityFront(site, 0);
         return { id: site.id, kind: 'facility' as const, x: front.x, z: front.z, reach: INTERACTION.facilityReach, stand: facilityFront(site, 1.0) };
       }),
+      ...REGION_AREAS.filter((r) => r.gateFront).map((r) => ({ id: `gate:${r.id}`, kind: 'gate' as const, x: r.gateFront!.x, z: r.gateFront!.z, reach: 2.6 })),
+      ...DISCOVERIES.map((d) => ({ id: `discovery:${d.id}`, kind: 'discovery' as const, x: d.x, z: d.z, reach: 2.8 })),
+      ...FORAGE_SPOTS.map((f) => ({ id: `forage:${f.id}`, kind: 'forage' as const, x: f.x, z: f.z, reach: 2.1 })),
+      ...NPCS.map((n) => ({ id: `npc:${n.id}`, kind: 'npc' as const, x: n.home.x, z: n.home.z, reach: 2.6 })),
     ];
     for (const prop of this.world.props) prop.mesh.userData.targetId = prop.id;
     const facilityPickables = Object.values(this.world.facilities.visuals).map((v) => v.root);
-    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh), ...facilityPickables]);
+    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh), ...facilityPickables, ...this.world.regionProps.pickables, ...this.world.npcs.pickables]);
+    this.npcTargets = targets.filter((t) => t.kind === 'npc');
 
     this.camera = new CameraRig(1);
     this.applySettings();
@@ -284,6 +319,14 @@ export class Game implements GameCommands {
       else if (this.mode === 'paused') this.resume();
     }
 
+    this.world.npcs.update(dt, { x: this.player.position.x, z: this.player.position.z }, this.world.colliders, this.world.bounds);
+    for (const t of this.npcTargets) {
+      const p = this.world.npcs.positionOf(t.id);
+      if (p) {
+        t.x = p.x;
+        t.z = p.z;
+      }
+    }
     if (this.mode === 'playing' && this.state) this.updatePlaying(dt, now, input);
     else if (this.mode === 'menu') {
       this.camera.updateMenu(dt, this.menuCenter);
@@ -328,6 +371,7 @@ export class Game implements GameCommands {
       else if (tool) this.setTool(tool);
     }
     if (input.toggleBackpack) this.toggleBackpack();
+    if (input.toggleJournal) this.toggleJournal(true);
 
     this.lookAmount += Math.hypot(input.look.x, input.look.y) + Math.abs(input.zoom) * 0.2;
     if (this.lookAmount > 140) this.tutorialEvent('camera');
@@ -355,7 +399,7 @@ export class Game implements GameCommands {
 
     const px = this.player.position.x;
     const pz = this.player.position.z;
-    this.player.update(dt, move, input.run, this.world.colliders, this.world.radius, (x, z) => this.world.heightAt(x, z));
+    this.player.update(dt, move, input.run, this.world.colliders, this.world.bounds, (x, z) => this.world.heightAt(x, z));
     const stepped = Math.hypot(this.player.position.x - px, this.player.position.z - pz);
     if (manual) {
       this.movedDistance += stepped;
@@ -407,8 +451,14 @@ export class Game implements GameCommands {
     }
     this.player.facing = Math.atan2(target.x - this.player.position.x, target.z - this.player.position.z);
     if (target.kind === 'plot') this.interactPlot(target.id);
-    else if (target.kind === 'facility') this.openPanel(target.id as FacilityId);
-    else this.interactProp(target.kind);
+    else if (target.kind === 'facility' || target.kind === 'gate' || target.kind === 'npc') this.openPanel(target.id);
+    else if (target.kind === 'discovery') this.claimWith(discover(this.state, target.id.slice('discovery:'.length)), [{ type: 'discover', spotId: target.id }]);
+    else if (target.kind === 'forage') {
+      const id = target.id.slice('forage:'.length);
+      const r = forage(this.state, id, this.clock.now());
+      if (r.ok) this.player.playAction('harvest');
+      this.claimWith(r, [{ type: 'forage', spotId: id }]);
+    } else this.interactProp(target.kind);
     this.publishHud(this.clock.now());
   }
 
@@ -418,6 +468,7 @@ export class Game implements GameCommands {
   }
 
   private interactPlot(plotId: string): void {
+    this.syncTime();
     const s = this.state!;
     const now = this.clock.now();
     const index = s.plots.findIndex((p) => p.id === plotId);
@@ -448,6 +499,10 @@ export class Game implements GameCommands {
     this.player.playAction(ACTION_ANIMATION[plan.action]);
     const event = TUTORIAL_EVENT[plan.action];
     if (event) this.tutorialEvent(event);
+    const cropId = plot.state.kind === 'planted' ? plot.state.cropId : result.plot.state.kind === 'planted' ? result.plot.state.cropId : '';
+    const gameEvent: GameEvent =
+      plan.action === 'harvest' ? { type: 'harvest', cropId, quantity: result.harvest?.produceQuantity ?? 0 } : plan.action === 'plant' ? { type: 'plant', cropId } : { type: plan.action === 'fertilize' ? 'fertilize' : plan.action === 'water' ? 'water' : 'till' };
+    this.progress([gameEvent]);
 
     if (result.harvest) {
       const h = result.harvest;
@@ -471,6 +526,7 @@ export class Game implements GameCommands {
     this.player.setTool('none');
     this.player.playAction('use');
     this.toast(result.message, 'success');
+    if (kind === 'compost-bin') this.progress([{ type: 'compost' }]);
     this.markDirty(true);
   }
 
@@ -542,11 +598,16 @@ export class Game implements GameCommands {
   private tickEconomy(now: number, announce: boolean): void {
     const s = this.state;
     if (!s) return;
-    const advanced = advanceAll(s, now);
-    const next = refreshOrders(advanced.state, now);
+    const worked = runWorkers(s, now);
+    const advanced = advanceAll(worked.state, now);
+    const next = refreshDaily(refreshOrders(advanced.state, now), now);
     if (next !== s) {
       this.state = next;
       this.markDirty(true);
+    }
+    if (announce && worked.report.harvested + worked.report.collected + worked.report.sold > 0 && worked.report.rounds > 3) {
+      const r = worked.report;
+      this.toast(`Your workers harvested ${r.harvested}, collected ${r.collected} and sold ${r.sold} items.`, 'info');
     }
     if (announce) {
       for (const c of advanced.completed) {
@@ -562,10 +623,47 @@ export class Game implements GameCommands {
       this.world.facilities.setBuilt(a.id, a.built);
       this.world.facilities.setActivity(a.id, a.working, a.ready);
     }
+    this.world.setUnlockedRegions(state.regions);
+    this.world.regionProps.setDiscovered(state.exploration.discovered);
+    for (const f of FORAGE_SPOTS) this.world.regionProps.setForageReady(f.id, forageReadyIn(state, f.id, now) === 0);
+    this.world.npcs.syncWorkers(state.workers.list);
   }
 
-  private openPanel(id: FacilityId): void {
+  /** Applies XP and quest progress for things the player did, and announces level-ups. */
+  private progress(events: GameEvent[]): void {
+    if (!this.state || events.length === 0) return;
+    const r = applyEvents(this.state, events);
+    this.state = r.state;
+    this.announceLevels(r.levelUps);
+    this.markDirty(true);
+  }
+
+  private announceLevels(levels: number[]): void {
+    for (const level of levels) {
+      const unlocks = unlocksAtLevel(level);
+      this.toast(`Level ${level}! +${15 * level} coins.${unlocks.length ? ` Unlocked: ${unlocks.join(', ')}.` : ''}`, 'success');
+    }
+  }
+
+  /** Commits a reward-paying action (quest, discovery, forage) and its events. */
+  private claimWith(result: ClaimResult, events: GameEvent[] = []): void {
     if (!this.state) return;
+    if (!result.ok) {
+      this.toast(result.message, 'warning');
+      return;
+    }
+    this.state = result.state;
+    this.toast(result.message, 'success');
+    this.announceLevels(result.levelUps);
+    this.progress(events);
+    this.markDirty(true);
+    const now = this.clock.now();
+    this.syncFacilities(this.state, now);
+    this.publishHud(now);
+  }
+
+  openPanel(id: string): void {
+    if (!this.state || this.mode !== 'playing') return;
     this.tickEconomy(this.clock.now(), false);
     this.panel = id;
     this.backpackOpen = false;
@@ -584,8 +682,13 @@ export class Game implements GameCommands {
     this.publishHud(this.clock.now());
   }
 
+  /** Brings workers, production and orders up to now before the player acts. */
+  private syncTime(): void {
+    if (this.state) this.tickEconomy(this.clock.now(), false);
+  }
+
   /** Commits an economy action, or explains why it couldn’t happen. */
-  private commit(result: EconomyResult, event?: TutorialEvent): void {
+  private commit(result: EconomyResult, event?: TutorialEvent, events: GameEvent[] = []): void {
     if (!this.state) return;
     if (!result.ok) {
       this.toast(result.message, 'warning');
@@ -594,6 +697,7 @@ export class Game implements GameCommands {
     this.state = result.state;
     this.toast(result.message, 'success');
     if (event) this.tutorialEvent(event);
+    this.progress(events);
     this.markDirty(true);
     const now = this.clock.now();
     this.syncFacilities(this.state, now);
@@ -601,11 +705,18 @@ export class Game implements GameCommands {
   }
 
   moveItem(itemId: string, quantity: number, from: 'backpack' | 'warehouse', to: 'backpack' | 'warehouse'): void {
-    if (this.state) this.commit(moveItems(this.state, itemId, quantity, from, to), to === 'warehouse' ? 'stored' : undefined);
+    if (!this.state) return;
+    this.syncTime();
+    this.commit(moveItems(this.state, itemId, quantity, from, to), to === 'warehouse' ? 'stored' : undefined, to === 'warehouse' ? [{ type: 'store', quantity }] : []);
   }
 
   storeHarvest(): void {
-    if (this.state) this.commit(storeHarvest(this.state), 'stored');
+    if (!this.state) return;
+    this.syncTime();
+    const before = totalItems(this.state.warehouse.storage);
+    const r = storeHarvest(this.state);
+    const moved = r.ok ? totalItems(r.state.warehouse.storage) - before : 0;
+    this.commit(r, 'stored', moved > 0 ? [{ type: 'store', quantity: moved }] : []);
   }
 
   upgradeBarn(): void {
@@ -613,7 +724,11 @@ export class Game implements GameCommands {
   }
 
   sell(itemId: string, quantity: number): void {
-    if (this.state) this.commit(sellItem(this.state, itemId, quantity), 'sold');
+    if (!this.state) return;
+    this.syncTime();
+    const before = this.state.coins;
+    const r = sellItem(this.state, itemId, quantity);
+    this.commit(r, 'sold', r.ok ? [{ type: 'sell', itemId, quantity, coins: r.state.coins - before }] : []);
   }
 
   buy(itemId: string, quantity: number): void {
@@ -621,7 +736,10 @@ export class Game implements GameCommands {
   }
 
   deliverOrder(orderId: string): void {
-    if (this.state) this.commit(deliverOrder(this.state, orderId, this.clock.now()));
+    if (!this.state) return;
+    this.syncTime();
+    const reward = this.state.orders.active.find((o) => o.id === orderId)?.reward ?? 0;
+    this.commit(deliverOrder(this.state, orderId, this.clock.now()), undefined, [{ type: 'deliver', reward }]);
   }
 
   discardOrder(orderId: string): void {
@@ -629,15 +747,96 @@ export class Game implements GameCommands {
   }
 
   queueRecipe(buildingId: string, recipeId: string): void {
-    if (this.state) this.commit(queueRecipe(this.state, buildingId, recipeId, this.clock.now()));
+    if (!this.state) return;
+    this.syncTime();
+    this.commit(queueRecipe(this.state, buildingId, recipeId, this.clock.now()));
+  }
+
+  // ---------------------------------------------------------------- quests, regions, workers
+
+  toggleJournal(open?: boolean): void {
+    if (!this.state) return;
+    const show = open ?? this.panel !== 'journal';
+    if (show) {
+      this.syncTime();
+      this.openPanel('journal');
+      this.tutorialEvent('journal');
+    } else this.closePanel();
+  }
+
+  claimMainQuest(questId: string): void {
+    if (!this.state) return;
+    this.syncTime();
+    this.claimWith(claimMain(this.state, questId));
+  }
+
+  acceptSideQuest(questId: string): void {
+    if (this.state) this.claimWith(acceptSide(this.state, questId));
+  }
+
+  abandonSideQuest(questId: string): void {
+    if (this.state) this.claimWith(abandonSide(this.state, questId));
+  }
+
+  claimSideQuest(questId: string): void {
+    if (!this.state) return;
+    this.syncTime();
+    this.claimWith(claimSide(this.state, questId));
+  }
+
+  claimDailyQuest(questId: string): void {
+    if (!this.state) return;
+    this.syncTime();
+    this.claimWith(claimDaily(this.state, questId));
+  }
+
+  unlockRegion(regionId: string): void {
+    if (!this.state || !getRegion(regionId as RegionId)) return;
+    this.commit(unlockRegion(this.state, regionId as RegionId), undefined, [{ type: 'unlock-region', regionId }]);
+  }
+
+  hireWorker(kind: WorkerKind): void {
+    if (!this.state) return;
+    this.syncTime();
+    this.commit(hireWorker(this.state, kind, this.clock.now()), undefined, [{ type: 'hire' }]);
+  }
+
+  assignWorker(workerId: string, assignment: string | null): void {
+    if (!this.state) return;
+    this.syncTime();
+    this.commit(assignWorker(this.state, workerId, assignment, this.clock.now()));
+  }
+
+  setWorkerOptions(workerId: string, patch: { replant?: boolean; recipeId?: string | null; keep?: number }): void {
+    if (!this.state) return;
+    this.syncTime();
+    this.commit(setWorkerOptions(this.state, workerId, patch));
+  }
+
+  upgradeWorker(workerId: string): void {
+    if (this.state) this.commit(upgradeWorker(this.state, workerId));
   }
 
   collect(buildingId: string, destination: 'backpack' | 'warehouse'): void {
-    if (this.state) this.commit(collectProducts(this.state, buildingId, destination, this.clock.now()));
+    if (!this.state) return;
+    this.syncTime();
+    const before = this.state.buildings.find((b) => b.id === buildingId)?.storage;
+    const r = collectProducts(this.state, buildingId, destination, this.clock.now());
+    const events: GameEvent[] = [];
+    if (r.ok && before) {
+      const after = r.state.buildings.find((b) => b.id === buildingId)!.storage;
+      for (const st of before.stacks) {
+        const left = after.stacks.filter((x) => x.itemId === st.itemId).reduce((n, x) => n + x.quantity, 0);
+        const had = before.stacks.filter((x) => x.itemId === st.itemId).reduce((n, x) => n + x.quantity, 0);
+        if (had - left > 0 && !events.some((e) => e.type === 'collect' && e.itemId === st.itemId)) events.push({ type: 'collect', itemId: st.itemId, quantity: had - left });
+      }
+    }
+    this.commit(r, undefined, events);
   }
 
   buildFacility(buildingId: string): void {
-    if (this.state) this.commit(buildFacility(this.state, buildingId));
+    if (!this.state) return;
+    this.commit(buildFacility(this.state, buildingId), undefined, [{ type: 'build', buildingId }]);
   }
 
   upgradeFacility(buildingId: string): void {
@@ -667,6 +866,19 @@ export class Game implements GameCommands {
     } else if (focus?.kind === 'facility') {
       prompt = facilityPrompt(s, focus.id as FacilityId);
       plotCard = facilityCard(s, focus.id as FacilityId, now);
+    } else if (focus?.kind === 'gate') {
+      const region = getRegion(focus.id.slice(5) as RegionId);
+      const open = s.regions.includes(focus.id.slice(5) as RegionId);
+      prompt = { label: open ? `Road to the ${region?.name}` : `Gate to the ${region?.name}`, tool: null, enabled: true };
+    } else if (focus?.kind === 'npc') {
+      prompt = { label: `Talk to ${getNpc(focus.id.slice(4))?.name ?? 'them'}`, tool: null, enabled: true };
+    } else if (focus?.kind === 'discovery') {
+      const d = DISCOVERIES.find((x) => `discovery:${x.id}` === focus.id);
+      prompt = s.exploration.discovered.includes(d?.id ?? '') ? { label: d?.name ?? 'Explored', tool: null, enabled: false, reason: 'You’ve already explored here.' } : { label: 'Look around', tool: null, enabled: true };
+    } else if (focus?.kind === 'forage') {
+      const f = FORAGE_SPOTS.find((x) => `forage:${x.id}` === focus.id);
+      const wait = f ? forageReadyIn(s, f.id, now) : 0;
+      prompt = wait > 0 ? { label: f?.name ?? 'Forage', tool: null, enabled: false, reason: `Ripe again in ${formatDuration(wait)}.` } : { label: `Forage ${f?.name.toLowerCase() ?? ''}`, tool: null, enabled: true };
     } else if (focus?.kind === 'compost-bin') {
       const c = compostCandidate(s.backpack);
       prompt = c
@@ -694,13 +906,29 @@ export class Game implements GameCommands {
       backpackCapacity: s.backpack.capacity,
       backpackOpen: this.backpackOpen,
       coins: s.coins,
-      panel: this.panel ? buildPanelView(s, this.panel, now) : null,
+      ...this.progressView(s),
+      regionName: getRegion(regionAt(this.player.position.x, this.player.position.z))?.name ?? 'Tropical Lowland',
+      tracker: mainQuestView(s),
+      journalBadge: claimableCount(s),
+      panel: this.panel ? this.panelView(s, this.panel, now) : null,
       // Nothing else competes for attention while a facility panel is open.
       ...(this.panel ? { prompt: null, plotCard: null } : {}),
       tutorial,
       toasts: this.toasts,
       autoWalking: this.interaction.goal !== null,
     });
+  }
+
+  private progressView(s: GameState): { level: number; xpInto: number; xpNeeded: number; xpRatio: number } {
+    const lp = levelProgress(s.xp);
+    return { level: lp.level, xpInto: lp.into, xpNeeded: lp.needed, xpRatio: lp.ratio };
+  }
+
+  private panelView(s: GameState, panel: string, now: number) {
+    if (panel === 'journal') return journalView(s, now);
+    if (panel.startsWith('gate:')) return gateView(s, panel.slice(5) as RegionId);
+    if (panel.startsWith('npc:')) return npcView(s, panel.slice(4), now);
+    return buildPanelView(s, panel as FacilityId, now);
   }
 
   private plotCard(plot: Plot, now: number): PlotCardView {
@@ -790,6 +1018,8 @@ export class Game implements GameCommands {
     this.clock.restore(state.lastSeenAt);
     this.state = state;
     this.panel = null;
+    const settled = addXp(this.state, 0);
+    this.state = settled.state;
     this.tickEconomy(this.clock.now(), false);
     this.player.place(state.player.x, state.player.z, state.player.facing, this.world.heightAt(state.player.x, state.player.z));
     this.camera.snapBehind(this.player.position, state.player.facing);
@@ -821,8 +1051,16 @@ export class Game implements GameCommands {
     const before = resumed.plots.filter((p) => isReady(p, resumed.lastSeenAt)).length;
     const after = resumed.plots.filter((p) => isReady(p, Math.max(now, resumed.lastSeenAt))).length;
     const away = now - resumed.lastSeenAt;
-    const offline = advanceAll(resumed, Math.max(now, resumed.lastSeenAt));
+    const worked = runWorkers(resumed, Math.max(now, resumed.lastSeenAt));
+    const offline = advanceAll(worked.state, Math.max(now, resumed.lastSeenAt));
     this.enterPlaying(offline.state);
+    // Persist what happened while the game was closed straight away.
+    this.markDirty(true);
+    const w = worked.report;
+    if (w.rounds > 0 && w.harvested + w.planted + w.watered + w.collected + w.queued + w.sold > 0) {
+      const parts = [w.harvested && `harvested ${w.harvested}`, w.watered && `watered ${w.watered}`, w.collected && `collected ${w.collected} products`, w.sold && `sold ${w.sold} items for ${w.coins} coins`].filter(Boolean);
+      this.toast(`Your workers ${parts.join(', ')} while you were away.`, 'success');
+    }
     if (offline.completed.length > 0) {
       const byBuilding = new Map<string, number>();
       for (const c of offline.completed) byBuilding.set(c.buildingId, (byBuilding.get(c.buildingId) ?? 0) + 1);

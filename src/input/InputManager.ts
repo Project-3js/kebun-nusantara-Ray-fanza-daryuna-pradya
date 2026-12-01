@@ -17,6 +17,7 @@ export interface InputFrame {
   toolSlot: number | null;
   togglePause: boolean;
   toggleBackpack: boolean;
+  toggleJournal: boolean;
 }
 
 interface PointerTrack {
@@ -43,6 +44,7 @@ export class InputManager {
   private toolSlot: number | null = null;
   private togglePause = false;
   private toggleBackpack = false;
+  private toggleJournal = false;
   private stick = { x: 0, y: 0 };
   private pinchDistance: number | null = null;
   private readonly cleanup: Array<() => void> = [];
@@ -88,13 +90,14 @@ export class InputManager {
       return;
     }
     if (!this.enabled) return;
-    if (e.repeat && (e.code === 'KeyE' || e.code === 'KeyB' || e.code === 'KeyI')) return;
+    if (e.repeat && (e.code === 'KeyE' || e.code === 'KeyB' || e.code === 'KeyI' || e.code === 'KeyJ')) return;
     this.keys.add(e.code);
     if (e.code === 'KeyE') {
       this.interact = true;
       e.preventDefault();
     }
     if (e.code === 'KeyB' || e.code === 'KeyI') this.toggleBackpack = true;
+    if (e.code === 'KeyJ') this.toggleJournal = true;
     const digit = /^Digit([1-5])$/.exec(e.code);
     if (digit) this.toolSlot = Number(digit[1]);
     if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -211,6 +214,7 @@ export class InputManager {
       toolSlot: this.toolSlot,
       togglePause: this.togglePause,
       toggleBackpack: this.toggleBackpack,
+      toggleJournal: this.toggleJournal,
     };
     this.look = { x: 0, y: 0 };
     this.zoom = 0;
@@ -219,6 +223,7 @@ export class InputManager {
     this.toolSlot = null;
     this.togglePause = false;
     this.toggleBackpack = false;
+    this.toggleJournal = false;
     return frame;
   }
 

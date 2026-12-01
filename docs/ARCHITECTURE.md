@@ -32,6 +32,13 @@ The game is one cohesive application with strictly separated layers. React draws
 | `inventory/ledger.ts` | Atomic transactions across several containers (backpack, barn, each building’s storage) plus the coin balance. Every inventory-moving economy action goes through it. |
 | `economy/*` | Pure economy rules on `GameState`: market (sell, buy), barn (move, store all, upgrade), order board (generate, refresh, deliver, set aside), production (queue, advance, collect, build, upgrade). Each returns a whole new state or a message with no change. |
 | `game/economyView.ts` | Pure builders that turn state into what facility panels, prompts and status cards show. |
+| `progression/*` | XP and levels (level derived from total XP), level rewards paid exactly once (`levelRewardsClaimed`), and the `GameEvent` pipeline: every player action becomes an event that adds XP and advances quests in one step. |
+| `quests/quests.ts` | Main chain, side quests and daily tasks. Event objectives count events after a quest becomes active; state objectives (level, building, region, workers, items held) read the state. Claims pay through the ledger and mark or remove the quest in the same step. |
+| `regions/regions.ts`, `config/worldMap.ts`, `world/walkable.ts` | Region unlocking, the physical layout (plateaus, passes, gates) and the walkable zones the player is kept inside. |
+| `exploration/exploration.ts` | One-time discoveries and timed forage patches. |
+| `workers/workers.ts` | Hiring, assignment, training, and `runWorkers`, which processes every due work round in time order. |
+| `world/npcs.ts` | Villagers and hired workers as characters that stand, walk routes, greet the player and play work animations. |
+| `game/worldView.ts` | Pure builders for the journal, gate, villager and worker hut panels. |
 | `persistence/*` | IndexedDB wrapper, `SaveManager` (main + backup slots, checksums, queueing, migrations), `schema.ts` (validation and sanitization). |
 | `tutorial/tutorial.ts` | Pure tutorial state machine driven by gameplay events. |
 | `world/*` | Terrain height field and mesh, structures, instanced vegetation, ground colliders, farm layout constants. |
@@ -81,12 +88,17 @@ Three slots. Empty slots hold a refill time; when it passes, an order is generat
 - Item and plot changes save immediately; writes coalesce so at most one is in flight and one more follows. Movement is saved every 10 s, on pause, on leaving the page and when returning to the title.
 - Settings live in their own store and are sanitized on read.
 
+## Workers and time
+
+`Game.tickEconomy` (every 0.5 s, and before any player action that touches items) advances time in a fixed order: worker rounds first, then production, then the order board, then daily tasks. Worker rounds are listed for every assigned worker from their `lastRoundAt` up to now, sorted by time, and each is applied to the state as it was at that moment (crops ready by then, production advanced to then). Because the player’s own actions always run after this catch-up, workers never act “in the past” relative to the player. A round is identified by its worker and time; `lastRoundAt` moves forward in the same state update that applies the round, so a round can’t run twice, and running in small steps or one big catch-up gives identical results (tested). A catch-up processes at most 720 rounds per worker; older rounds are skipped, never queued.
+
 ## Schema versions
 
 | Version | Phase | Change |
 | --- | --- | --- |
 | 1 | 1 | Farm, backpack, plots, tutorial, stats |
 | 2 | 2 | Coins, barn, production buildings and queues, order board, job counter, economy stats. Migration from v1 keeps everything and adds defaults. |
+| 3 | 3 | XP, level rewards claimed, unlocked regions, quests, workers, exploration, 22 new plots and tree slots. Migration from v2 appends the new plots as wild ground and converts recorded work into XP. |
 
 ## Extending
 

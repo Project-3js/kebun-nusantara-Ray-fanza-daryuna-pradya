@@ -2,7 +2,7 @@
 
 A cozy, stylized low-poly 3D farming game set on an Indonesian tropical plantation. Built with React, Three.js and TypeScript on Vite, saving locally to IndexedDB, designed landscape-first for desktop and mobile browsers, and headed for Android and iOS packaging later.
 
-**Current phase: Phase 2 — Economy & Management** (Phase 1 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
+**Current phase: Phase 3 — World & Progression** (Phases 1 and 2 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
 
 ## What you can do today
 
@@ -10,9 +10,11 @@ Walk around the Tropical Lowland starting farm, till the twelve plots of the sta
 
 Around the field: store harvest in the **lumbung** (rice barn), sell it for coins at the **warung** market stall and buy seeds and compost there, fill requests from villagers on the **order board**, grind corn flour and chili powder at the **corn mill**, and build the **sambal kitchen** to make sambal tomat, saus tomat and marning jagung. Production keeps running while the game is closed and pauses safely when a building’s storage is full. The barn and both buildings can be upgraded with coins.
 
-A seed crate by the field gate gives free corn seeds whenever you run low, and a compost bin turns spare harvest into fertilizer, so you can never get stuck. A nine-step interactive tutorial teaches the basics and can be skipped or replayed.
+Level up from 1 to 20 by farming, trading, producing and exploring; every level pays coins and unlocks new crops, workers or region gates. Open the **Highland Plantation** (tea, coffee, strawberries), the **Spice Garden** (ginger, turmeric, lemongrass, pepper, vanilla, cloves, nutmeg) and the **Fruit Orchard** (salak, rambutan, mangosteen, durian) through gates in the hills. Follow Pak Darto’s main quests, help villagers with side quests, pick up three small daily tasks, find eight hidden places (some hide rare seeds: Nanas Madu, Kopi Gayo, Jahe Merah) and forage wild patches that regrow. From level 3, hire field workers, production workers and a warehouse assistant who keep working while the game is closed.
 
-Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act, B for the backpack, 1–5 for tools (press 3 again to cycle seeds), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button.
+A seed crate by the field gate gives free corn seeds whenever you run low, and a compost bin turns spare harvest into fertilizer, so you can never get stuck. A ten-step interactive tutorial teaches the basics and can be skipped or replayed.
+
+Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act, B for the backpack, J for the journal, 1–5 for tools (press 3 again to cycle seeds), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button.
 
 ## Requirements
 
@@ -50,12 +52,17 @@ src/
   core/         Clock, math, RNG
   farming/      Farming rules, growth maths, field props, crop models, plot renderer
   economy/      Market, barn, order board and production rules (pure, atomic)
+  progression/  XP, levels, level rewards and the game-event pipeline
+  quests/       Main, side and daily quests with once-only claims
+  regions/      Region unlocking
+  exploration/  Hidden discoveries and forage patches
+  workers/      Semi-automatic workers and their ordered offline rounds
   inventory/    Atomic inventory containers and the multi-storage ledger
   interaction/  Targeting, tap selection, auto-walk
   input/        Unified keyboard / mouse / touch input
   player/       Farmer model and controller
   camera/       Hybrid follow/orbit camera
-  world/        Terrain, structures, vegetation, colliders, layout
+  world/        Terrain, regions, gates, structures, vegetation, villagers, colliders, walkable zones
   rendering/    WebGL renderer, quality profiles, geometry helpers
   assets/       Shared geometry/material cache
   persistence/  IndexedDB save manager, schema validation, migrations

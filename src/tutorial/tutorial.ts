@@ -4,7 +4,7 @@
  * tills before walking never gets stuck on an old step.
  */
 
-export type TutorialEvent = 'moved' | 'camera' | 'tilled' | 'planted' | 'watered' | 'harvested' | 'backpack' | 'stored' | 'sold';
+export type TutorialEvent = 'moved' | 'camera' | 'tilled' | 'planted' | 'watered' | 'harvested' | 'backpack' | 'stored' | 'sold' | 'journal';
 
 export interface TutorialStep {
   id: string;
@@ -24,6 +24,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'backpack', event: 'backpack', title: 'Check your backpack', desktop: 'Press B or the backpack button to see your harvest and seeds.', touch: 'Tap the backpack button to see your harvest and seeds.' },
   { id: 'store', event: 'stored', title: 'Store it in the barn', desktop: 'The lumbung (rice barn) is west of the field. Walk up to it, press E, and move some harvest into the barn.', touch: 'The lumbung (rice barn) is west of the field. Tap it, then tap the action button and move some harvest inside.' },
   { id: 'sell', event: 'sold', title: 'Sell at the market', desktop: 'The market stall stands beside the barn. Press E there and sell something for coins.', touch: 'The market stall stands beside the barn. Open it and sell something for coins.' },
+  { id: 'journal', event: 'journal', title: 'Your journal', desktop: 'Press J or the book button to see quests, daily tasks and what your next level unlocks.', touch: 'Tap the book button to see quests, daily tasks and what your next level unlocks.' },
 ];
 
 export interface TutorialState {

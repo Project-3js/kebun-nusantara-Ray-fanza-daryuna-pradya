@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { AssetCache } from '../assets/AssetCache';
 import { PLAYER } from '../config/gameConfig';
 import { clamp, damp, lerpAngle } from '../core/math';
-import { resolveCollisions, type Collider } from '../world/colliders';
+import { resolveCollisions, type Collider, type Point2 } from '../world/colliders';
+import type { NpcLook } from '../config/npcs';
 import { buildCharacter, type CharacterRig, type ToolVisual } from './characterModel';
 
 export type ActionAnimation = 'till' | 'plant' | 'water' | 'fertilize' | 'harvest' | 'use';
@@ -26,8 +27,8 @@ export class Player {
   private action: { kind: ActionAnimation; t: number; duration: number } | null = null;
   private tool: ToolVisual = 'none';
 
-  constructor(cache: AssetCache) {
-    this.rig = buildCharacter(cache);
+  constructor(cache: AssetCache, look?: NpcLook, key?: string) {
+    this.rig = buildCharacter(cache, look, key);
   }
 
   get object(): THREE.Object3D {
@@ -69,7 +70,7 @@ export class Player {
    * Moves the player. `move` is a world-space direction whose length (0..1) is the
    * desired fraction of top speed.
    */
-  update(dt: number, move: { x: number; z: number }, run: boolean, colliders: readonly Collider[], worldRadius: number, heightAt: (x: number, z: number) => number): void {
+  update(dt: number, move: { x: number; z: number }, run: boolean, colliders: readonly Collider[], bounds: number | ((p: Point2) => Point2), heightAt: (x: number, z: number) => number): void {
     const busy = this.action !== null;
     const magnitude = busy ? 0 : clamp(Math.hypot(move.x, move.z), 0, 1);
     const topSpeed = run ? PLAYER.runSpeed : PLAYER.walkSpeed;
@@ -79,7 +80,7 @@ export class Player {
     this.velocity.x += (tx - this.velocity.x) * k;
     this.velocity.y += (tz - this.velocity.y) * k;
 
-    const next = resolveCollisions({ x: this.position.x + this.velocity.x * dt, z: this.position.z + this.velocity.y * dt }, PLAYER.radius, colliders, worldRadius);
+    const next = resolveCollisions({ x: this.position.x + this.velocity.x * dt, z: this.position.z + this.velocity.y * dt }, PLAYER.radius, colliders, bounds);
     // Use the distance actually travelled so walking into a wall doesn't animate a sprint.
     const travelled = Math.hypot(next.x - this.position.x, next.z - this.position.z);
     if (dt > 0) this.velocity.multiplyScalar(Math.min(1, travelled / Math.max(1e-6, this.velocity.length() * dt)));

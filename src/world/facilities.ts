@@ -135,6 +135,21 @@ function constructionGeometry(): THREE.BufferGeometry {
   return mergeParts(parts);
 }
 
+/** Rumah pekerja: a bamboo bunkhouse with a bench and hats on pegs. */
+function workerHutGeometry(): THREE.BufferGeometry {
+  const rng = createRng(207);
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(paint(new THREE.BoxGeometry(3.2, 0.2, 2.6), WOOD, { position: [0, 0.1, 0] }, 0.05, rng));
+  parts.push(paint(new THREE.BoxGeometry(2.9, 1.8, 2.2), '#d8bf86', { position: [0, 1.1, -0.1] }, 0.05, rng));
+  for (let i = -3; i <= 3; i++) parts.push(paint(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 5), BAMBOO, { position: [i * 0.42, 1.1, 1.02] }));
+  parts.push(paint(new THREE.BoxGeometry(0.8, 1.4, 0.06), WOOD_DARK, { position: [0.7, 0.9, 1.05] }));
+  parts.push(paint(new THREE.ConeGeometry(2.3, 1.2, 4), THATCH_LIGHT, { position: [0, 2.55, -0.1], rotation: [0, Math.PI / 4, 0], scale: [1.05, 1, 0.9] }, 0.06, rng));
+  parts.push(paint(new THREE.BoxGeometry(1.4, 0.1, 0.4), WOOD, { position: [-0.6, 0.5, 1.5] }));
+  for (const sx of [-1.2, 0]) parts.push(paint(new THREE.BoxGeometry(0.08, 0.4, 0.3), WOOD_DARK, { position: [sx, 0.3, 1.5] }));
+  for (const hx of [-1.0, -0.4]) parts.push(paint(new THREE.ConeGeometry(0.3, 0.16, 10, 1, true), '#ddb86b', { position: [hx, 1.55, 1.12], rotation: [Math.PI / 2, 0, 0] }));
+  return mergeParts(parts);
+}
+
 function steamGeometry(): THREE.BufferGeometry {
   return mergeParts([paint(new THREE.IcosahedronGeometry(0.16, 0), '#ffffff')]);
 }
@@ -190,6 +205,7 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
   make('order-board', 'facility:order-board', orderBoardGeometry);
   const mill = make('corn-mill', 'facility:corn-mill', millBodyGeometry);
   make('sambal-kitchen', 'facility:construction', constructionGeometry);
+  const hut = make('worker-hut', 'facility:worker-hut', workerHutGeometry);
 
   const wheel = new THREE.Mesh(cache.geometry('facility:mill-wheel', millWheelGeometry), mat);
   wheel.castShadow = true;
@@ -219,12 +235,13 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
     box(FACILITY_SITES['corn-mill']),
     { kind: 'circle', x: FACILITY_SITES['corn-mill'].x - 1.45, z: FACILITY_SITES['corn-mill'].z, r: 0.5 },
     { kind: 'circle', x: FACILITY_SITES['sambal-kitchen'].x, z: FACILITY_SITES['sambal-kitchen'].z, r: 1.45 },
+    box(FACILITY_SITES['worker-hut']),
   ];
 
   return {
     group,
     colliders,
-    cameraOccluders: [barn, mill],
+    cameraOccluders: [barn, mill, hut],
     visuals,
     setBuilt(id, built) {
       if (id !== 'sambal-kitchen') return;
@@ -250,7 +267,7 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
       for (const [id, s] of sparkles) {
         if (!s.visible) continue;
         s.rotation.y = time * 1.6;
-        s.position.y = (id === 'barn' ? 5.6 : id === 'order-board' ? 2.9 : 3.9) + Math.sin(time * 2.4) * 0.12;
+        s.position.y = (id === 'barn' ? 5.6 : id === 'order-board' ? 2.9 : 3.6) + Math.sin(time * 2.4) * 0.12;
       }
     },
   };

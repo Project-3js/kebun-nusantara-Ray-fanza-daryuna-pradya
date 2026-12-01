@@ -117,3 +117,11 @@ export const CoinIcon = (p: IconProps): ReactElement => (
     <rect x="9.6" y="9.6" width="4.8" height="4.8" rx="0.6" fill="#fff7e3" stroke="#8a5a12" />
   </Svg>
 );
+
+export const JournalIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M5.5 4.5h10a3 3 0 0 1 3 3v12h-10a3 3 0 0 1-3-3z" />
+    <path d="M5.5 16.5a3 3 0 0 1 3-3h10" />
+    <path d="M9 8h6" />
+  </Svg>
+);

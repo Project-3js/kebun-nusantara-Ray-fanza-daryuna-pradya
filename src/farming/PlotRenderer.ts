@@ -23,6 +23,26 @@ function wildPatchGeometry(): THREE.BufferGeometry {
   return mergeParts(parts);
 }
 
+function treeWildGeometry(): THREE.BufferGeometry {
+  const rng = createRng(303);
+  const parts: THREE.BufferGeometry[] = [paint(new THREE.CylinderGeometry(1.2, 1.3, 0.14, 12), '#6f9a45', { position: [0, 0.03, 0] }, 0.08, rng)];
+  for (let i = 0; i < 9; i++) {
+    const a = rng() * Math.PI * 2;
+    const r = rng() * 1.0;
+    parts.push(paint(new THREE.ConeGeometry(0.06, 0.3 + rng() * 0.2, 3), '#5f9a3c', { position: [Math.cos(a) * r, 0.2, Math.sin(a) * r] }, 0.1, rng));
+  }
+  parts.push(paint(new THREE.BoxGeometry(0.06, 0.6, 0.06), '#7a5230', { position: [0.9, 0.3, 0.9] }));
+  return mergeParts(parts);
+}
+
+function treeTilledGeometry(): THREE.BufferGeometry {
+  const rng = createRng(304);
+  return mergeParts([
+    paint(new THREE.CylinderGeometry(1.15, 1.25, 0.16, 12), '#ffffff', { position: [0, 0.04, 0] }, 0.05, rng),
+    paint(new THREE.TorusGeometry(0.75, 0.14, 4, 12), '#ffffff', { position: [0, 0.13, 0], rotation: [Math.PI / 2, 0, 0] }, 0.08, rng),
+  ]);
+}
+
 function tilledGeometry(): THREE.BufferGeometry {
   const rng = createRng(302);
   const parts: THREE.BufferGeometry[] = [paint(new THREE.BoxGeometry(SIZE, 0.14, SIZE), '#ffffff', { position: [0, 0.04, 0] }, 0.05, rng)];
@@ -52,7 +72,7 @@ export class PlotRenderer {
 
   private readonly cache: AssetCache;
 
-  constructor(cache: AssetCache, slots: PlotSlot[]) {
+  constructor(cache: AssetCache, slots: PlotSlot[], heightAt: (x: number, z: number) => number = () => 0) {
     this.cache = cache;
     this.group.name = 'field';
     this.mats = {
@@ -62,8 +82,8 @@ export class PlotRenderer {
     const sparkleMat = cache.material('sparkle', sparkleMaterial);
     slots.forEach((slot, i) => {
       const group = new THREE.Group();
-      group.position.set(slot.x, 0, slot.z);
-      const soil = new THREE.Mesh(cache.geometry('plot:wild', wildPatchGeometry), cache.lowPoly);
+      group.position.set(slot.x, heightAt(slot.x, slot.z), slot.z);
+      const soil = new THREE.Mesh(this.wildGeometry(slot), cache.lowPoly);
       soil.receiveShadow = true;
       soil.userData.targetId = slot.id;
       const crop = new THREE.Mesh(undefined, cache.lowPoly);
@@ -96,6 +116,14 @@ export class PlotRenderer {
     this.group.add(this.guide);
   }
 
+  private wildGeometry(slot: PlotSlot): THREE.BufferGeometry {
+    return slot.type === 'orchard' ? this.cache.geometry('plot:tree-wild', treeWildGeometry) : this.cache.geometry('plot:wild', wildPatchGeometry);
+  }
+
+  private tilledGeometry(slot: PlotSlot): THREE.BufferGeometry {
+    return slot.type === 'orchard' ? this.cache.geometry('plot:tree-tilled', treeTilledGeometry) : this.cache.geometry('plot:tilled', tilledGeometry);
+  }
+
   get pickables(): THREE.Object3D[] {
     return this.views.flatMap((v) => [v.soil, v.crop]);
   }
@@ -119,13 +147,13 @@ export class PlotRenderer {
       view.key = key;
       const s = plot.state;
       if (s.kind === 'wild') {
-        view.soil.geometry = this.cache.geometry('plot:wild', wildPatchGeometry);
+        view.soil.geometry = this.wildGeometry(view.slot);
         view.soil.material = this.cache.lowPoly;
         view.crop.visible = false;
         view.sparkle.visible = false;
         return;
       }
-      view.soil.geometry = this.cache.geometry('plot:tilled', tilledGeometry);
+      view.soil.geometry = this.tilledGeometry(view.slot);
       view.soil.material = s.kind === 'planted' && s.wateredAt !== null ? this.mats.wet : this.mats.dry;
       if (s.kind !== 'planted' || !stage) {
         view.crop.visible = false;
@@ -137,20 +165,21 @@ export class PlotRenderer {
       view.crop.position.y = 0.1;
       view.crop.visible = true;
       view.sparkle.visible = stage === 'ready';
-      view.sparkle.userData.baseY = crop.visual.height + 0.5;
-      view.sparkle.position.y = crop.visual.height + 0.5;
+      const top = crop.visual.archetype === 'tree' ? crop.visual.height * 1.05 + 0.4 : crop.visual.height + 0.5;
+      view.sparkle.userData.baseY = top;
+      view.sparkle.position.y = top;
     });
   }
 
   setFocus(plotId: string | null): void {
     const view = plotId ? this.views.find((v) => v.slot.id === plotId) : undefined;
     this.focusRing.visible = !!view;
-    if (view) this.focusRing.position.set(view.slot.x, 0.14, view.slot.z);
+    if (view) this.focusRing.position.set(view.slot.x, view.group.position.y + 0.14, view.slot.z);
   }
 
   setGuide(plotId: string | null): void {
     const view = plotId ? this.views.find((v) => v.slot.id === plotId) : undefined;
-    this.setGuidePoint(view ? { x: view.slot.x, y: 2.2, z: view.slot.z } : null);
+    this.setGuidePoint(view ? { x: view.slot.x, y: view.group.position.y + 2.2, z: view.slot.z } : null);
   }
 
   /** Points the tutorial arrow at any spot in the world, such as a building. */

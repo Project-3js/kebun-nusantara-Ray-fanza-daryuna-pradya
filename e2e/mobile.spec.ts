@@ -47,3 +47,12 @@ test('touch layout: open the order board with the action button', async ({ page 
   await expect(page.getByRole('dialog', { name: 'Order board' })).toBeVisible();
   await expect(page.locator('.order')).toHaveCount(3);
 });
+
+test('touch layout: the journal opens from the HUD and shows daily tasks', async ({ page }) => {
+  await startNewGame(page);
+  await page.getByRole('button', { name: 'Journal' }).tap();
+  const dialog = page.getByRole('dialog', { name: 'Journal' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('tab', { name: 'Daily' }).tap();
+  await expect(dialog.locator('.quest')).toHaveCount(3);
+});

@@ -2,6 +2,30 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [0.3.0] — 2026-11-30 — Phase 3: World & Progression
+
+### Added
+- **XP and levels 1–20.** XP comes from tilling, planting, watering, harvesting (more for longer crops), composting, selling, collecting products, delivering orders, foraging, discoveries, hiring, building and opening regions. Each level pays coins once and unlocks crops, region gates or worker places; the next unlock is always shown in the journal.
+- **Three new regions** on their own plateaus beyond the hills, reached through passes with bamboo gates: Highland Plantation (level 5, 500 coins), Spice Garden (level 7, 1,000 coins) and Fruit Orchard (level 9, 1,600 coins). Each has field plots and/or tree slots, its own vegetation (terraced tea and cemara; jungle canopy and ferns; fruit trees and salak) and its own villager.
+- **Tree slots** in the lowland and the outer regions for banana, mango, coconut, cacao, cloves, nutmeg, rambutan, mangosteen and durian, with tree and palm models for every growth stage. Crops only grow in their regions and plot types.
+- **Rare varieties** (Nanas Madu, Kopi Gayo, Jahe Merah), found only by exploring; never sold or requested.
+- **Quests:** a 16-step main story from Pak Darto, 11 side quests from five villagers (accept, drop without penalty, hand over items), and three daily tasks that change at local midnight with no streaks or penalties. Every reward can be claimed exactly once.
+- **Villagers:** Bu Sari (market trader), Pak Darto (village head), Pak Budi (miller), Mbok Ijah and Kang Asep (side quests), Bu Ratna (walks the village), Pak Made, Pak Wayan and Ci Mei in the outer regions. They turn to greet you; talking opens their dialog, quests or shop.
+- **Exploration:** eight hidden places with one-time rewards and five forage patches that regrow on a timer.
+- **Workers** (from level 3, up to four by level 12) hired once at the new worker hut: field workers water, harvest into the barn and replant from barn seeds; production workers collect into the barn and keep a recipe going with barn ingredients; the warehouse assistant sells barn stock above a chosen amount. Three training levels. Work rounds run from timestamps in time order, offline too, each exactly once; they pause when the barn is full and never touch the backpack. Hired workers appear in the world at their jobs.
+- New recipes: banana chips (keripik pisang) and ginger drink (wedang jahe).
+- HUD: level badge with XP bar, current region name, journal button with a badge for claimable rewards, main quest tracker. Journal panel (main, side, daily, places), gate panel with visible requirements, villager dialog, worker hut panel.
+- Save schema v3 with migration from v2: new regions’ plots added, and work already done counts as XP.
+- 208 unit and integration tests (was 147); 18 end-to-end tests (was 12).
+
+### Changed
+- Crops rebalanced so each region’s crops unlock at or after the region’s level; shop and orders follow level and opened regions.
+- The world grew from 180 m to 340 m across, with the backdrop volcano moved further out.
+
+### Fixed
+- The camera could end up inside a nearby building when a wall stood behind the player; occlusion now starts from the farmer’s head and slides the camera toward the shoulder.
+- Progress made while the game was closed is now saved immediately on Continue.
+
 ## [0.2.0] — 2026-11-30 — Phase 2: Economy & Management
 
 ### Added

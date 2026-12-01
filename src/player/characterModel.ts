@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { AssetCache } from '../assets/AssetCache';
+import type { NpcLook } from '../config/npcs';
 import { mergeParts, paint } from '../rendering/geometry';
 
 /**
@@ -9,6 +10,7 @@ import { mergeParts, paint } from '../rendering/geometry';
 
 const SKIN = '#c68b59';
 const SHIRT = '#2f5d7c';
+// SKIN, SHIRT and SARONG are the player’s defaults; buildCharacter shadows them per look.
 const SHIRT_TRIM = '#e9d9b0';
 const SARONG = '#7a3f2a';
 const SARONG_STRIPE = '#c78a3a';
@@ -40,8 +42,35 @@ function limb(cache: AssetCache, key: string, build: () => THREE.BufferGeometry,
   return pivot;
 }
 
-export function buildCharacter(cache: AssetCache): CharacterRig {
+/** The player’s look: indigo shirt, brown sarong and a woven caping. */
+export const FARMER_LOOK: NpcLook = { skin: SKIN, shirt: SHIRT, sarong: SARONG, hat: 'caping', hatColor: STRAW };
+
+function hatParts(look: NpcLook): THREE.BufferGeometry[] {
+  switch (look.hat) {
+    case 'caping':
+      return [
+        paint(new THREE.ConeGeometry(0.62, 0.3, 14, 1, true), look.hatColor, { position: [0, 0.47, 0] }),
+        paint(new THREE.ConeGeometry(0.2, 0.1, 10), STRAW_DARK, { position: [0, 0.58, 0] }),
+        paint(new THREE.TorusGeometry(0.42, 0.012, 3, 16), STRAW_DARK, { position: [0, 0.405, 0], rotation: [Math.PI / 2, 0, 0] }),
+        paint(new THREE.TorusGeometry(0.24, 0.012, 3, 14), STRAW_DARK, { position: [0, 0.505, 0], rotation: [Math.PI / 2, 0, 0] }),
+      ];
+    case 'peci':
+      return [paint(new THREE.CylinderGeometry(0.17, 0.19, 0.16, 10), look.hatColor, { position: [0, 0.37, -0.01], scale: [1, 1, 0.85] })];
+    case 'kerudung':
+      return [
+        paint(new THREE.IcosahedronGeometry(0.215, 1), look.hatColor, { position: [0, 0.24, -0.02], scale: [1.05, 1.1, 1.02] }),
+        paint(new THREE.ConeGeometry(0.3, 0.42, 10, 1, true), look.hatColor, { position: [0, 0.02, -0.01] }),
+      ];
+    case 'none':
+      return [];
+  }
+}
+
+export function buildCharacter(cache: AssetCache, look: NpcLook = FARMER_LOOK, key = 'farmer'): CharacterRig {
   const mat = cache.lowPoly;
+  const SKIN = look.skin;
+  const SHIRT = look.shirt;
+  const SARONG = look.sarong;
   const root = new THREE.Group();
   root.name = 'player';
   const body = new THREE.Group();
@@ -51,11 +80,11 @@ export function buildCharacter(cache: AssetCache): CharacterRig {
     paint(new THREE.CylinderGeometry(0.1, 0.09, 0.55, 6), SARONG, { position: [0, -0.28, 0] }),
     paint(new THREE.BoxGeometry(0.15, 0.08, 0.24), DARK, { position: [0, -0.58, 0.04] }),
   ]);
-  const legL = limb(cache, 'char:leg', legGeo, -0.12, 0.62);
-  const legR = limb(cache, 'char:leg', legGeo, 0.12, 0.62);
+  const legL = limb(cache, `char:${key}:leg`, legGeo, -0.12, 0.62);
+  const legR = limb(cache, `char:${key}:leg`, legGeo, 0.12, 0.62);
   root.add(legL, legR);
 
-  const torso = new THREE.Mesh(cache.geometry('char:torso', () => mergeParts([
+  const torso = new THREE.Mesh(cache.geometry(`char:${key}:torso`, () => mergeParts([
     paint(new THREE.CylinderGeometry(0.26, 0.24, 0.32, 8), SARONG, { position: [0, 0.68, 0] }),
     paint(new THREE.CylinderGeometry(0.265, 0.265, 0.06, 8), SARONG_STRIPE, { position: [0, 0.72, 0] }),
     paint(new THREE.CylinderGeometry(0.22, 0.27, 0.5, 8), SHIRT, { position: [0, 1.06, 0] }),
@@ -67,18 +96,14 @@ export function buildCharacter(cache: AssetCache): CharacterRig {
 
   const head = new THREE.Group();
   head.position.set(0, 1.42, 0);
-  const headMesh = new THREE.Mesh(cache.geometry('char:head', () => mergeParts([
+  const headMesh = new THREE.Mesh(cache.geometry(`char:${key}:head`, () => mergeParts([
     paint(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 6), SKIN, { position: [0, 0.02, 0] }),
     paint(new THREE.IcosahedronGeometry(0.19, 1), SKIN, { position: [0, 0.2, 0], scale: [1, 1.05, 0.95] }),
     paint(new THREE.SphereGeometry(0.025, 4, 3), DARK, { position: [-0.07, 0.22, 0.17] }),
     paint(new THREE.SphereGeometry(0.025, 4, 3), DARK, { position: [0.07, 0.22, 0.17] }),
     paint(new THREE.BoxGeometry(0.08, 0.015, 0.02), '#8a4a3a', { position: [0, 0.13, 0.175] }),
-    paint(new THREE.IcosahedronGeometry(0.17, 0), DARK, { position: [0, 0.3, -0.04], scale: [1.05, 0.55, 1] }),
-    // Caping: the wide conical farmer's hat.
-    paint(new THREE.ConeGeometry(0.62, 0.3, 14, 1, true), STRAW, { position: [0, 0.47, 0] }),
-    paint(new THREE.ConeGeometry(0.2, 0.1, 10), STRAW_DARK, { position: [0, 0.58, 0] }),
-    paint(new THREE.TorusGeometry(0.42, 0.012, 3, 16), STRAW_DARK, { position: [0, 0.405, 0], rotation: [Math.PI / 2, 0, 0] }),
-    paint(new THREE.TorusGeometry(0.24, 0.012, 3, 14), STRAW_DARK, { position: [0, 0.505, 0], rotation: [Math.PI / 2, 0, 0] }),
+    ...(look.hat === 'kerudung' ? [] : [paint(new THREE.IcosahedronGeometry(0.17, 0), DARK, { position: [0, 0.3, -0.04], scale: [1.05, 0.55, 1] })]),
+    ...hatParts(look),
   ])), mat);
   headMesh.castShadow = true;
   head.add(headMesh);
@@ -89,8 +114,8 @@ export function buildCharacter(cache: AssetCache): CharacterRig {
     paint(new THREE.CylinderGeometry(0.06, 0.055, 0.26, 6), SKIN, { position: [0, -0.42, 0] }),
     paint(new THREE.IcosahedronGeometry(0.065, 0), SKIN, { position: [0, -0.58, 0] }),
   ]);
-  const armL = limb(cache, 'char:arm', armGeo, -0.31, 1.28);
-  const armR = limb(cache, 'char:arm', armGeo, 0.31, 1.28);
+  const armL = limb(cache, `char:${key}:arm`, armGeo, -0.31, 1.28);
+  const armR = limb(cache, `char:${key}:arm`, armGeo, 0.31, 1.28);
   armL.rotation.z = 0.08;
   armR.rotation.z = -0.08;
   body.add(armL, armR);

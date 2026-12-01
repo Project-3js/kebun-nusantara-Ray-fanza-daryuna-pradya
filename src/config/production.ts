@@ -52,7 +52,7 @@ export const BUILDINGS: readonly BuildingDefinition[] = [
     id: 'sambal-kitchen',
     name: 'Sambal kitchen',
     localName: 'Dapur sambal',
-    description: 'An open-air kitchen with a clay stove and a stone cobek for sambal, sauce and snacks.',
+    description: 'An open-air kitchen with a clay stove and a stone cobek for sambal, sauces, snacks and drinks.',
     buildCost: 150,
     levels: [
       { queueSlots: 2, storageItems: 6, upgradeCost: 200 },
@@ -68,6 +68,8 @@ export const RECIPES: readonly RecipeDefinition[] = [
   { id: 'sambal', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'chili', quantity: 2 }, { itemId: 'tomato', quantity: 2 }], output: { itemId: 'sambal', quantity: 1 }, durationSec: 120 },
   { id: 'tomato-sauce', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'tomato', quantity: 3 }], output: { itemId: 'tomato-sauce', quantity: 1 }, durationSec: 90 },
   { id: 'marning', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'corn', quantity: 3 }, { itemId: 'chili', quantity: 1 }], output: { itemId: 'marning', quantity: 1 }, durationSec: 100 },
+  { id: 'banana-chips', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'banana', quantity: 3 }], output: { itemId: 'banana-chips', quantity: 1 }, durationSec: 90 },
+  { id: 'ginger-drink', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'ginger', quantity: 2 }, { itemId: 'lemongrass', quantity: 1 }], output: { itemId: 'ginger-drink', quantity: 1 }, durationSec: 80 },
 ];
 
 export function getBuilding(id: string): BuildingDefinition | undefined {

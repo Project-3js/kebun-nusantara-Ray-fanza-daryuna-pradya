@@ -1,3 +1,4 @@
+import type { RegionId } from '../config/crops';
 import { STARTING_COINS, WAREHOUSE_LEVELS } from '../config/economy';
 import { BACKPACK_CAPACITY, PLAYER, STARTER_KIT, plotLayout } from '../config/gameConfig';
 import { BUILDINGS, type ItemAmount } from '../config/production';
@@ -50,6 +51,47 @@ export interface GameStats {
   sold: number;
   ordersDelivered: number;
   produced: number;
+  foraged: number;
+  discovered: number;
+  questsClaimed: number;
+}
+
+export interface QuestProgress {
+  id: string;
+  progress: number;
+}
+
+export interface QuestsState {
+  /** Index into MAIN_QUESTS of the current main quest. */
+  mainIndex: number;
+  /** Counter for the current main quest’s objective (event-based objectives). */
+  mainProgress: number;
+  /** Accepted side quests. */
+  side: QuestProgress[];
+  /** Side quests already rewarded; never offered again. */
+  sideDone: string[];
+  daily: { day: string; items: Array<QuestProgress & { claimed: boolean }> };
+}
+
+export interface WorkerState {
+  id: string;
+  kind: 'field' | 'production' | 'warehouse';
+  name: string;
+  level: number;
+  /** Region id (field), building id (production) or 'barn' (warehouse); null when idle. */
+  assignment: string | null;
+  replant: boolean;
+  recipeId: string | null;
+  keep: number;
+  /** Time of the last completed work round; rounds are processed exactly once from here. */
+  lastRoundAt: number;
+  rounds: number;
+}
+
+export interface ExplorationState {
+  discovered: string[];
+  /** Last time each forage spot was picked. */
+  forage: Record<string, number>;
 }
 
 /** Everything that defines a farm. This is exactly what gets saved. */
@@ -66,6 +108,13 @@ export interface GameState {
   buildings: BuildingState[];
   orders: OrderBoardState;
   jobSeq: number;
+  xp: number;
+  /** Highest level whose one-time reward has been paid. */
+  levelRewardsClaimed: number;
+  regions: RegionId[];
+  quests: QuestsState;
+  workers: { list: WorkerState[]; seq: number };
+  exploration: ExplorationState;
   selectedTool: ToolId;
   selectedSeedCropId: string | null;
   tutorial: TutorialState;
@@ -86,7 +135,11 @@ export function createBuildingStates(): BuildingState[] {
 }
 
 export function emptyStats(): GameStats {
-  return { tilled: 0, planted: 0, watered: 0, fertilized: 0, harvested: 0, sold: 0, ordersDelivered: 0, produced: 0 };
+  return { tilled: 0, planted: 0, watered: 0, fertilized: 0, harvested: 0, sold: 0, ordersDelivered: 0, produced: 0, foraged: 0, discovered: 0, questsClaimed: 0 };
+}
+
+export function emptyQuests(): QuestsState {
+  return { mainIndex: 0, mainProgress: 0, side: [], sideDone: [], daily: { day: '', items: [] } };
 }
 
 export function createNewGameState(now: number): GameState {
@@ -108,6 +161,12 @@ export function createNewGameState(now: number): GameState {
     // The first orders arrive immediately (see economy/orders.ts: refreshOrders).
     orders: { active: [], refillAt: [now, now, now], seq: 0 },
     jobSeq: 0,
+    xp: 0,
+    levelRewardsClaimed: 1,
+    regions: ['tropical-lowland'],
+    quests: emptyQuests(),
+    workers: { list: [], seq: 0 },
+    exploration: { discovered: [], forage: {} },
     selectedTool: 'auto',
     selectedSeedCropId: 'corn',
     tutorial: createTutorialState(),

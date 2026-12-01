@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../../src/game/state';
+import { plotLayout } from '../../src/config/gameConfig';
 import { SCHEMA_VERSION, checksum, checksumOf, migrate, sanitizeSettings, validateGameState } from '../../src/persistence/schema';
 
 const T0 = 1_700_000_000_000;
@@ -44,6 +45,21 @@ describe('save validation', () => {
     ['an order for an unknown item', (s) => ({ ...s, orders: { active: [{ id: 'order-1', requester: 'Bu Sari', items: [{ itemId: 'gold', quantity: 1 }], reward: 10, createdAt: T0 }], refillAt: [T0, T0], seq: 1 } })],
     ['order slots that do not add up', (s) => ({ ...s, orders: { active: [], refillAt: [T0], seq: 0 } })],
     ['a negative job counter', (s) => ({ ...s, jobSeq: -1 })],
+    ['negative XP', (s) => ({ ...s, xp: -5 })],
+    ['level rewards claimed beyond the level', (s) => ({ ...s, xp: 0, levelRewardsClaimed: 5 })],
+    ['an unknown region', (s) => ({ ...s, regions: ['tropical-lowland', 'atlantis'] })],
+    ['regions without the lowland', (s) => ({ ...s, regions: ['highland-plantation'] })],
+    ['duplicate regions', (s) => ({ ...s, regions: ['tropical-lowland', 'tropical-lowland'] })],
+    ['a main quest index past the end', (s) => ({ ...s, quests: { ...s.quests, mainIndex: 999 } })],
+    ['an unknown side quest', (s) => ({ ...s, quests: { ...s.quests, side: [{ id: 'side-free-money', progress: 0 }] } })],
+    ['a side quest both active and done', (s) => ({ ...s, quests: { ...s.quests, side: [{ id: 'side-ijah-tomato', progress: 0 }], sideDone: ['side-ijah-tomato'] } })],
+    ['a daily task not in the pool', (s) => ({ ...s, quests: { ...s.quests, daily: { day: '2026-11-30', items: [{ id: 'daily-free', progress: 0, claimed: false }] } } })],
+    ['a malformed day', (s) => ({ ...s, quests: { ...s.quests, daily: { day: 'yesterday', items: [] } } })],
+    ['a worker with an invalid level', (s) => ({ ...s, workers: { list: [{ id: 'worker-1', kind: 'field', name: 'A', level: 9, assignment: null, replant: true, recipeId: null, keep: 20, lastRoundAt: T0, rounds: 0 }], seq: 1 } })],
+    ['a worker counter behind the list', (s) => ({ ...s, workers: { list: [{ id: 'worker-1', kind: 'field', name: 'A', level: 1, assignment: null, replant: true, recipeId: null, keep: 20, lastRoundAt: T0, rounds: 0 }], seq: 0 } })],
+    ['an unknown discovery', (s) => ({ ...s, exploration: { discovered: ['gold-mine'], forage: {} } })],
+    ['a forage time for an unknown spot', (s) => ({ ...s, exploration: { discovered: [], forage: { nowhere: T0 } } })],
+    ['a tree planted in a field plot', (s) => ({ ...s, plots: s.plots.map((p, i) => (i === 0 ? { ...p, state: { kind: 'planted', cropId: 'banana', plantedAt: T0, wateredAt: null, fertilized: false } } : p)) })],
   ];
   for (const [name, mutate] of broken) {
     it(`rejects ${name}`, () => {
@@ -97,7 +113,9 @@ describe('new game state', () => {
   it('starts with the starter kit, an all-wild field and an active tutorial', () => {
     const s = createNewGameState(T0);
     expect(s.plots.every((p) => p.state.kind === 'wild')).toBe(true);
-    expect(s.plots).toHaveLength(12);
+    expect(s.plots).toHaveLength(plotLayout().length);
+    expect(s.regions).toEqual(['tropical-lowland']);
+    expect(s.xp).toBe(0);
     expect(s.backpack.stacks.map((x) => x.itemId)).toEqual(['seed-corn', 'seed-chili', 'seed-tomato', 'fertilizer']);
     expect(s.tutorial.status).toBe('active');
     expect(s.lastSeenAt).toBe(T0);

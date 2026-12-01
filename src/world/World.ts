@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import type { AssetCache } from '../assets/AssetCache';
-import { WORLD } from '../config/gameConfig';
-import type { Collider } from './colliders';
-import { COMPOST_BIN_POS, SEED_CRATE_POS } from './layout';
+import type { RegionId } from '../config/crops';
+import type { Collider, Point2 } from './colliders';
 import { buildFacilities, type FacilitySet } from './facilities';
+import { COMPOST_BIN_POS, SEED_CRATE_POS } from './layout';
+import { NpcManager } from './npcs';
+import { buildRegionProps, type RegionPropSet } from './regionProps';
 import { buildStructures } from './structures';
 import { buildTerrain, buildWater, terrainHeight } from './terrain';
 import { buildVegetation, type VegetationSet } from './vegetation';
+import { constrainToWorld } from './walkable';
 
 export interface PropTarget {
   id: 'seed-crate' | 'compost-bin';
@@ -15,16 +18,19 @@ export interface PropTarget {
   mesh: THREE.Object3D;
 }
 
-/** The Tropical Lowland: terrain, water, buildings, vegetation and their colliders. */
+/** The world: terrain, water, buildings, regions, vegetation, villagers and colliders. */
 export class World {
   readonly root = new THREE.Group();
-  readonly colliders: Collider[];
   readonly cameraOccluders: THREE.Object3D[];
   readonly props: PropTarget[];
-  readonly radius = WORLD.radius;
-  private readonly vegetation: VegetationSet;
   readonly facilities: FacilitySet;
+  readonly regionProps: RegionPropSet;
+  readonly npcs: NpcManager;
+  private readonly vegetation: VegetationSet;
   private readonly water: THREE.Mesh;
+  private readonly staticColliders: Collider[];
+  private active: Collider[];
+  private unlockedKey = '';
 
   constructor(cache: AssetCache, foliageDensity: number) {
     this.root.name = 'world';
@@ -32,14 +38,33 @@ export class World {
     this.water = buildWater();
     const structures = buildStructures(cache);
     this.facilities = buildFacilities(cache);
+    this.regionProps = buildRegionProps(cache);
     this.vegetation = buildVegetation(cache, foliageDensity);
-    this.root.add(terrain, this.water, structures.group, this.facilities.group, this.vegetation.group);
-    this.colliders = [...structures.colliders, ...this.facilities.colliders, ...this.vegetation.colliders];
+    this.npcs = new NpcManager(cache, terrainHeight);
+    this.root.add(terrain, this.water, structures.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group);
+    this.staticColliders = [...structures.colliders, ...this.facilities.colliders, ...this.vegetation.colliders];
+    this.active = [...this.staticColliders, ...this.regionProps.gateColliders.values()];
     this.cameraOccluders = [...structures.cameraOccluders, ...this.facilities.cameraOccluders];
     this.props = [
       { id: 'seed-crate', x: SEED_CRATE_POS.x, z: SEED_CRATE_POS.z, mesh: structures.seedCrate },
       { id: 'compost-bin', x: COMPOST_BIN_POS.x, z: COMPOST_BIN_POS.z, mesh: structures.compostBin },
     ];
+  }
+
+  /** Colliders in effect now: everything solid plus the gates of locked regions. */
+  get colliders(): readonly Collider[] {
+    return this.active;
+  }
+
+  readonly bounds = (p: Point2): Point2 => constrainToWorld(p);
+
+  setUnlockedRegions(regions: readonly RegionId[]): void {
+    const key = [...regions].sort().join(',');
+    if (key === this.unlockedKey) return;
+    this.unlockedKey = key;
+    this.regionProps.setUnlocked(regions);
+    const gates = [...this.regionProps.gateColliders].filter(([id]) => !regions.includes(id)).map(([, c]) => c);
+    this.active = [...this.staticColliders, ...gates];
   }
 
   heightAt(x: number, z: number): number {
@@ -49,6 +74,7 @@ export class World {
   update(time: number, dt: number): void {
     this.vegetation.update(time);
     this.facilities.update(time, dt);
+    this.regionProps.update(time);
     this.water.position.y = -0.62 + Math.sin(time * 0.8) * 0.02;
   }
 }

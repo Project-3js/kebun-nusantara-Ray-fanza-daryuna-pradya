@@ -3,7 +3,8 @@ import type { AssetCache } from '../assets/AssetCache';
 import { createRng, randomRange } from '../core/rng';
 import { mergeParts, paint } from '../rendering/geometry';
 import type { Collider } from './colliders';
-import { GATE_SIGN, POND, insideFarmClearing } from './layout';
+import { REGION_AREAS } from '../config/worldMap';
+import { GATE_SIGN, POND, isReserved } from './layout';
 import { terrainHeight } from './terrain';
 
 /** Coconut palm with a gently curved trunk and drooping fronds. */
@@ -154,12 +155,12 @@ function backdropGeometry(): THREE.BufferGeometry {
     for (let v = 0; v < 3; v++) colors.set([c.r, c.g, c.b], (i + v) * 3);
   }
   vg.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  vg.translate(-40, 17, -165);
+  vg.translate(-70, 17, -238);
   parts.push(vg);
-  parts.push(paint(new THREE.ConeGeometry(30, 22, 9), '#5a9450', { position: [45, 9, -150], scale: [1.6, 1, 1] }, 0.06, rng));
-  parts.push(paint(new THREE.ConeGeometry(34, 18, 9), '#64a058', { position: [140, 7, -40], scale: [1, 1, 1.7] }, 0.06, rng));
-  parts.push(paint(new THREE.ConeGeometry(30, 16, 8), '#5f9a52', { position: [-150, 6, 30], scale: [1, 1, 1.8] }, 0.06, rng));
-  parts.push(paint(new THREE.ConeGeometry(40, 20, 9), '#5c9750', { position: [20, 8, 160], scale: [1.8, 1, 1] }, 0.06, rng));
+  parts.push(paint(new THREE.ConeGeometry(30, 22, 9), '#5a9450', { position: [85, 9, -232], scale: [1.6, 1, 1] }, 0.06, rng));
+  parts.push(paint(new THREE.ConeGeometry(34, 18, 9), '#64a058', { position: [225, 7, -40], scale: [1, 1, 1.7] }, 0.06, rng));
+  parts.push(paint(new THREE.ConeGeometry(30, 16, 8), '#5f9a52', { position: [-228, 6, 70], scale: [1, 1, 1.8] }, 0.06, rng));
+  parts.push(paint(new THREE.ConeGeometry(40, 20, 9), '#5c9750', { position: [20, 8, 232], scale: [1.8, 1, 1] }, 0.06, rng));
   return mergeParts(parts);
 }
 
@@ -167,6 +168,80 @@ function cloudGeometry(): THREE.BufferGeometry {
   const rng = createRng(111);
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) parts.push(paint(new THREE.IcosahedronGeometry(2.2 + rng() * 1.6, 0), '#ffffff', { position: [i * 2.4 - 5, rng() * 1.2, (rng() - 0.5) * 2] }, 0.04, rng));
+  return mergeParts(parts);
+}
+
+function teaBushGeometry(): THREE.BufferGeometry {
+  const rng = createRng(121);
+  return mergeParts([
+    paint(new THREE.IcosahedronGeometry(0.55, 0), '#2f6f3a', { position: [0, 0.38, 0], scale: [1.5, 0.75, 1] }, 0.12, rng),
+    paint(new THREE.IcosahedronGeometry(0.45, 0), '#3d8244', { position: [0.55, 0.4, 0.05], scale: [1.2, 0.7, 0.9] }, 0.12, rng),
+    paint(new THREE.IcosahedronGeometry(0.42, 0), '#5a9e4c', { position: [-0.5, 0.45, -0.05], scale: [1.1, 0.6, 0.9] }, 0.12, rng),
+  ]);
+}
+
+function cemaraGeometry(): THREE.BufferGeometry {
+  const rng = createRng(131);
+  return mergeParts([
+    paint(new THREE.CylinderGeometry(0.14, 0.2, 2.2, 6), '#6b4a2e', { position: [0, 1.1, 0] }),
+    paint(new THREE.ConeGeometry(1.5, 2.4, 7), '#24583a', { position: [0, 2.6, 0] }, 0.08, rng),
+    paint(new THREE.ConeGeometry(1.15, 2.0, 7), '#2b6a43', { position: [0, 3.8, 0] }, 0.08, rng),
+    paint(new THREE.ConeGeometry(0.75, 1.6, 7), '#347a4c', { position: [0, 4.9, 0] }, 0.08, rng),
+  ]);
+}
+
+function canopyTreeGeometry(): THREE.BufferGeometry {
+  const rng = createRng(141);
+  const parts: THREE.BufferGeometry[] = [paint(new THREE.CylinderGeometry(0.3, 0.45, 4, 7), '#5c4029', { position: [0, 2, 0] }, 0.06, rng)];
+  const blobs: Array<[number, number, number, number]> = [[0, 4.6, 0, 1.9], [1.3, 4.1, 0.4, 1.4], [-1.2, 4.2, -0.3, 1.5], [0.2, 5.4, -0.9, 1.3]];
+  for (const [x, y, z, r] of blobs) parts.push(paint(new THREE.IcosahedronGeometry(r, 0), '#2f6a30', { position: [x, y, z] }, 0.14, rng));
+  for (let i = 0; i < 3; i++) parts.push(paint(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 3), '#4f7a35', { position: [-0.8 + i * 0.8, 2.8, 0.9 - i * 0.6] }));
+  return mergeParts(parts);
+}
+
+function fernGeometry(): THREE.BufferGeometry {
+  const rng = createRng(151);
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + rng() * 0.3;
+    const leaf = paint(new THREE.BoxGeometry(0.18, 0.02, 1.0), i % 2 ? '#3f8a3a' : '#57a04a', undefined, 0.1, rng);
+    leaf.translate(0, 0, 0.5);
+    const p = leaf.getAttribute('position');
+    for (let v = 0; v < p.count; v++) p.setY(v, p.getY(v) - Math.pow(p.getZ(v), 2) * 0.35);
+    leaf.rotateX(-0.6);
+    leaf.rotateY(a);
+    leaf.translate(0, 0.35, 0);
+    parts.push(leaf);
+  }
+  return mergeParts(parts);
+}
+
+function fruitTreeGeometry(fruit: string): THREE.BufferGeometry {
+  const rng = createRng(161 + fruit.length);
+  const parts: THREE.BufferGeometry[] = [paint(new THREE.CylinderGeometry(0.22, 0.32, 2.2, 7), '#6a4a2e', { position: [0, 1.1, 0] }, 0.06, rng)];
+  parts.push(paint(new THREE.IcosahedronGeometry(1.7, 1), '#3f7f34', { position: [0, 3.1, 0], scale: [1.1, 0.85, 1.1] }, 0.12, rng));
+  for (let i = 0; i < 12; i++) {
+    const a = rng() * Math.PI * 2;
+    const y = 2.4 + rng() * 1.4;
+    const r = 1.55 * Math.sqrt(Math.max(0, 1 - Math.pow((y - 3.1) / 1.6, 2)));
+    parts.push(paint(new THREE.IcosahedronGeometry(0.13, 0), fruit, { position: [Math.cos(a) * r, y, Math.sin(a) * r] }));
+  }
+  return mergeParts(parts);
+}
+
+function salakClumpGeometry(): THREE.BufferGeometry {
+  const rng = createRng(171);
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const leaf = paint(new THREE.BoxGeometry(0.16, 0.03, 1.8), '#36622e', undefined, 0.1, rng);
+    leaf.translate(0, 0, 0.9);
+    leaf.rotateX(-0.9 + rng() * 0.2);
+    leaf.rotateY(a);
+    leaf.translate(0, 0.2, 0);
+    parts.push(leaf);
+  }
+  for (let i = 0; i < 5; i++) parts.push(paint(new THREE.IcosahedronGeometry(0.1, 0), '#6a3a22', { position: [(rng() - 0.5) * 0.3, 0.12, (rng() - 0.5) * 0.3] }));
   return mergeParts(parts);
 }
 
@@ -195,8 +270,8 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
   const taken: Array<Spot & { r: number }> = [];
 
   const free = (x: number, z: number, r: number, margin: number): boolean => {
-    if (Math.hypot(x, z) > 74) return false;
-    if (insideFarmClearing(x, z, margin)) return false;
+    if (Math.hypot(x, z) > 160) return false;
+    if (isReserved(x, z, margin)) return false;
     if (Math.hypot(x - POND.x, z - POND.z) < POND.radius + 1 + r) return false;
     if (Math.hypot(x - GATE_SIGN.x, z - GATE_SIGN.z) < 3) return false;
     return taken.every((t) => Math.hypot(t.x - x, t.z - z) > t.r + r);
@@ -292,6 +367,52 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
     colors: ['#6fa845', '#5e9a3c', '#82b84f', '#93bf55'],
   });
 
+
+  // ---- Outer regions: each has its own plants.
+  const outer = REGION_AREAS.filter((r) => r.id !== 'tropical-lowland');
+  const inRegion = (x: number, z: number): boolean => outer.some((r) => Math.hypot(x - r.cx, z - r.cz) < r.radius + 6);
+  for (const r of outer) {
+    const around = { x: r.cx, z: r.cz, spread: r.radius - 1 };
+    if (r.id === 'highland-plantation') {
+      const rows: Spot[] = [];
+      for (let z = r.cz - r.radius; z <= r.cz + r.radius; z += 2.3) {
+        for (let x = r.cx - r.radius; x <= r.cx + r.radius; x += 1.7) {
+          const jx = x + (rng() - 0.5) * 0.3;
+          if (Math.hypot(jx - r.cx, z - r.cz) > r.radius - 2 || rng() > density) continue;
+          if (free(jx, z, 0, 0.2)) rows.push({ x: jx, z });
+        }
+      }
+      instanced('veg:tea', teaBushGeometry, rows, { scale: [0.9, 1.1], castShadow: true });
+      instanced('veg:cemara', cemaraGeometry, scatter(Math.round(24 * density) + 6, 0, 0, 1.4, 1, { ...around, spread: r.radius + 8 }), { scale: [0.9, 1.3], castShadow: true, collider: 0.35 });
+    } else if (r.id === 'spice-garden') {
+      instanced('veg:canopy', canopyTreeGeometry, scatter(Math.round(18 * density) + 6, 0, 0, 2.4, 1, around), { scale: [0.85, 1.25], castShadow: true, collider: 0.5, sway: 0.01 });
+      instanced('veg:fern', fernGeometry, scatter(Math.round(70 * density), 0, 0, 0.5, 0.2, around), { scale: [0.8, 1.4], castShadow: false });
+    } else {
+      instanced('veg:fruit-orange', () => fruitTreeGeometry('#f2a33a'), scatter(Math.round(12 * density) + 4, 0, 0, 2.2, 1, around), { scale: [0.85, 1.15], castShadow: true, collider: 0.4, sway: 0.012 });
+      instanced('veg:fruit-red', () => fruitTreeGeometry('#d0302a'), scatter(Math.round(12 * density) + 4, 0, 0, 2.2, 1, around), { scale: [0.85, 1.15], castShadow: true, collider: 0.4, sway: 0.012 });
+      instanced('veg:salak', salakClumpGeometry, scatter(Math.round(20 * density), 0, 0, 1.0, 0.5, around), { scale: [0.8, 1.2], castShadow: true });
+    }
+  }
+
+  // ---- Hills between regions: sparse palms and big trees so the world never looks empty.
+  const hillSpots = (count: number, radius: number): Spot[] => {
+    const spots: Spot[] = [];
+    let tries = 0;
+    while (spots.length < count && tries < count * 50) {
+      tries++;
+      const a = rng() * Math.PI * 2;
+      const d = 56 + rng() * 84;
+      const x = Math.cos(a) * d;
+      const z = Math.sin(a) * d;
+      if (inRegion(x, z) || !free(x, z, radius, 1)) continue;
+      spots.push({ x, z });
+      taken.push({ x, z, r: radius });
+    }
+    return spots;
+  };
+  instanced('veg:hill-palm', palmGeometry, hillSpots(Math.round(40 * density) + 10, 1.4), { scale: [0.9, 1.3], castShadow: true, sway: 0.02 });
+  instanced('veg:hill-canopy', canopyTreeGeometry, hillSpots(Math.round(26 * density) + 8, 2.4), { scale: [0.8, 1.2], castShadow: true });
+
   const backdrop = new THREE.Mesh(cache.geometry('veg:backdrop', backdropGeometry), mat);
   backdrop.name = 'backdrop';
   group.add(backdrop);
@@ -299,11 +420,11 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
   const cloudMat = cache.material('cloud', () => new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.35, fog: false }));
   const clouds: THREE.Mesh[] = [];
   const cloudGeo = cache.geometry('veg:cloud', cloudGeometry);
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 12; i++) {
     const cloud = new THREE.Mesh(cloudGeo, cloudMat);
-    const a = (i / 9) * Math.PI * 2 + rng();
-    const d = 110 + rng() * 60;
-    cloud.position.set(Math.cos(a) * d, 42 + rng() * 18, Math.sin(a) * d);
+    const a = (i / 12) * Math.PI * 2 + rng();
+    const d = 150 + rng() * 90;
+    cloud.position.set(Math.cos(a) * d, 55 + rng() * 22, Math.sin(a) * d);
     cloud.scale.setScalar(1 + rng() * 1.2);
     cloud.rotation.y = rng() * Math.PI;
     clouds.push(cloud);
@@ -328,7 +449,7 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
       for (let i = 0; i < clouds.length; i++) {
         const c = clouds[i]!;
         c.position.x += Math.sin(i) * 0.002 + 0.004;
-        if (c.position.x > 190) c.position.x = -190;
+        if (c.position.x > 260) c.position.x = -260;
       }
     },
   };

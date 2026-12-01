@@ -64,8 +64,11 @@ export function overlaps(p: Point2, radius: number, c: Collider): boolean {
   }
 }
 
-/** Moves a circle of `radius` out of every collider and back inside the world boundary. */
-export function resolveCollisions(position: Point2, radius: number, colliders: readonly Collider[], worldRadius: number): Point2 {
+/**
+ * Moves a circle of `radius` out of every collider and back inside the world. `bounds` is
+ * either a radius around the origin or a function that clamps a point to walkable ground.
+ */
+export function resolveCollisions(position: Point2, radius: number, colliders: readonly Collider[], bounds: number | ((p: Point2) => Point2)): Point2 {
   const p = { x: position.x, z: position.z };
   for (let iteration = 0; iteration < 3; iteration++) {
     let moved = false;
@@ -86,10 +89,11 @@ export function resolveCollisions(position: Point2, radius: number, colliders: r
     }
     if (!moved) break;
   }
+  if (typeof bounds === 'function') return bounds(p);
   const d = Math.hypot(p.x, p.z);
-  if (d > worldRadius) {
-    p.x *= worldRadius / d;
-    p.z *= worldRadius / d;
+  if (d > bounds) {
+    p.x *= bounds / d;
+    p.z *= bounds / d;
   }
   return p;
 }

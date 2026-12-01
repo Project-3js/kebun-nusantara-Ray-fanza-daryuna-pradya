@@ -1,7 +1,7 @@
 import { CROPS } from '../config/crops';
-import { PLAYER_LEVEL } from '../config/economy';
 import { FERTILIZER_ITEM_ID, getItem } from '../config/items';
-import { countAcross, planTake } from '../inventory/ledger';
+import { countAcross, planTake, type StorageId } from '../inventory/ledger';
+import { playerLevel } from '../progression/progression';
 import { summarize } from '../inventory/inventory';
 import type { GameState } from '../game/state';
 import { applyToState, ledgerMessage, ledgerOf, type EconomyResult } from './ledgerState';
@@ -23,18 +23,24 @@ export function sellableItems(state: GameState): SellableView[] {
     .filter((v) => v.price > 0);
 }
 
-/** What the shop sells: seeds of every crop the player may grow, plus compost. */
-export function shopItems(): Array<{ itemId: string; price: number }> {
-  const seeds = CROPS.filter((c) => c.plotType === 'field' && c.unlockLevel <= PLAYER_LEVEL).map((c) => c.seed.itemId);
+/** Crops a player can buy and grow: unlocked by level, in an open region, and not rare. */
+export function shopCrops(state: GameState) {
+  const level = playerLevel(state);
+  return CROPS.filter((c) => !c.rare && c.unlockLevel <= level && c.regions.some((r) => state.regions.includes(r)));
+}
+
+/** What the shop sells: seeds and saplings of every crop the player may grow, plus compost. */
+export function shopItems(state: GameState): Array<{ itemId: string; price: number }> {
+  const seeds = shopCrops(state).map((c) => c.seed.itemId);
   return [...seeds, FERTILIZER_ITEM_ID].map((itemId) => ({ itemId, price: getItem(itemId)?.buyPrice ?? 0 })).filter((v) => v.price > 0);
 }
 
 /** Sells from the backpack first, then the barn, and adds coins in the same transaction. */
-export function sellItem(state: GameState, itemId: string, quantity: number): EconomyResult {
+export function sellItem(state: GameState, itemId: string, quantity: number, from: readonly StorageId[] = ['backpack', 'warehouse']): EconomyResult {
   const item = getItem(itemId);
   if (!item || item.sellPrice <= 0) return { ok: false, message: 'The market doesn’t buy that.' };
   if (!Number.isInteger(quantity) || quantity <= 0) return { ok: false, message: 'That amount isn’t valid.' };
-  const ops = planTake(ledgerOf(state), itemId, quantity, ['backpack', 'warehouse']);
+  const ops = planTake(ledgerOf(state), itemId, quantity, from);
   if (!ops) return { ok: false, message: `You don’t have ${quantity} ${item.name.toLowerCase()}.` };
   const earned = item.sellPrice * quantity;
   const r = applyToState(state, ops, earned);
@@ -44,7 +50,7 @@ export function sellItem(state: GameState, itemId: string, quantity: number): Ec
 
 /** Buys into the backpack, or into the barn if the backpack has no room. */
 export function buyItem(state: GameState, itemId: string, quantity: number): EconomyResult {
-  const offer = shopItems().find((s) => s.itemId === itemId);
+  const offer = shopItems(state).find((s) => s.itemId === itemId);
   const item = getItem(itemId);
   if (!offer || !item) return { ok: false, message: 'The shop doesn’t sell that.' };
   if (!Number.isInteger(quantity) || quantity <= 0) return { ok: false, message: 'That amount isn’t valid.' };

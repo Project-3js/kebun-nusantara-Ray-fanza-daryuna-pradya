@@ -81,6 +81,40 @@ export interface QueueView {
   state: 'working' | 'paused' | 'waiting';
 }
 
+export interface QuestView {
+  id: string;
+  title: string;
+  description: string;
+  objective: string;
+  current: number;
+  target: number;
+  done: boolean;
+  reward: string;
+  claimable: boolean;
+  giver?: string;
+  claimed?: boolean;
+}
+
+export interface WorkerView {
+  id: string;
+  name: string;
+  kind: 'field' | 'production' | 'warehouse';
+  kindTitle: string;
+  level: number;
+  maxLevel: number;
+  upgradeCost: number | null;
+  roundSec: number;
+  capacity: number;
+  assignment: string | null;
+  assignmentOptions: Array<{ value: string; label: string }>;
+  status: string;
+  replant: boolean;
+  recipeId: string | null;
+  recipeOptions: Array<{ value: string; label: string }>;
+  keep: number;
+  keepOptions: number[];
+}
+
 export type PanelView =
   | {
       kind: 'barn';
@@ -114,6 +148,48 @@ export type PanelView =
       queue: QueueView[];
       storage: ItemView[];
       paused: boolean;
+    }
+  | {
+      kind: 'journal';
+      main: QuestView | null;
+      mainFinished: boolean;
+      side: QuestView[];
+      daily: QuestView[];
+      dailyResetInMs: number;
+      discoveries: Array<{ id: string; name: string; region: string; found: boolean }>;
+      level: number;
+      nextUnlock: { level: number; items: string[] } | null;
+    }
+  | {
+      kind: 'gate';
+      regionId: string;
+      name: string;
+      description: string;
+      unlocked: boolean;
+      level: number;
+      coins: number;
+      levelMet: boolean;
+      coinsMet: boolean;
+      crops: string[];
+    }
+  | {
+      kind: 'npc';
+      npcId: string;
+      name: string;
+      role: string;
+      greeting: string;
+      opens?: 'market' | 'corn-mill';
+      main: QuestView | null;
+      offers: QuestView[];
+      active: QuestView[];
+    }
+  | {
+      kind: 'workers';
+      used: number;
+      max: number;
+      nextSlotLevel: number | null;
+      hireOptions: Array<{ kind: 'field' | 'production' | 'warehouse'; title: string; description: string; cost: number; canHire: boolean }>;
+      workers: WorkerView[];
     };
 
 export interface SeedOption {
@@ -148,6 +224,13 @@ export interface UiSnapshot {
   backpackCapacity: number;
   backpackOpen: boolean;
   coins: number;
+  level: number;
+  xpInto: number;
+  xpNeeded: number;
+  xpRatio: number;
+  regionName: string;
+  tracker: QuestView | null;
+  journalBadge: number;
   panel: PanelView | null;
   tutorial: TutorialView | null;
   toasts: ToastMessage[];
@@ -174,6 +257,13 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   backpackCapacity: 0,
   backpackOpen: false,
   coins: 0,
+  level: 1,
+  xpInto: 0,
+  xpNeeded: 30,
+  xpRatio: 0,
+  regionName: 'Tropical Lowland',
+  tracker: null,
+  journalBadge: 0,
   panel: null,
   tutorial: null,
   toasts: [],

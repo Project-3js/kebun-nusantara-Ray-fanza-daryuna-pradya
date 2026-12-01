@@ -1,4 +1,8 @@
 import { FIELD } from '../config/gameConfig';
+import { REGION_AREAS, distanceToSegment as segDistance } from '../config/worldMap';
+import { plotLayout as allPlots } from '../config/gameConfig';
+import { NPCS } from '../config/npcs';
+import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
 
 /** Fixed positions of the starting farm, shared by world building, collisions and logic. */
 
@@ -54,7 +58,7 @@ export function insideFarmClearing(x: number, z: number, margin = 0): boolean {
 }
 
 /** Phase 2 facilities around the farm. Models face +z before rotation. */
-export type FacilityId = 'barn' | 'market' | 'order-board' | 'corn-mill' | 'sambal-kitchen';
+export type FacilityId = 'barn' | 'market' | 'order-board' | 'corn-mill' | 'sambal-kitchen' | 'worker-hut';
 
 export interface FacilitySite {
   id: FacilityId;
@@ -71,6 +75,7 @@ export const FACILITY_SITES: Readonly<Record<FacilityId, FacilitySite>> = {
   'order-board': { id: 'order-board', x: -7.4, z: -0.9, rotY: Math.PI / 2, width: 1.8, depth: 0.5 },
   'corn-mill': { id: 'corn-mill', x: 4.6, z: -6.6, rotY: 0, width: 3.2, depth: 2.6 },
   'sambal-kitchen': { id: 'sambal-kitchen', x: 10.6, z: -4.6, rotY: -0.5, width: 3.4, depth: 2.8 },
+  'worker-hut': { id: 'worker-hut', x: -17.6, z: 3.4, rotY: Math.PI / 2, width: 3.4, depth: 2.8 },
 };
 
 /** Where the player stands to use a facility: just in front of it. */
@@ -81,4 +86,27 @@ export function facilityFront(site: FacilitySite, extra = 0.9): { x: number; z: 
 
 export function nearFacility(x: number, z: number, margin = 0): boolean {
   return Object.values(FACILITY_SITES).some((s) => Math.hypot(x - s.x, z - s.z) < Math.max(s.width, s.depth) / 2 + 2.2 + margin);
+}
+
+
+/** Places that must stay clear of decorative vegetation: plots, paths, NPCs, discoveries. */
+export function isReserved(x: number, z: number, margin = 0): boolean {
+  if (insideFarmClearing(x, z, margin)) return true;
+  for (const r of REGION_AREAS) {
+    if (r.corridor && segDistance(x, z, r.corridor).d < r.corridor.halfWidth + 2 + margin) return true;
+    if (r.id !== 'tropical-lowland' && Math.hypot(x - r.cx, z - r.cz) < 9 + margin) return true;
+  }
+  for (const s of allPlots()) if (Math.hypot(x - s.x, z - s.z) < 2.6 + margin) return true;
+  for (const n of NPCS) {
+    if (Math.hypot(x - n.home.x, z - n.home.z) < 2 + margin) return true;
+    const route = n.route ?? [];
+    for (let i = 0; i < route.length; i++) {
+      const a = route[i]!;
+      const b = route[(i + 1) % route.length]!;
+      if (segDistance(x, z, { ax: a[0], az: a[1], bx: b[0], bz: b[1] }).d < 1.6 + margin) return true;
+    }
+  }
+  for (const d of DISCOVERIES) if (Math.hypot(x - d.x, z - d.z) < 3.2 + margin) return true;
+  for (const f of FORAGE_SPOTS) if (Math.hypot(x - f.x, z - f.z) < 2.6 + margin) return true;
+  return false;
 }

@@ -26,12 +26,26 @@ const PRODUCTS: ReadonlyArray<Pick<ItemDefinition, 'id' | 'name' | 'localName' |
   { id: 'sambal', name: 'Tomato sambal', localName: 'Sambal tomat', color: '#d8482a', sellPrice: 65 },
   { id: 'tomato-sauce', name: 'Tomato sauce', localName: 'Saus tomat', color: '#bf2f1c', sellPrice: 48 },
   { id: 'marning', name: 'Spiced corn crisps', localName: 'Marning jagung', color: '#e3a63a', sellPrice: 42 },
+  { id: 'banana-chips', name: 'Banana chips', localName: 'Keripik pisang', color: '#f0cf6a', sellPrice: 46 },
+  { id: 'ginger-drink', name: 'Ginger drink', localName: 'Wedang jahe', color: '#c9923a', sellPrice: 62 },
 ];
 
 const items: ItemDefinition[] = [];
 for (const c of CROPS) {
-  items.push({ id: c.id, name: c.displayName, kind: 'produce', stackSize: 50, color: c.visual.produce, cropId: c.id, sellPrice: c.baseSellPrice, buyPrice: 0 });
-  items.push({ id: c.seed.itemId, name: `${c.displayName} seeds`, kind: 'seed', stackSize: 30, color: c.visual.foliage, cropId: c.id, sellPrice: 0, buyPrice: Math.max(2, Math.ceil(c.baseSellPrice * 0.5)) });
+  const local = c.localName ? { localName: c.localName } : {};
+  items.push({ id: c.id, name: c.displayName, ...local, kind: 'produce', stackSize: 50, color: c.visual.produce, cropId: c.id, sellPrice: c.baseSellPrice, buyPrice: 0 });
+  const tree = c.plotType === 'orchard';
+  items.push({
+    id: c.seed.itemId,
+    name: tree ? `${c.displayName} sapling` : `${c.displayName} seeds`,
+    kind: 'seed',
+    stackSize: 30,
+    color: c.visual.foliage,
+    cropId: c.id,
+    sellPrice: 0,
+    // Rare seeds can’t be bought; saplings cost more than seeds.
+    buyPrice: c.rare ? 0 : tree ? c.baseSellPrice * 2 : Math.max(2, Math.ceil(c.baseSellPrice * 0.5)),
+  });
 }
 for (const p of PRODUCTS) items.push({ ...p, kind: 'product', stackSize: 30, buyPrice: 0 });
 items.push({ id: FERTILIZER_ITEM_ID, name: 'Compost', kind: 'supply', stackSize: 30, color: '#6e4a2c', sellPrice: 3, buyPrice: 10 });

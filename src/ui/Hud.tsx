@@ -2,7 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 import { useUi } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
-import { BackpackIcon, CloseIcon, DropIcon, PauseIcon, ToolIcon, AutoIcon } from './icons';
+import { BackpackIcon, CloseIcon, DropIcon, JournalIcon, PauseIcon, ToolIcon, AutoIcon } from './icons';
 import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
 
@@ -14,11 +14,23 @@ function TopBar(): ReactElement {
   const capacity = useUi(store, (s) => s.backpackCapacity);
   const saving = useUi(store, (s) => s.saving);
   const coins = useUi(store, (s) => s.coins);
+  const level = useUi(store, (s) => s.level);
+  const xpRatio = useUi(store, (s) => s.xpRatio);
+  const xpInto = useUi(store, (s) => s.xpInto);
+  const xpNeeded = useUi(store, (s) => s.xpNeeded);
+  const regionName = useUi(store, (s) => s.regionName);
+  const badge = useUi(store, (s) => s.journalBadge);
   return (
     <div className="topbar">
       <div className="topbar__left">
+        <div className="level-pill" aria-label={`Level ${level}, ${xpInto} of ${xpNeeded} XP to the next level`} title={`${xpInto} / ${xpNeeded} XP`}>
+          <span className="level-pill__num">{level}</span>
+          <span className="level-pill__bar">
+            <span style={{ width: `${Math.round(xpRatio * 100)}%` }} />
+          </span>
+        </div>
         <div className="region-pill">
-          <span className="region-pill__name">Tropical Lowland</span>
+          <span className="region-pill__name">{regionName}</span>
           <span className={`save-dot save-dot--${saving}`} title={saving === 'error' ? 'Last save failed' : 'Progress saves automatically'} />
         </div>
         <div className="coin-pill">
@@ -26,6 +38,10 @@ function TopBar(): ReactElement {
         </div>
       </div>
       <div className="topbar__actions">
+        <button className="hud-button" onClick={() => commands.toggleJournal(true)} aria-label={badge ? `Journal, ${badge} rewards ready` : 'Journal'}>
+          <JournalIcon size={22} />
+          {badge > 0 && <span className="badge">{badge}</span>}
+        </button>
         <button className="hud-button" onClick={() => commands.toggleBackpack()} aria-label={`Backpack, ${used} of ${capacity} slots used`}>
           <BackpackIcon size={22} />
           <span className="hud-button__count">
@@ -54,6 +70,27 @@ function TutorialCard(): ReactElement | null {
       <button className="link-button" onClick={() => commands.skipTutorial()}>
         Skip tutorial
       </button>
+    </section>
+  );
+}
+
+function QuestTracker(): ReactElement | null {
+  const { store, commands } = useGame();
+  const q = useUi(store, (s) => s.tracker);
+  const tutorial = useUi(store, (s) => s.tutorial);
+  if (!q || tutorial) return null;
+  return (
+    <section className={`panel tracker${q.done ? ' is-ready' : ''}`} aria-label="Current quest">
+      <p className="tutorial__step">Main quest</p>
+      <h2 className="tracker__title">{q.title}</h2>
+      <p className="tracker__obj">
+        {q.objective} <strong>{q.current}/{q.target}</strong>
+      </p>
+      {q.done && (
+        <button className="btn btn--primary btn--small" onClick={() => commands.claimMainQuest(q.id)}>
+          Claim reward
+        </button>
+      )}
     </section>
   );
 }
@@ -248,6 +285,7 @@ export function Hud(): ReactElement {
       <TopBar />
       <div className="hud__left">
         <TutorialCard />
+        <QuestTracker />
       </div>
       <div className="hud__right">
         <PlotCard />

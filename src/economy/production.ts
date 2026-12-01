@@ -1,6 +1,6 @@
 import { getBuilding, getRecipe, recipesFor, type BuildingLevel, type RecipeDefinition } from '../config/production';
 import { applyDeltas, freeSpaceFor, summarize, withCapacity } from '../inventory/inventory';
-import { planTake, type LedgerOp } from '../inventory/ledger';
+import { planTake, type LedgerOp, type StorageId } from '../inventory/ledger';
 import type { BuildingState, GameState, ProductionJob } from '../game/state';
 import { applyToState, buildingStorage, ledgerMessage, ledgerOf, type EconomyResult } from './ledgerState';
 
@@ -91,27 +91,27 @@ export function getBuildingState(state: GameState, id: string): BuildingState | 
 }
 
 /** Can this recipe be queued right now, and if not, why? */
-export function recipeAvailability(state: GameState, buildingId: string, recipe: RecipeDefinition): { ok: boolean; reason?: string } {
+export function recipeAvailability(state: GameState, buildingId: string, recipe: RecipeDefinition, from: readonly StorageId[] = ['backpack', 'warehouse']): { ok: boolean; reason?: string } {
   const building = getBuildingState(state, buildingId);
   if (!building?.owned) return { ok: false, reason: 'Build this first.' };
   if (building.queue.length >= levelOf(building).queueSlots) return { ok: false, reason: 'The queue is full.' };
   const ledger = ledgerOf(state);
   for (const input of recipe.inputs) {
-    if (!planTake(ledger, input.itemId, input.quantity, ['backpack', 'warehouse'])) return { ok: false, reason: 'Not enough ingredients.' };
+    if (!planTake(ledger, input.itemId, input.quantity, from)) return { ok: false, reason: 'Not enough ingredients.' };
   }
   return { ok: true };
 }
 
 /** Queues a recipe, taking ingredients from the backpack first, then the barn. */
-export function queueRecipe(state: GameState, buildingId: string, recipeId: string, now: number): EconomyResult {
+export function queueRecipe(state: GameState, buildingId: string, recipeId: string, now: number, from: readonly StorageId[] = ['backpack', 'warehouse']): EconomyResult {
   const recipe = getRecipe(recipeId);
   if (!recipe || recipe.buildingId !== buildingId) return { ok: false, message: 'That recipe isn’t made here.' };
   const advanced = advanceAll(state, now).state;
-  const available = recipeAvailability(advanced, buildingId, recipe);
+  const available = recipeAvailability(advanced, buildingId, recipe, from);
   if (!available.ok) return { ok: false, message: available.reason ?? 'Not possible right now.' };
   const ledger = ledgerOf(advanced);
   const ops: LedgerOp[] = [];
-  for (const input of recipe.inputs) ops.push(...(planTake(ledger, input.itemId, input.quantity, ['backpack', 'warehouse']) ?? []));
+  for (const input of recipe.inputs) ops.push(...(planTake(ledger, input.itemId, input.quantity, from) ?? []));
   const paid = applyToState(advanced, ops);
   if (!paid.ok) return { ok: false, message: ledgerMessage(paid.result.error, paid.result.storage, paid.result.itemId) };
   const building = getBuildingState(paid.state, buildingId)!;

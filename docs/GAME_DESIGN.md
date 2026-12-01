@@ -31,7 +31,7 @@ Tools: Auto, Hoe, Seeds, Watering can, Compost. With Auto selected the contextua
 
 ## Economy (Built in Phase 2)
 
-Coins are the currency. The player starts with 60. XP and levels arrive in Phase 3; until then the player counts as level 1, which decides which seeds the shop sells and which crops orders ask for.
+Coins are the currency. The player starts with 60. The shop sells seeds and saplings for crops unlocked by the player’s level in regions they have opened; orders ask only for those crops and the products of owned buildings.
 
 ### Storage
 | Storage | Holds | Capacity |
@@ -59,6 +59,50 @@ Three orders from villagers (Bu Sari, Pak Budi, Warung Mbok Ijah and others), ea
 
 Every product is worth more than its ingredients. Levels: 2/3/4 queue slots and 6/10/15 storage; upgrades cost 100 then 250 (mill) and 200 then 400 (kitchen). Ingredients are taken when a job is queued. Production runs while the game is closed and pauses when storage is full until the player collects. The products of the brief (mango juice, chocolate, packaged coffee, banana chips, coconut products, ginger drink) need crops and buildings from later regions and arrive with them.
 
+## Progression (Built in Phase 3)
+
+### Levels
+Levels 1–20, derived from total XP. Level 2 needs 30 XP and each step needs 20 more than the last (level 5 at 240, level 10 at 990). Every level pays 15 × level coins once.
+
+| Level | Unlocks |
+| --- | --- |
+| 2 | Sweet potato |
+| 3 | Cassava, pineapple, hiring workers |
+| 4 | Banana saplings |
+| 5 | Highland Plantation gate, strawberry, tea |
+| 6 | Mango, coconut, coffee, a second worker |
+| 7 | Spice Garden gate, lemongrass, ginger, turmeric |
+| 8 | Cacao, pepper |
+| 9 | Fruit Orchard gate, vanilla, cloves, salak, rambutan, a third worker |
+| 10 | Nutmeg, mangosteen |
+| 11 | Durian |
+| 12 | A fourth worker |
+
+XP sources: till, plant, water, compost (1 each; compost bin 2), harvest (2–40 by crop length), selling (1 per 20 coins), collected products (3 each), orders (1 per 6 coins of reward), foraging (3), discoveries (25–50), building (30), hiring (10), opening a region (40), quest rewards.
+
+### Regions
+| Region | Gate | Plots | Crops |
+| --- | --- | --- | --- |
+| Tropical Lowland | Start | 12 field, 4 tree slots | Corn, chili, tomato, sweet potato, cassava, pineapple; banana, mango, coconut, cacao |
+| Highland Plantation (north) | Level 5, 500 coins | 6 field | Strawberry, tea, coffee |
+| Spice Garden (west) | Level 7, 1,000 coins | 4 field, 2 tree slots | Lemongrass, ginger, turmeric, pepper, vanilla; cloves, nutmeg |
+| Fruit Orchard (east) | Level 9, 1,600 coins | 2 field, 4 tree slots | Salak; rambutan, mangosteen, durian |
+
+### Quests
+Main quests (16) tell the story of the farm becoming part of the village, from the first harvest to the king of fruits. Each needs only what earlier steps and levels unlock. Side quests (11) come from Mbok Ijah, Kang Asep, Pak Made, Pak Wayan and Ci Mei; up to three at once, dropped at no cost, and “bring” quests take the items when claimed. Three daily tasks are picked for each local date from seven possibilities that all work in the starting farm; unfinished ones simply disappear at midnight. Rewards: coins, XP and sometimes seeds; item rewards go to the backpack or, if full, the barn.
+
+### Exploration
+Eight hidden places (one-time rewards; three hold the only rare seeds) and five forage patches that regrow in 10–15 minutes. Exploration is never needed for basic farming.
+
+### Workers
+| Kind | Cost | Job |
+| --- | --- | --- |
+| Field worker | 120 | One region’s plots: harvest into the barn, replant with barn seeds (toggle), water |
+| Production worker | 150 | One building: collect into the barn, keep a chosen recipe going with barn ingredients |
+| Warehouse assistant | 100 | Sell barn produce and products above a keep amount (10, 20, 50 or 100) |
+
+Levels 1–3: a round every 90, 60 or 40 seconds with 2, 3 or 4 tasks; training costs 150 then 300. One-time hiring cost, no wages, and the player can still do every job by hand.
+
 ## Plant catalog (Built as data)
 
 24 plants, each with id, name, category, seed requirement, growth duration, stage thresholds, base yield, seed return, base price, care bonuses, regions, indoor/outdoor suitability, plot type (field or orchard), unlock level and visual description.
@@ -70,16 +114,16 @@ Every product is worth more than its ingredients. Levels: 2/3/4 queue slots and 
 | Plantation crops | Coffee, Tea, Cacao, Vanilla |
 | Indonesian spices | Ginger, Turmeric, Lemongrass, Pepper, Cloves, Nutmeg |
 
-Phase 1 playable crops: Corn (90 s), Chili (4 min), Tomato (6 min). The others unlock with levels and regions in Phase 3; tree crops need orchard slots (Phase 3).
+Growth times range from 90 seconds (corn) to 90 minutes (durian). Rare varieties: Honey Pineapple (Nanas madu), Gayo Coffee (Kopi Gayo), Red Ginger (Jahe merah).
 
 ## World
 
 | Region | Status | Unlock (configurable) |
 | --- | --- | --- |
 | Tropical Lowland | Built (starting farm with barn, market, order board, corn mill, sambal kitchen) | Start |
-| Highland Plantation | Planned, Phase 3 | Level 8, 2,500 coins |
-| Spice Garden | Planned, Phase 3 | Level 10, 5,000 coins |
-| Fruit Orchard | Planned, Phase 3 | Level 12, 8,000 coins |
+| Highland Plantation | Built | Level 5, 500 coins |
+| Spice Garden | Built | Level 7, 1,000 coins |
+| Fruit Orchard | Built | Level 9, 1,600 coins |
 
 ## Controls (Built)
 
@@ -91,19 +135,18 @@ Phase 1 playable crops: Corn (90 s), Chili (4 min), Tomato (6 min). The others u
 | Close a panel | Escape or the close button | Close button |
 | Select / walk to | Click a plot or prop | Tap a plot or prop |
 | Tools | 1–5; 3 again cycles seeds | Tap the toolbar; tap Seeds again to choose |
-| Backpack / pause | B / Escape | Buttons in the top-right corner |
+| Backpack / journal / pause | B / J / Escape | Buttons in the top-right corner |
 
 Manual movement always cancels auto-walk. There are no permanent on-screen action buttons beyond the single contextual one.
 
 ## Tutorial (Built)
 
-Nine interactive steps: walk, look around, till, plant, water, harvest, open the backpack, store in the barn, sell at the market. Instructions match the device. Steps done early are remembered, so the player is never stuck on an old step. A floating arrow points at the relevant plot. Skippable, saved, replayable from the pause menu. A progression step will be added with levels in Phase 3.
+Ten interactive steps: walk, look around, till, plant, water, harvest, open the backpack, store in the barn, sell at the market, open the journal. Instructions match the device. Steps done early are remembered, so the player is never stuck on an old step. A floating arrow points at the relevant plot. Skippable, saved, replayable from the pause menu. The journal step introduces quests, daily tasks and level unlocks.
 
 ## Planned systems
 
 | System | Phase |
 | --- | --- |
-| XP and levels, region unlocking, NPCs, main / side / daily quests, exploration, rare seeds, workers | 3 |
 | Livestock, building and decoration placement, upgrades, day and night, weather with rain watering, audio | 4 |
 | Visual and UI polish, performance profiling, balancing, PWA and offline play, deployment | 5 |
 | Android and iOS packaging | 6 |

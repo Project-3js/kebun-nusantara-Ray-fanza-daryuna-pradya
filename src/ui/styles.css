@@ -1644,3 +1644,324 @@ input[type='range'] {
     min-height: 36px;
   }
 }
+
+/* ---------- Phase 3: level, journal, quests, gates, villagers, workers ---------- */
+
+.level-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  box-shadow: var(--shadow);
+}
+
+.level-pill__num {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--kunyit);
+  color: #2b1d08;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-pill__bar {
+  width: 56px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--santan-2);
+  overflow: hidden;
+}
+
+.level-pill__bar span {
+  display: block;
+  height: 100%;
+  background: var(--daun);
+  border-radius: inherit;
+  transition: width 400ms ease;
+}
+
+.hud-button {
+  position: relative;
+}
+
+.badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--cabai);
+  color: #fff7ef;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 20px;
+}
+
+.tracker {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-left: 5px solid var(--daun);
+}
+
+.tracker.is-ready {
+  border-left-color: var(--kunyit);
+}
+
+.tracker__title {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.tracker__obj {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin: 2px 0 6px;
+}
+
+.segmented--four {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.stack {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.quest {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--santan-2);
+  border: 2px solid transparent;
+}
+
+.quest.is-ready {
+  border-color: var(--kunyit);
+}
+
+.quest.is-claimed {
+  opacity: 0.6;
+}
+
+.quest--offer {
+  border-style: dashed;
+  border-color: var(--daun);
+}
+
+.quest__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quest__head h3 {
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.quest__giver {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.quest__desc {
+  font-size: 13.5px;
+}
+
+.quest__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quest__reward {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.qprogress__text {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.qprogress .progress {
+  margin-top: 4px;
+}
+
+.unlock-note {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--daun-soft);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.row--place .place__dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--ink-soft);
+}
+
+.row--place.is-found .place__dot {
+  background: var(--kunyit);
+  border-color: var(--kunyit-deep);
+}
+
+.row--place:not(.is-found) .row__name {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.row--hire {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.row--hire .row__name {
+  white-space: normal;
+}
+
+.reqs {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.reqs li {
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: rgba(199, 68, 46, 0.12);
+  color: var(--cabai);
+  font-weight: 700;
+}
+
+.reqs li.is-met {
+  background: var(--daun-soft);
+  color: var(--daun);
+}
+
+.reqs li::before {
+  content: '✗ ';
+}
+
+.reqs li.is-met::before {
+  content: '✓ ';
+}
+
+.gate > p + .btn,
+.gate > .reqs + .btn {
+  margin-bottom: 10px;
+}
+
+.npc {
+  display: grid;
+  gap: 10px;
+}
+
+.npc__role {
+  font-size: 13px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.npc__line {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--daun);
+  color: var(--santan);
+  font-weight: 600;
+  max-width: 46ch;
+}
+
+.workers {
+  display: grid;
+  gap: 10px;
+}
+
+.worker {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--santan-2);
+}
+
+.worker__status {
+  margin: 4px 0 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.worker__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+}
+
+.worker__controls label:not(.toggle) {
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.worker__controls select {
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-line);
+  background: var(--panel-raise);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+
+.worker .upgrade {
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .reqs li.is-met {
+    color: #a9dc8a;
+  }
+  :root:not([data-theme='light']) .reqs li {
+    color: #f08a74;
+  }
+}
+
+@media (max-height: 460px) {
+  .level-pill {
+    min-height: 36px;
+  }
+  .level-pill__num {
+    width: 28px;
+    height: 28px;
+  }
+  .level-pill__bar {
+    width: 40px;
+  }
+  .tracker {
+    padding: 8px 12px;
+  }
+}

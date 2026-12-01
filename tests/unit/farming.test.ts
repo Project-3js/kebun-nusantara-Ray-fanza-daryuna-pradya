@@ -51,7 +51,8 @@ describe('plot actions', () => {
   it('refuses to plant without seeds, on wild ground, or orchard crops in a field', () => {
     expect(plantPlot(tilled, bag({}), 'corn', T0)).toEqual({ ok: false, error: 'no-seeds' });
     expect(plantPlot(wild, bag({ 'seed-corn': 1 }), 'corn', T0)).toEqual({ ok: false, error: 'invalid-state' });
-    expect(plantPlot(tilled, bag({ 'seed-durian': 1 }), 'durian', T0)).toEqual({ ok: false, error: 'unknown-crop' });
+    expect(plantPlot(tilled, bag({ 'seed-durian': 1 }), 'durian', T0)).toEqual({ ok: false, error: 'wrong-plot' });
+    expect(plantPlot(tilled, bag({ 'seed-banana': 1 }), 'nonexistent', T0)).toEqual({ ok: false, error: 'unknown-crop' });
   });
 
   it('waters once per crop; repeated watering never stacks', () => {

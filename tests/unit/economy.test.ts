@@ -82,8 +82,8 @@ describe('market', () => {
     expect(sellableItems(s).map((v) => v.itemId)).toEqual(['corn']);
   });
 
-  it('sells seeds for growable crops and compost', () => {
-    expect(shopItems().map((v) => v.itemId).sort()).toEqual(['fertilizer', 'seed-chili', 'seed-corn', 'seed-tomato']);
+  it('sells seeds for crops the player can grow at their level, plus compost', () => {
+    expect(shopItems(createNewGameState(T0)).map((v) => v.itemId).sort()).toEqual(['fertilizer', 'seed-chili', 'seed-corn', 'seed-tomato']);
   });
 
   it('buys into the backpack, falls back to the barn, and never overdraws', () => {

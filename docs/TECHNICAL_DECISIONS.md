@@ -64,3 +64,21 @@ Phase 2 added coins, the barn, buildings, orders and a job counter. `MIGRATIONS[
 
 ## TD-21 End-to-end tests start from prepared saves
 Economy E2E tests start a game through the UI, then edit the save in IndexedDB (recomputing the checksum in the page, exactly as the game does) to place the farmer at a facility with known items. This keeps tests fast under software rendering without adding any test-only code to the game.
+
+## TD-22 Level derived from XP; rewards tracked separately
+The save stores total XP and the highest level whose reward was paid. The level is always computed from XP, so the two can’t disagree; `addXp` pays any unpaid levels in order and advances the counter in the same update. Calling it with zero XP settles rewards after a migration.
+
+## TD-23 One event pipeline for XP and quests
+Player actions become `GameEvent`s; `applyEvents` adds their XP and advances quest counters together. New activities only need an event and an XP value. Event objectives count from when a quest becomes active; state objectives (level, building, region, workers, items) are read live, so they can’t drift.
+
+## TD-24 Daily tasks keyed by local date and the monotonic clock
+Tasks for a date are chosen deterministically from the date string. A new day only replaces the list when the date moves forward; because the game clock never goes backwards, setting the device date back can’t restore claimed tasks. No streaks, so missing days costs nothing.
+
+## TD-25 Regions as walkable zones plus gate colliders
+The world is one terrain with plateaus. Walkable space is the union of the lowland circle, each pass and each region circle; locked regions are closed by a segment collider at the gate, removed on unlock. This keeps one continuous world without loading screens and is trivial to test.
+
+## TD-26 Ordered, idempotent worker rounds
+All due rounds for all workers are processed in time order before production and orders are advanced, and before any player action that touches items. Each worker’s `lastRoundAt` advances in the same state update. Stepwise and single catch-up produce identical states (tested). Workers use barn-only sources, so they can never spend what the player carries.
+
+## TD-27 Camera occlusion from the head
+The camera aims 1.7 m ahead of the farmer, but occlusion is tested from the farmer’s head. Starting a ray inside a building missed its walls (back faces are ignored), which let the camera end up inside a nearby barn.

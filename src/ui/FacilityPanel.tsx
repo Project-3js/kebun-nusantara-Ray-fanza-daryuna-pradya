@@ -4,6 +4,7 @@ import { useUi, type ItemView, type PanelView } from '../app/uiStore';
 import { formatDuration } from '../farming/growth';
 import { Dialog } from './Dialog';
 import { CoinIcon } from './icons';
+import { GatePanel, JournalPanel, NpcPanel, WorkersPanel } from './WorldPanels';
 
 function Swatch({ item }: { item: ItemView }): ReactElement {
   return <span className={`item__swatch item__swatch--${item.kind}`} style={{ background: item.color }} aria-hidden="true" />;
@@ -320,20 +321,24 @@ function BuildingPanel({ view }: { view: Extract<PanelView, { kind: 'building' }
   );
 }
 
-const TITLES: Record<PanelView['kind'], string> = { barn: 'Barn', market: 'Market stall', orders: 'Order board', building: '' };
+const TITLES: Record<PanelView['kind'], string> = { barn: 'Barn', market: 'Market stall', orders: 'Order board', building: '', journal: 'Journal', gate: '', npc: '', workers: 'Worker hut' };
 
 export function FacilityPanel(): ReactElement | null {
   const { store, commands } = useGame();
   const view = useUi(store, (s) => s.panel);
   const coins = useUi(store, (s) => s.coins);
   if (!view) return null;
-  const title = view.kind === 'building' ? `${view.name}` : TITLES[view.kind];
+  const title = view.kind === 'building' || view.kind === 'gate' || view.kind === 'npc' ? view.name : TITLES[view.kind];
   return (
     <Dialog title={title} onClose={() => commands.closePanel()} wide headerExtra={<Coins amount={coins} />}>
       {view.kind === 'barn' && <BarnPanel view={view} />}
       {view.kind === 'market' && <MarketPanel view={view} />}
       {view.kind === 'orders' && <OrdersPanel view={view} />}
       {view.kind === 'building' && <BuildingPanel view={view} />}
+      {view.kind === 'journal' && <JournalPanel view={view} />}
+      {view.kind === 'gate' && <GatePanel view={view} />}
+      {view.kind === 'npc' && <NpcPanel view={view} />}
+      {view.kind === 'workers' && <WorkersPanel view={view} />}
     </Dialog>
   );
 }

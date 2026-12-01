@@ -12,6 +12,8 @@ import { getBuildingState, jobDurationMs, levelOf, productionStatus, recipeAvail
 import { warehouseUpgradeCost } from '../economy/warehouse';
 import type { FacilityId } from '../world/layout';
 import type { GameState } from './state';
+import { workersView } from './worldView';
+import { maxWorkers } from '../workers/workers';
 
 /** Pure builders that turn game state into what the facility panels and cards display. */
 
@@ -54,7 +56,7 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
       return {
         kind: 'market',
         sell: sellableItems(state).map((v) => ({ item: itemView(v.itemId, v.inBackpack + v.inWarehouse), price: v.price, inBackpack: v.inBackpack, inWarehouse: v.inWarehouse })),
-        shop: shopItems().map((v) => ({ item: itemView(v.itemId, 1), price: v.price, owned: have(state, v.itemId) })),
+        shop: shopItems(state).map((v) => ({ item: itemView(v.itemId, 1), price: v.price, owned: have(state, v.itemId) })),
       };
     case 'order-board': {
       const due = state.orders.refillAt.length ? Math.min(...state.orders.refillAt) - now : null;
@@ -67,6 +69,8 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
         nextOrderInMs: due === null ? null : Math.max(0, due),
       };
     }
+    case 'worker-hut':
+      return workersView(state, now);
     case 'corn-mill':
     case 'sambal-kitchen': {
       const def = getBuilding(panel)!;
@@ -120,6 +124,7 @@ const FACILITY_TITLES: Record<FacilityId, string> = {
   'order-board': 'Order board',
   'corn-mill': 'Corn mill',
   'sambal-kitchen': 'Sambal kitchen',
+  'worker-hut': 'Worker hut',
 };
 
 export function facilityPrompt(state: GameState, id: FacilityId): PromptView {
@@ -134,6 +139,8 @@ export function facilityPrompt(state: GameState, id: FacilityId): PromptView {
       return { label: 'Use the corn mill', tool: null, enabled: true };
     case 'sambal-kitchen':
       return getBuildingState(state, id)?.owned ? { label: 'Use the sambal kitchen', tool: null, enabled: true } : { label: 'Look at the building site', tool: null, enabled: true };
+    case 'worker-hut':
+      return { label: 'Visit the worker hut', tool: null, enabled: true };
   }
 }
 
@@ -144,6 +151,10 @@ export function facilityCard(state: GameState, id: FacilityId, now: number): Plo
       return { ...base, detail: `${usedSlots(state.warehouse.storage)} of ${state.warehouse.storage.capacity} slots used` };
     case 'market':
       return { ...base, detail: 'Sell your harvest. Buy seeds and compost.' };
+    case 'worker-hut': {
+      const max = maxWorkers(state);
+      return { ...base, detail: max === 0 ? 'Hiring opens at level 3' : `${state.workers.list.length} of ${max} workers hired` };
+    }
     case 'order-board': {
       const ready = state.orders.active.filter((o) => orderProgress(state, o).every((l) => l.have >= l.need)).length;
       return { ...base, detail: ready > 0 ? `${ready} ${ready === 1 ? 'order is' : 'orders are'} ready to deliver` : `${state.orders.active.length} open orders`, ready: ready > 0 };

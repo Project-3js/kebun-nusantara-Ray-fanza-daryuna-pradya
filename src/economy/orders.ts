@@ -1,11 +1,11 @@
-import { CROPS } from '../config/crops';
-import { ORDERS, PLAYER_LEVEL, REQUESTERS } from '../config/economy';
+import { ORDERS, REQUESTERS } from '../config/economy';
 import { getItem } from '../config/items';
 import { RECIPES } from '../config/production';
 import { createRng } from '../core/rng';
 import { countAcross, planTake, type LedgerOp } from '../inventory/ledger';
 import type { GameState, Order } from '../game/state';
 import { applyToState, ledgerMessage, ledgerOf, type EconomyResult } from './ledgerState';
+import { shopCrops } from './market';
 
 /**
  * Order board. Orders only ever ask for things the player can actually make right now:
@@ -13,12 +13,13 @@ import { applyToState, ledgerMessage, ledgerOf, type EconomyResult } from './led
  * they can grow. Generation is deterministic from the order counter.
  */
 
-export function growableCrops(): string[] {
-  return CROPS.filter((c) => c.plotType === 'field' && c.unlockLevel <= PLAYER_LEVEL).map((c) => c.id);
+/** Crops the player can grow now. Rare varieties are never requested. */
+export function growableCrops(state: GameState): string[] {
+  return shopCrops(state).map((c) => c.id);
 }
 
 export function orderableItems(state: GameState): string[] {
-  const crops = growableCrops();
+  const crops = growableCrops(state);
   const owned = new Set(state.buildings.filter((b) => b.owned).map((b) => b.id));
   const products = RECIPES.filter((r) => owned.has(r.buildingId) && r.inputs.every((i) => crops.includes(i.itemId))).map((r) => r.output.itemId);
   return [...crops, ...new Set(products)];

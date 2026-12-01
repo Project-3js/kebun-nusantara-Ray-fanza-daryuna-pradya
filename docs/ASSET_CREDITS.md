@@ -1,7 +1,7 @@
 # Asset Credits and Licences
 
 ## 3D models
-All 3D models in this build (terrain, farmhouse, well, fence, crates, compost bin, the lumbung barn, warung market stall, order board, corn mill, sambal kitchen and building site, plants and crops at every growth stage, palms, bananas, bamboo, rocks, clouds, volcano, the farmer and his tools) are generated procedurally in this repository’s source code. No third-party models are used. They are placeholders intended to be replaced by GLB/GLTF assets; any replacement must be original or properly licensed and listed here.
+All 3D models in this build (terrain, farmhouse, well, fence, crates, compost bin, the lumbung barn, warung market stall, order board, corn mill, sambal kitchen and building site, worker hut, region gates, hidden-place props, forage patches, tea bushes, cemara, jungle canopy, ferns, fruit trees, salak clumps, tree crops, villagers and workers in peci, kerudung and caping, plants and crops at every growth stage, palms, bananas, bamboo, rocks, clouds, volcano, the farmer and his tools) are generated procedurally in this repository’s source code. No third-party models are used. They are placeholders intended to be replaced by GLB/GLTF assets; any replacement must be original or properly licensed and listed here.
 
 ## Icons
 All interface icons are original SVG drawings in `src/ui/icons.tsx`, including the coin, drawn after a Balinese kepeng.
@@ -10,7 +10,7 @@ All interface icons are original SVG drawings in `src/ui/icons.tsx`, including t
 Plus Jakarta Sans, designed by Tokotype (Gumpita Rahayu), licensed under the SIL Open Font License 1.1. Bundled via the `@fontsource-variable/plus-jakarta-sans` package.
 
 ## Names
-Villager names on the order board are common Indonesian given names and honorifics, not real people.
+Villager and worker names are common Indonesian given names and honorifics, not real people. Kopi Gayo, Nanas Madu and Jahe Merah are generic names of Indonesian varieties.
 
 ## Audio
 None yet. Audio arrives in a later phase and will use only original or appropriately licensed sounds.
