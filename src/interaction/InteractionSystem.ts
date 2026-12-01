@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { INTERACTION } from '../config/gameConfig';
 
-export type TargetKind = 'plot' | 'seed-crate' | 'compost-bin' | 'facility' | 'gate' | 'npc' | 'discovery' | 'forage';
+export type TargetKind = 'plot' | 'seed-crate' | 'compost-bin' | 'facility' | 'gate' | 'npc' | 'discovery' | 'forage' | 'structure';
 
 export interface InteractionTarget {
   id: string;
@@ -28,20 +28,32 @@ export type TapOutcome = { type: 'none' } | { type: 'select'; targetId: string; 
  */
 export class InteractionSystem {
   private readonly raycaster = new THREE.Raycaster();
-  private readonly byId: Map<string, InteractionTarget>;
+  private byId: Map<string, InteractionTarget>;
   focusedId: string | null = null;
   selectedId: string | null = null;
   goal: AutoMoveGoal | null = null;
   private stuckTimer = 0;
   private lastGoalDistance = Infinity;
 
-  readonly targets: readonly InteractionTarget[];
-  private readonly pickables: readonly THREE.Object3D[];
+  targets: readonly InteractionTarget[];
+  private pickables: readonly THREE.Object3D[];
+  private readonly baseTargets: readonly InteractionTarget[];
+  private readonly basePickables: readonly THREE.Object3D[];
 
   constructor(targets: readonly InteractionTarget[], pickables: readonly THREE.Object3D[]) {
     this.targets = targets;
     this.pickables = pickables;
+    this.baseTargets = targets;
+    this.basePickables = pickables;
     this.byId = new Map(targets.map((t) => [t.id, t]));
+  }
+
+  /** Adds targets that come and go, such as placed structures. */
+  setDynamic(targets: readonly InteractionTarget[], pickables: readonly THREE.Object3D[]): void {
+    this.targets = [...this.baseTargets, ...targets];
+    this.pickables = [...this.basePickables, ...pickables];
+    this.byId = new Map(this.targets.map((t) => [t.id, t]));
+    if (this.selectedId && !this.byId.has(this.selectedId)) this.cancelAutoMove(true);
   }
 
   get(id: string | null): InteractionTarget | undefined {

@@ -16,9 +16,12 @@ import { KEEP_OPTIONS, WORKER_LEVELS } from '../config/workers';
 import { MAX_LEVEL } from '../config/progression';
 import { cropFitsPlot } from '../farming/farming';
 import { levelForXp } from '../progression/progression';
+import { BACKPACK_LEVELS, STRUCTURES, getStructure } from '../config/structures';
+import type { PlacedStructure } from '../game/state';
+import { validatePlacement } from '../structures/placement';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export type SaveSlot = 'main' | 'backup';
 
@@ -69,6 +72,25 @@ export const MIGRATIONS: MigrationTable = {
       workers: { list: [], seq: 0 },
       exploration: { discovered: [], forage: {} },
       stats: { ...st, foraged: 0, discovered: 0, questsClaimed: 0 },
+    };
+  },
+  /**
+   * v3 → v4 (Phase 4): placed structures, stored structures and backpack level start empty;
+   * queued production jobs keep the duration they were queued with (base recipe time).
+   */
+  3: (d) => {
+    const buildings = Array.isArray(d.buildings) ? d.buildings : [];
+    return {
+      ...d,
+      buildings: buildings.map((b) =>
+        isRecord(b) && Array.isArray(b.queue)
+          ? { ...b, queue: b.queue.map((j) => (isRecord(j) && typeof j.recipeId === 'string' ? { ...j, durationMs: (getRecipe(j.recipeId)?.durationSec ?? 0) * 1000 } : j)) }
+          : b,
+      ),
+      structures: [],
+      structureSeq: 0,
+      storedStructures: {},
+      backpackLevel: 1,
     };
   },
 };
@@ -208,14 +230,17 @@ function validateBuildings(v: unknown, errors: string[]): BuildingState[] | null
     const queue: ProductionJob[] = [];
     raw.queue.forEach((job, j) => {
       const recipe = isRecord(job) && typeof job.recipeId === 'string' ? getRecipe(job.recipeId) : undefined;
-      if (!isRecord(job) || typeof job.id !== 'string' || !recipe || recipe.buildingId !== def.id || !isTimestampOrNull(job.startedAt) || !isTimestampOrNull(job.blockedAt)) {
+      // A job can be no faster than the building’s best speed allows, and no slower than the base recipe.
+      const fastest = recipe ? Math.floor((recipe.durationSec * 1000) / Math.max(...def.levels.map((l) => l.speed))) : 0;
+      const durationOk = isRecord(job) && Number.isInteger(job.durationMs) && recipe !== undefined && (job.durationMs as number) >= fastest && (job.durationMs as number) <= recipe.durationSec * 1000;
+      if (!isRecord(job) || typeof job.id !== 'string' || !recipe || recipe.buildingId !== def.id || !isTimestampOrNull(job.startedAt) || !isTimestampOrNull(job.blockedAt) || !durationOk) {
         errors.push(`${path} has an invalid job`);
         return;
       }
       if (jobIds.has(job.id)) errors.push(`duplicate job id ${job.id}`);
       jobIds.add(job.id);
       if (j > 0 && job.startedAt !== null) errors.push(`${path} has a waiting job marked as started`);
-      queue.push({ id: job.id, recipeId: recipe.id, startedAt: job.startedAt, blockedAt: job.blockedAt });
+      queue.push({ id: job.id, recipeId: recipe.id, startedAt: job.startedAt, blockedAt: job.blockedAt, durationMs: job.durationMs as number });
     });
     if (raw.owned === false && (raw.level !== 1 || raw.queue.length > 0 || (storage && storage.stacks.length > 0))) errors.push(`${path} is not built but has contents`);
     if (storage && typeof raw.owned === 'boolean') out.push({ id: def.id, owned: raw.owned, level: level as number, queue, storage });
@@ -338,6 +363,40 @@ function validateExploration(v: unknown, errors: string[]): GameState['explorati
   return discovered ? { discovered, forage } : null;
 }
 
+const STRUCTURE_IDS = new Set(STRUCTURES.map((s) => s.id));
+
+function validateStructures(v: unknown, seq: unknown, errors: string[]): PlacedStructure[] | null {
+  if (!Array.isArray(v) || !isCount(seq)) {
+    errors.push('structures are malformed');
+    return null;
+  }
+  const out: PlacedStructure[] = [];
+  for (const raw of v) {
+    const def = isRecord(raw) && typeof raw.kind === 'string' ? getStructure(raw.kind) : undefined;
+    if (!isRecord(raw) || typeof raw.id !== 'string' || !def || !Number.isInteger(raw.gx) || !Number.isInteger(raw.gz) || ![0, 1, 2, 3].includes(raw.rot as number) || out.some((x) => x.id === raw.id)) {
+      errors.push('a placed structure is invalid');
+      continue;
+    }
+    const placed: PlacedStructure = { id: raw.id, kind: def.id, gx: raw.gx as number, gz: raw.gz as number, rot: raw.rot as 0 | 1 | 2 | 3 };
+    if (def.animal) {
+      const h = raw.house;
+      const level = isRecord(h) ? h.level : undefined;
+      if (!isRecord(h) || !Number.isInteger(level) || (level as number) < 1 || (level as number) > (def.levels?.length ?? 1) || !Array.isArray(h.animals)) {
+        errors.push(`${def.name} is invalid`);
+        continue;
+      }
+      const lvl = def.levels![(level as number) - 1]!;
+      if (h.animals.length > lvl.capacity || !h.animals.every((a) => isRecord(a) && isTimestampOrNull(a.fedAt))) errors.push(`${def.name} animals are invalid`);
+      const storage = validateContainerShape(h.storage, `${def.name} storage`, errors);
+      if (storage && storage.maxItems !== lvl.storageItems) errors.push(`${def.name} storage does not match its level`);
+      if (storage) placed.house = { level: level as number, animals: (h.animals as Array<{ fedAt: number | null }>).map((a) => ({ fedAt: a.fedAt })), storage };
+    } else if (raw.house !== undefined) errors.push('a decoration cannot hold animals');
+    out.push(placed);
+  }
+  if ((seq as number) < out.length) errors.push('structure counter is behind');
+  return out;
+}
+
 /**
  * Full structural validation of loaded or about-to-be-saved data. Returns a clean copy
  * built only from validated fields, so unexpected properties never leak into the game.
@@ -377,6 +436,17 @@ export function validateGameState(input: unknown): Validation<GameState> {
   const quests = validateQuests(input.quests, errors);
   const workers = validateWorkers(input.workers, errors);
   const exploration = validateExploration(input.exploration, errors);
+  const structures = validateStructures(input.structures, input.structureSeq, errors);
+  const stored: Record<string, number> = {};
+  if (!isRecord(input.storedStructures)) errors.push('stored structures are invalid');
+  else
+    for (const [k, n] of Object.entries(input.storedStructures)) {
+      if (!STRUCTURE_IDS.has(k) || !Number.isInteger(n) || (n as number) <= 0) errors.push('stored structures are invalid');
+      else stored[k] = n as number;
+    }
+  const backpackLevel = input.backpackLevel;
+  if (!Number.isInteger(backpackLevel) || (backpackLevel as number) < 1 || (backpackLevel as number) > BACKPACK_LEVELS.length) errors.push('backpack level is invalid');
+  else if (backpack && backpack.capacity !== BACKPACK_LEVELS[(backpackLevel as number) - 1]!.capacity) errors.push('backpack capacity does not match its level');
 
   const layout = plotLayout();
   const plots: Plot[] = [];
@@ -405,11 +475,9 @@ export function validateGameState(input: unknown): Validation<GameState> {
   const statKeys = ['tilled', 'planted', 'watered', 'fertilized', 'harvested', 'sold', 'ordersDelivered', 'produced', 'foraged', 'discovered', 'questsClaimed'] as const;
   if (!isRecord(st) || !statKeys.every((k) => Number.isInteger(st[k]) && (st[k] as number) >= 0)) errors.push('stats are invalid');
 
-  if (errors.length || !isRecord(p) || !backpack || !tutorial || !isRecord(st) || !warehouse || !buildings || !orders || !regions || !quests || !workers || !exploration) return { ok: false, errors };
+  if (errors.length || !isRecord(p) || !backpack || !tutorial || !isRecord(st) || !warehouse || !buildings || !orders || !regions || !quests || !workers || !exploration || !structures) return { ok: false, errors };
 
-  return {
-    ok: true,
-    value: {
+  const value = {
       createdAt: input.createdAt as number,
       lastSeenAt: input.lastSeenAt as number,
       playTimeSec: input.playTimeSec as number,
@@ -427,6 +495,10 @@ export function validateGameState(input: unknown): Validation<GameState> {
       quests,
       workers,
       exploration,
+      structures,
+      structureSeq: input.structureSeq as number,
+      storedStructures: stored,
+      backpackLevel: backpackLevel as number,
       selectedTool: tool as ToolId,
       selectedSeedCropId: seed as string | null,
       tutorial,
@@ -443,8 +515,12 @@ export function validateGameState(input: unknown): Validation<GameState> {
         discovered: st.discovered as number,
         questsClaimed: st.questsClaimed as number,
       },
-    },
-  };
+  } satisfies GameState;
+  for (const placed of value.structures) {
+    const check = validatePlacement(value, placed.kind, placed.gx, placed.gz, placed.rot, { ignoreId: placed.id });
+    if (!check.ok) return { ok: false, errors: [`structure ${placed.id}: ${check.reason}`] };
+  }
+  return { ok: true, value };
 }
 
 const QUALITIES: readonly GraphicsQuality[] = ['auto', 'high', 'balanced', 'low'];
@@ -458,5 +534,8 @@ export function sanitizeSettings(input: unknown): GameSettings {
     graphicsQuality: typeof q === 'string' && QUALITIES.includes(q as GraphicsQuality) ? (q as GraphicsQuality) : DEFAULT_SETTINGS.graphicsQuality,
     cameraSensitivity: isFiniteNumber(sens) ? Math.min(2, Math.max(0.4, sens)) : DEFAULT_SETTINGS.cameraSensitivity,
     invertCameraY: typeof input.invertCameraY === 'boolean' ? input.invertCameraY : DEFAULT_SETTINGS.invertCameraY,
+    masterVolume: isFiniteNumber(input.masterVolume) ? Math.min(1, Math.max(0, input.masterVolume)) : DEFAULT_SETTINGS.masterVolume,
+    ambienceVolume: isFiniteNumber(input.ambienceVolume) ? Math.min(1, Math.max(0, input.ambienceVolume)) : DEFAULT_SETTINGS.ambienceVolume,
+    muted: typeof input.muted === 'boolean' ? input.muted : DEFAULT_SETTINGS.muted,
   };
 }

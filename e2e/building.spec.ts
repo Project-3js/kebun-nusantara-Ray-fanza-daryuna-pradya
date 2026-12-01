@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test';
+import { STAND, continueFromPreparedSave, readSavedJson, watchErrors } from './helpers';
+
+test.skip(({ isMobile }) => isMobile, 'desktop building flows');
+
+const COOP_WITH_HENS = {
+  structures: [{ id: 'structure-1', kind: 'chicken-coop', gx: 24, gz: -10, rot: 0, house: { level: 1, animals: [{ fedAt: null }, { fedAt: null }], storage: { capacity: 6, maxItems: 8, stacks: [] } } }],
+  structureSeq: 1,
+};
+
+test('building: place a chicken coop where it fits, and it is saved', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.meadow, coins: 1000, data: { xp: 150, levelRewardsClaimed: 4 } });
+  await expect(page.locator('.env-pill')).toContainText(/\d\d:\d\d/);
+  await page.getByRole('button', { name: 'Build' }).click();
+  await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Chicken coop' }).click();
+  const bar = page.getByRole('region', { name: 'Placement' });
+  await expect(bar).toContainText('Ready to place');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.toast')).toContainText('Chicken coop placed.');
+  await expect.poll(() => readSavedJson(page, 'structures.0.kind')).toBe('chicken-coop');
+  await expect.poll(() => readSavedJson(page, 'coins')).toBe(880);
+  await expect(page.locator('.prompt')).toContainText('Open the chicken coop');
+  expect(errors).toEqual([]);
+});
+
+test('building: a placement on the field is refused and nothing is charged', async ({ page }) => {
+  const errors = watchErrors(page);
+  // Standing at the field gate, facing the plots: the preview lands on the field.
+  await continueFromPreparedSave(page, { x: -1.9, z: -0.15, facing: 0, coins: 500 });
+  await page.getByRole('button', { name: 'Build' }).click();
+  await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).click();
+  await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).click();
+  const bar = page.getByRole('region', { name: 'Placement' });
+  await expect(bar).toContainText('Something is already there.');
+  await expect(bar.getByRole('button', { name: 'Place' })).toBeDisabled();
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.toast')).toContainText('Something is already there.');
+  await bar.getByRole('button', { name: 'Cancel' }).click();
+  await expect(bar).toHaveCount(0);
+  await expect.poll(() => readSavedJson(page, 'structures')).toEqual([]);
+  await expect.poll(() => readSavedJson(page, 'coins')).toBe(500);
+  expect(errors).toEqual([]);
+});
+
+test('livestock: feed the hens, close the game, and collect eggs on return', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.meadow, coins: 500, items: [{ itemId: 'corn', quantity: 5 }], data: { xp: 150, levelRewardsClaimed: 4, ...COOP_WITH_HENS } });
+  await expect(page.locator('.prompt')).toContainText('Open the chicken coop');
+  await page.keyboard.press('KeyE');
+  const dialog = page.getByRole('dialog', { name: 'Chicken coop' });
+  await dialog.getByRole('button', { name: /^Feed/ }).click();
+  await expect(page.locator('.toast')).toContainText('Fed 2 chickens.');
+  await expect.poll(() => readSavedJson(page, 'structures.0.house.animals.0.fedAt')).not.toBeNull();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Save and return to title' }).click();
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(new Date(now + 4 * 60_000));
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('.prompt')).toContainText('Open the chicken coop');
+  await page.keyboard.press('KeyE');
+  await expect(dialog).toContainText('2 of 8');
+  await dialog.getByRole('button', { name: 'Collect to backpack' }).click();
+  await expect(page.locator('.toast').filter({ hasText: 'Collected 2.' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('KeyB');
+  await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: 'Egg' })).toContainText('2');
+  expect(errors).toEqual([]);
+});

@@ -14,6 +14,8 @@ export interface ProductionJob {
   startedAt: number | null;
   /** When the finished job first found storage full; null if it never did. */
   blockedAt: number | null;
+  /** Fixed when queued, from the recipe and the building’s speed at that time. */
+  durationMs: number;
 }
 
 export interface BuildingState {
@@ -88,6 +90,24 @@ export interface WorkerState {
   rounds: number;
 }
 
+export interface AnimalHouseState {
+  level: number;
+  /** One entry per animal; fedAt is set while it is turning feed into a product. */
+  animals: Array<{ fedAt: number | null }>;
+  storage: Container;
+}
+
+export interface PlacedStructure {
+  id: string;
+  kind: string;
+  /** Grid cell of the footprint’s minimum corner, in metres. */
+  gx: number;
+  gz: number;
+  /** Quarter turns. */
+  rot: 0 | 1 | 2 | 3;
+  house?: AnimalHouseState;
+}
+
 export interface ExplorationState {
   discovered: string[];
   /** Last time each forage spot was picked. */
@@ -115,6 +135,11 @@ export interface GameState {
   quests: QuestsState;
   workers: { list: WorkerState[]; seq: number };
   exploration: ExplorationState;
+  structures: PlacedStructure[];
+  structureSeq: number;
+  /** Put-away structures that can be placed again for free. */
+  storedStructures: Record<string, number>;
+  backpackLevel: number;
   selectedTool: ToolId;
   selectedSeedCropId: string | null;
   tutorial: TutorialState;
@@ -167,6 +192,10 @@ export function createNewGameState(now: number): GameState {
     quests: emptyQuests(),
     workers: { list: [], seq: 0 },
     exploration: { discovered: [], forage: {} },
+    structures: [],
+    structureSeq: 0,
+    storedStructures: {},
+    backpackLevel: 1,
     selectedTool: 'auto',
     selectedSeedCropId: 'corn',
     tutorial: createTutorialState(),
@@ -181,10 +210,17 @@ export interface GameSettings {
   /** Multiplier for camera rotation speed. */
   cameraSensitivity: number;
   invertCameraY: boolean;
+  /** 0 to 1. */
+  masterVolume: number;
+  ambienceVolume: number;
+  muted: boolean;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
   graphicsQuality: 'auto',
   cameraSensitivity: 1,
   invertCameraY: false,
+  masterVolume: 0.7,
+  ambienceVolume: 0.8,
+  muted: false,
 };

@@ -92,7 +92,7 @@ describe('main quests', () => {
   it('pays item rewards to the barn when the backpack is full, or refuses with nothing changed', () => {
     const base = createNewGameState(T0);
     const s: GameState = { ...base, xp: xpForLevel(3), levelRewardsClaimed: 3, quests: { ...base.quests, mainIndex: MAIN_QUESTS.findIndex((q) => q.id === 'main-level-3') } };
-    const full = { ...s, backpack: { capacity: 1, stacks: [{ itemId: 'corn', quantity: 50 }] } };
+    const full = { ...s, backpack: createContainer(12, Array.from({ length: 12 }, () => ({ itemId: 'corn', quantity: 50 }))) };
     const toBarn = ok(claimMain(full, 'main-level-3'));
     expect(countItem(toBarn.warehouse.storage, 'seed-pineapple')).toBe(3);
     const barnFull = { ...full, warehouse: { level: 1, storage: createContainer(16, Array.from({ length: 16 }, () => ({ itemId: 'chili', quantity: 50 }))) } };

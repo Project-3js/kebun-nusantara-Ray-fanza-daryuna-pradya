@@ -30,6 +30,8 @@ export interface PlotCardView {
   detail: string;
   progress: number | null;
   watered: boolean | null;
+  /** Watered by rain rather than by hand. */
+  rain?: boolean;
   fertilized: boolean | null;
   ready: boolean;
 }
@@ -115,9 +117,30 @@ export interface WorkerView {
   keepOptions: number[];
 }
 
+export interface BuildOption {
+  kind: string;
+  name: string;
+  localName?: string;
+  category: 'animal' | 'decoration' | 'path';
+  cost: number;
+  size: string;
+  stored: number;
+  unlockLevel: number;
+  locked: boolean;
+  affordable: boolean;
+}
+
+export interface AnimalView {
+  status: 'hungry' | 'producing' | 'waiting';
+  progress: number;
+  remainingMs: number;
+}
+
 export type PanelView =
   | {
       kind: 'barn';
+      backpackLevel: number;
+      backpackUpgradeCost: number | null;
       level: number;
       maxLevel: number;
       upgradeCost: number | null;
@@ -183,6 +206,27 @@ export type PanelView =
       offers: QuestView[];
       active: QuestView[];
     }
+  | { kind: 'build'; options: BuildOption[] }
+  | {
+      kind: 'structure';
+      id: string;
+      name: string;
+      localName?: string;
+      isHouse: boolean;
+      animalName?: string;
+      animalPrice?: number;
+      feedName?: string;
+      feedHave?: number;
+      animals: AnimalView[];
+      capacity: number;
+      level: number;
+      maxLevel: number;
+      upgradeCost: number | null;
+      storage: ItemView[];
+      storageUsed: number;
+      storageItems: number;
+      canStore: boolean;
+    }
   | {
       kind: 'workers';
       used: number;
@@ -231,6 +275,8 @@ export interface UiSnapshot {
   regionName: string;
   tracker: QuestView | null;
   journalBadge: number;
+  env: { time: string; period: 'morning' | 'afternoon' | 'evening' | 'night'; weather: 'sunny' | 'cloudy' | 'rain'; next: string | null };
+  placing: { name: string; valid: boolean; reason: string; moving: boolean } | null;
   panel: PanelView | null;
   tutorial: TutorialView | null;
   toasts: ToastMessage[];
@@ -264,6 +310,8 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   regionName: 'Tropical Lowland',
   tracker: null,
   journalBadge: 0,
+  env: { time: '06:00', period: 'morning', weather: 'sunny', next: null },
+  placing: null,
   panel: null,
   tutorial: null,
   toasts: [],

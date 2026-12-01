@@ -1,4 +1,5 @@
 import { WAREHOUSE_LEVELS } from '../config/economy';
+import { BACKPACK_LEVELS } from '../config/structures';
 import { getItem, type ItemKind } from '../config/items';
 import { applyDeltas, freeSpaceFor, summarize, withCapacity } from '../inventory/inventory';
 import type { LedgerOp } from '../inventory/ledger';
@@ -61,4 +62,18 @@ export function upgradeWarehouse(state: GameState): EconomyResult {
     state: { ...paid.state, warehouse: { level: state.warehouse.level + 1, storage: withCapacity(paid.state.warehouse.storage, next.capacity) } },
     message: `Barn upgraded: ${next.capacity} slots.`,
   };
+}
+
+export function backpackUpgradeCost(state: GameState): number | null {
+  return BACKPACK_LEVELS[state.backpackLevel - 1]?.upgradeCost ?? null;
+}
+
+/** A bigger backpack; contents are kept. */
+export function upgradeBackpack(state: GameState): EconomyResult {
+  const cost = backpackUpgradeCost(state);
+  const next = BACKPACK_LEVELS[state.backpackLevel];
+  if (cost === null || !next) return { ok: false, message: 'Your backpack is already the biggest.' };
+  const paid = applyToState(state, [], -cost);
+  if (!paid.ok) return { ok: false, message: `A bigger backpack costs ${cost} coins.` };
+  return { ok: true, state: { ...paid.state, backpackLevel: state.backpackLevel + 1, backpack: withCapacity(paid.state.backpack, next.capacity) }, message: `Backpack upgraded: ${next.capacity} slots.` };
 }

@@ -1965,3 +1965,141 @@ input[type='range'] {
     padding: 8px 12px;
   }
 }
+
+/* ---------- Phase 4: time, weather, building, animals ---------- */
+
+.env-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  box-shadow: var(--shadow);
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+.env-pill__time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.env-pill__label {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.segmented--three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.build__grid {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.build__card {
+  display: grid;
+  gap: 6px;
+  align-content: space-between;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--santan-2);
+}
+
+.build__card.is-locked {
+  opacity: 0.6;
+}
+
+.build__meta {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.build > .hint {
+  margin-top: 10px;
+}
+
+.placement {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 28px));
+  padding: 12px 14px;
+  border-left: 6px solid var(--daun);
+  z-index: 5;
+}
+
+.placement.is-invalid {
+  border-left-color: var(--cabai);
+}
+
+.placement__title {
+  font-weight: 800;
+}
+
+.placement__status {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
+.placement.is-invalid .placement__status {
+  color: var(--cabai);
+  font-weight: 700;
+}
+
+.placement .button-row {
+  margin-top: 8px;
+}
+
+.animals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.animal {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--santan-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.animal--hungry {
+  color: var(--cabai);
+}
+
+.animal .progress {
+  margin-top: 6px;
+}
+
+.animal--waiting .progress__fill {
+  background: var(--kunyit);
+}
+
+.structure > .button-row {
+  margin-top: 14px;
+}
+
+@media (max-width: 760px), (max-height: 460px) {
+  /* Keep the save indicator visible on phones; drop only the longer labels. */
+  .env-pill__label,
+  .region-pill__name {
+    display: none;
+  }
+  .region-pill {
+    padding: 0 12px;
+  }
+}

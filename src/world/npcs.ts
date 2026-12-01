@@ -103,7 +103,8 @@ export class NpcManager {
     return [...this.actors.values()].filter((a) => a.id.startsWith('npc:')).map((a) => a.body.object);
   }
 
-  update(dt: number, player: Point2, colliders: readonly Collider[], bounds: (p: Point2) => Point2): void {
+  /** At night, villagers who walk about stay at their first stop (home). */
+  update(dt: number, player: Point2, colliders: readonly Collider[], bounds: (p: Point2) => Point2, night = false): void {
     for (const a of this.actors.values()) {
       const pos = a.body.position;
       const near = a.id.startsWith('npc:') && Math.hypot(player.x - pos.x, player.z - pos.z) < 3.2;
@@ -113,6 +114,7 @@ export class NpcManager {
         a.body.update(dt, { x: 0, z: 0 }, false, colliders, bounds, this.heightAt);
         continue;
       }
+      if (night && a.id.startsWith('npc:') && a.stops.length > 1) a.stop = 0;
       const target = a.stops[a.stop]!;
       const dx = target.x - pos.x;
       const dz = target.z - pos.z;

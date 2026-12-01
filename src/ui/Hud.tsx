@@ -2,7 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 import { useUi } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
-import { BackpackIcon, CloseIcon, DropIcon, JournalIcon, PauseIcon, ToolIcon, AutoIcon } from './icons';
+import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, HammerIcon, JournalIcon, MoonIcon, PauseIcon, RainIcon, RotateArrowIcon, SunIcon, ToolIcon, AutoIcon } from './icons';
 import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
 
@@ -36,8 +36,12 @@ function TopBar(): ReactElement {
         <div className="coin-pill">
           <Coins amount={coins} />
         </div>
+        <EnvChip />
       </div>
       <div className="topbar__actions">
+        <button className="hud-button" onClick={() => commands.openBuildMenu()} aria-label="Build">
+          <HammerIcon size={22} />
+        </button>
         <button className="hud-button" onClick={() => commands.toggleJournal(true)} aria-label={badge ? `Journal, ${badge} rewards ready` : 'Journal'}>
           <JournalIcon size={22} />
           {badge > 0 && <span className="badge">{badge}</span>}
@@ -71,6 +75,45 @@ function TutorialCard(): ReactElement | null {
         Skip tutorial
       </button>
     </section>
+  );
+}
+
+function EnvChip(): ReactElement {
+  const { store } = useGame();
+  const env = useUi(store, (s) => s.env);
+  const icon = env.weather === 'rain' ? <RainIcon size={18} /> : env.weather === 'cloudy' ? <CloudIcon size={18} /> : env.period === 'night' ? <MoonIcon size={18} /> : <SunIcon size={18} />;
+  const label = `${env.period[0]!.toUpperCase()}${env.period.slice(1)}, ${env.weather === 'rain' ? 'raining' : env.weather === 'cloudy' ? 'cloudy' : env.period === 'night' ? 'clear' : 'sunny'}`;
+  return (
+    <div className="env-pill" aria-label={`${env.time}, ${label}`} title={env.next ?? undefined}>
+      {icon}
+      <span className="env-pill__time">{env.time}</span>
+      <span className="env-pill__label">{label}</span>
+    </div>
+  );
+}
+
+function PlacementBar(): ReactElement | null {
+  const { store, commands } = useGame();
+  const placing = useUi(store, (s) => s.placing);
+  if (!placing) return null;
+  return (
+    <div className={`panel placement${placing.valid ? ' is-valid' : ' is-invalid'}`} role="region" aria-label="Placement">
+      <p className="placement__title">
+        {placing.moving ? 'Moving' : 'Placing'}: {placing.name}
+      </p>
+      <p className="placement__status">{placing.reason}</p>
+      <div className="button-row">
+        <button className="btn btn--secondary btn--small" onClick={() => commands.rotatePlacement()} aria-label="Rotate">
+          <RotateArrowIcon size={18} /> Turn
+        </button>
+        <button className="btn btn--primary btn--small" disabled={!placing.valid} onClick={() => commands.confirmPlacement()}>
+          Place
+        </button>
+        <button className="btn btn--quiet btn--small" onClick={() => commands.cancelPlacement()}>
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -113,7 +156,7 @@ function PlotCard(): ReactElement | null {
       {card.watered !== null && (
         <div className="chips">
           <span className={`chip${card.watered ? ' is-on' : ''}`}>
-            <DropIcon size={14} /> {card.watered ? 'Watered' : 'Not watered'}
+            <DropIcon size={14} /> {card.rain ? 'Watered by rain' : card.watered ? 'Watered' : 'Not watered'}
           </span>
           <span className={`chip${card.fertilized ? ' is-on' : ''}`}>{card.fertilized ? 'Composted' : 'No compost'}</span>
         </div>
@@ -279,6 +322,7 @@ function Toasts(): ReactElement {
 export function Hud(): ReactElement {
   const { store } = useGame();
   const device = useUi(store, (s) => s.inputDevice);
+  const placing = useUi(store, (s) => s.placing);
   return (
     <div className={`hud hud--${device}`}>
       {device === 'touch' && <Joystick />}
@@ -291,10 +335,13 @@ export function Hud(): ReactElement {
         <PlotCard />
       </div>
       <Toasts />
-      <div className="hud__bottom">
-        <Toolbar />
-      </div>
-      <ActionControl />
+      {!placing && (
+        <div className="hud__bottom">
+          <Toolbar />
+        </div>
+      )}
+      {!placing && <ActionControl />}
+      <PlacementBar />
       <BackpackPanel />
       <FacilityPanel />
     </div>

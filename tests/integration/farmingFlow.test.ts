@@ -9,6 +9,7 @@ import { cropStage } from '../../src/farming/growth';
 import { createNewGameState, type GameState } from '../../src/game/state';
 import { countItem, validateContainer } from '../../src/inventory/inventory';
 import { SaveManager } from '../../src/persistence/SaveManager';
+import { rainedOn } from '../../src/environment/environment';
 
 const T0 = 1_700_000_000_000;
 const corn = getCrop('corn')!;
@@ -48,15 +49,19 @@ describe('farming loop (integration)', () => {
     expect(crate.ok).toBe(true);
     if (crate.ok) s = { ...s, backpack: crate.backpack };
     let now = T0;
+    let expectedCorn = 0;
     for (let cycle = 0; cycle < 10; cycle++) {
       if (s.plots[0]!.state.kind === 'wild') s = act(s, now, 'till');
       s = act(s, now, 'plant');
+      // Rain during growth waters the crop, which adds the watering bonus.
+      const rain = rainedOn('tropical-lowland', now, now + corn.growthDurationSec * 1000);
+      expectedCorn += corn.baseYield + (rain ? corn.care.wateredYieldBonus : 0);
       now += corn.growthDurationSec * 1000;
       s = act(s, now, 'harvest');
       now += 1000;
     }
     expect(countItem(s.backpack, 'seed-corn')).toBe(3);
-    expect(countItem(s.backpack, 'corn')).toBe(corn.baseYield * 10);
+    expect(countItem(s.backpack, 'corn')).toBe(expectedCorn);
     const compost = makeCompost(s.backpack);
     expect(compost.ok).toBe(true);
   });

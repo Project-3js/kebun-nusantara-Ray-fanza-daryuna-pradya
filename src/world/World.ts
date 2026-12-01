@@ -31,6 +31,8 @@ export class World {
   private readonly staticColliders: Collider[];
   private active: Collider[];
   private unlockedKey = '';
+  private gateColliders: Collider[] = [];
+  private extra: readonly Collider[] = [];
 
   constructor(cache: AssetCache, foliageDensity: number) {
     this.root.name = 'world';
@@ -43,7 +45,8 @@ export class World {
     this.npcs = new NpcManager(cache, terrainHeight);
     this.root.add(terrain, this.water, structures.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group);
     this.staticColliders = [...structures.colliders, ...this.facilities.colliders, ...this.vegetation.colliders];
-    this.active = [...this.staticColliders, ...this.regionProps.gateColliders.values()];
+    this.gateColliders = [...this.regionProps.gateColliders.values()];
+    this.active = [...this.staticColliders, ...this.gateColliders];
     this.cameraOccluders = [...structures.cameraOccluders, ...this.facilities.cameraOccluders];
     this.props = [
       { id: 'seed-crate', x: SEED_CRATE_POS.x, z: SEED_CRATE_POS.z, mesh: structures.seedCrate },
@@ -63,8 +66,22 @@ export class World {
     if (key === this.unlockedKey) return;
     this.unlockedKey = key;
     this.regionProps.setUnlocked(regions);
-    const gates = [...this.regionProps.gateColliders].filter(([id]) => !regions.includes(id)).map(([, c]) => c);
-    this.active = [...this.staticColliders, ...gates];
+    this.gateColliders = [...this.regionProps.gateColliders].filter(([id]) => !regions.includes(id)).map(([, c]) => c);
+    this.active = [...this.staticColliders, ...this.gateColliders, ...this.extra];
+  }
+
+  /** Colliders from placed structures. */
+  setExtraColliders(colliders: readonly Collider[]): void {
+    if (colliders === this.extra) return;
+    this.extra = colliders;
+    this.active = [...this.staticColliders, ...this.gateColliders, ...colliders];
+  }
+
+  /** Round obstacles (trees, rocks) near a point, so nothing is built on top of them. */
+  treesNear(x: number, z: number, radius: number): Array<{ x: number; z: number; r: number }> {
+    const out: Array<{ x: number; z: number; r: number }> = [];
+    for (const c of this.staticColliders) if (c.kind === 'circle' && Math.hypot(c.x - x, c.z - z) < radius + c.r) out.push({ x: c.x, z: c.z, r: c.r });
+    return out;
   }
 
   heightAt(x: number, z: number): number {

@@ -28,6 +28,9 @@ const PRODUCTS: ReadonlyArray<Pick<ItemDefinition, 'id' | 'name' | 'localName' |
   { id: 'marning', name: 'Spiced corn crisps', localName: 'Marning jagung', color: '#e3a63a', sellPrice: 42 },
   { id: 'banana-chips', name: 'Banana chips', localName: 'Keripik pisang', color: '#f0cf6a', sellPrice: 46 },
   { id: 'ginger-drink', name: 'Ginger drink', localName: 'Wedang jahe', color: '#c9923a', sellPrice: 62 },
+  { id: 'egg', name: 'Egg', localName: 'Telur ayam', color: '#f3e3c3', sellPrice: 12 },
+  { id: 'duck-egg', name: 'Duck egg', localName: 'Telur bebek', color: '#cfe3dc', sellPrice: 22 },
+  { id: 'goat-milk', name: 'Goat milk', localName: 'Susu kambing', color: '#f7f4ec', sellPrice: 34 },
 ];
 
 const items: ItemDefinition[] = [];

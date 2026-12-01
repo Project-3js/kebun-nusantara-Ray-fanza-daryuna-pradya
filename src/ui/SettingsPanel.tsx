@@ -36,7 +36,22 @@ export function SettingsPanel(): ReactElement {
         <input type="checkbox" checked={settings.invertCameraY} onChange={(e) => void commands.updateSettings({ invertCameraY: e.target.checked })} />
         <span>Invert vertical camera</span>
       </label>
-      <p className="hint">Sound settings arrive with the audio update.</p>
+      <label className="toggle">
+        <input type="checkbox" checked={settings.muted} onChange={(e) => void commands.updateSettings({ muted: e.target.checked })} />
+        <span>Mute all sound</span>
+      </label>
+      <label className="field">
+        <span className="field__label">
+          Volume <output>{Math.round(settings.masterVolume * 100)}%</output>
+        </span>
+        <input type="range" min={0} max={1} step={0.05} value={settings.masterVolume} disabled={settings.muted} onChange={(e) => void commands.updateSettings({ masterVolume: Number(e.target.value) })} />
+      </label>
+      <label className="field">
+        <span className="field__label">
+          Nature sounds <output>{Math.round(settings.ambienceVolume * 100)}%</output>
+        </span>
+        <input type="range" min={0} max={1} step={0.05} value={settings.ambienceVolume} disabled={settings.muted} onChange={(e) => void commands.updateSettings({ ambienceVolume: Number(e.target.value) })} />
+      </label>
     </div>
   );
 }

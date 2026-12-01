@@ -23,6 +23,8 @@ export interface BuildingLevel {
   storageItems: number;
   /** Coins to reach the next level; null at max level. */
   upgradeCost: number | null;
+  /** Production speed: job time is divided by this. */
+  speed: number;
 }
 
 export interface BuildingDefinition {
@@ -43,9 +45,9 @@ export const BUILDINGS: readonly BuildingDefinition[] = [
     description: 'A stone mill that grinds corn into flour and dried chili into powder.',
     buildCost: 0,
     levels: [
-      { queueSlots: 2, storageItems: 6, upgradeCost: 100 },
-      { queueSlots: 3, storageItems: 10, upgradeCost: 250 },
-      { queueSlots: 4, storageItems: 15, upgradeCost: null },
+      { queueSlots: 2, storageItems: 6, upgradeCost: 100, speed: 1 },
+      { queueSlots: 3, storageItems: 10, upgradeCost: 250, speed: 1.15 },
+      { queueSlots: 4, storageItems: 15, upgradeCost: null, speed: 1.3 },
     ],
   },
   {
@@ -55,9 +57,9 @@ export const BUILDINGS: readonly BuildingDefinition[] = [
     description: 'An open-air kitchen with a clay stove and a stone cobek for sambal, sauces, snacks and drinks.',
     buildCost: 150,
     levels: [
-      { queueSlots: 2, storageItems: 6, upgradeCost: 200 },
-      { queueSlots: 3, storageItems: 10, upgradeCost: 400 },
-      { queueSlots: 4, storageItems: 15, upgradeCost: null },
+      { queueSlots: 2, storageItems: 6, upgradeCost: 200, speed: 1 },
+      { queueSlots: 3, storageItems: 10, upgradeCost: 400, speed: 1.15 },
+      { queueSlots: 4, storageItems: 15, upgradeCost: null, speed: 1.3 },
     ],
   },
 ];

@@ -91,7 +91,7 @@ describe('market', () => {
     const bought = ok(buyItem(s, 'seed-corn', 2));
     expect(bought.coins).toBe(20 - 2 * getItem('seed-corn')!.buyPrice);
     expect(buyItem(state({ coins: 2 }), 'seed-tomato', 1).ok).toBe(false);
-    const fullBackpack = state({ coins: 100, backpack: bag({ corn: 50 }, 1) });
+    const fullBackpack = state({ coins: 100, backpack: createContainer(12, Array.from({ length: 12 }, () => ({ itemId: 'corn', quantity: 50 }))) });
     const toBarn = ok(buyItem(fullBackpack, 'seed-corn', 1));
     expect(countItem(toBarn.warehouse.storage, 'seed-corn')).toBe(1);
     expect(buyItem(state(), 'seed-durian', 1).ok).toBe(false);

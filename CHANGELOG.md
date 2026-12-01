@@ -2,6 +2,26 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [0.4.0] — 2026-12-01 — Phase 4: Advanced Gameplay
+
+### Added
+- **Building and decorating** on a 1 m grid from a hammer menu (Animals, Decor, Paths & fences): live green/red preview in front of the farmer, rotate with R or the Turn button, place with E or Place. Placement is refused on the field, buildings, plots, the pond, forage spots, villagers’ spots, trees, steep ground, the roads to the regions, the world edge and locked regions, with the reason shown. Placed items can be moved or put away and placed again for free.
+- **Livestock:** chicken coop (eggs, eats corn), duck pen (duck eggs, sweet potato) and goat shed (goat milk, cassava). Buy animals, feed them from the backpack or barn, collect into the backpack or barn. One product per feeding, from timestamps, offline too; a full house keeps the product waiting. Houses upgrade to hold more animals and goods. Animals wander their pens.
+- **Decorations:** obor (bamboo torch) and lampion (lantern post), which glow after dark, flower bed, bamboo bench, penjor pole, saung; stone paths and bamboo fences.
+- **Day and night:** a 24-minute game day with a moving sun, sky gradients from dawn to dusk, stars, a warm lantern light around the farmer after dark, and villagers heading home at night. HUD chip shows the time and weather.
+- **Weather:** sun, clouds and rain per 8-minute slot, decided by the clock so every reload and offline catch-up agrees; the highlands are wetter. Rain waters crops that are still growing (shown as wet soil and “Watered by rain”). Rain streaks, darker skies and shorter view distance while it rains.
+- **Environmental audio**, synthesized live with WebAudio (no audio files): birdsong by day, crickets at night, rain and wind, plus small harvest, coin and placement sounds. Mute and volume settings.
+- **Upgrades:** bigger backpack (12 → 16 → 20 → 24 slots) from the barn; production buildings get faster with each level (a queued job keeps the time it was queued with); animal houses hold more.
+- Save schema v4 with migration from v3; validation re-checks every placed structure for overlaps and rules.
+- 245 unit and integration tests (was 208); 22 end-to-end tests (was 18).
+
+### Fixed during Phase 4 verification
+- A “too wet” rule treated ordinary low ground as the pond and blocked building on much of the farm.
+- Save validation accepted production jobs faster than any building level allows.
+- A freshly placed building was exactly at the edge of interaction reach.
+- Placed structures had no action prompt.
+- On phones the save indicator was hidden along with the region name.
+
 ## [0.3.0] — 2026-11-30 — Phase 3: World & Progression
 
 ### Added

@@ -50,6 +50,8 @@ export const STAND = {
   workerHut: { x: -15.2, z: 3.4, facing: -Math.PI / 2 },
   mbokIjah: { x: -14.6, z: 8.5, facing: -Math.PI / 2 },
   shrine: { x: -32.2, z: -20.4, facing: -2.4 },
+  /** South of an open meadow at grid (24, -10): a 3×3 coop placed ahead lands exactly there. */
+  meadow: { x: 25.5, z: -11.6, facing: 0 },
 } as const;
 
 /**

@@ -56,3 +56,16 @@ test('touch layout: the journal opens from the HUD and shows daily tasks', async
   await dialog.getByRole('tab', { name: 'Daily' }).tap();
   await expect(dialog.locator('.quest')).toHaveCount(3);
 });
+
+test('touch layout: the build menu and placement controls work by tap', async ({ page }) => {
+  await startNewGame(page);
+  await page.getByRole('button', { name: 'Build' }).tap();
+  await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).tap();
+  await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).tap();
+  const bar = page.getByRole('region', { name: 'Placement' });
+  await expect(bar.getByRole('button', { name: 'Rotate' })).toBeVisible();
+  await expect(page.locator('.action-button')).toHaveCount(0);
+  await bar.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator('.action-button')).toBeVisible();
+});

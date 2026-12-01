@@ -28,7 +28,7 @@ describe('production queue', () => {
   it('takes ingredients when queued and starts the first job immediately', () => {
     const s = ok(queueRecipe(farmer({ corn: 7 }), 'corn-mill', 'corn-flour', T0));
     expect(countItem(s.backpack, 'corn')).toBe(4);
-    expect(mill(s).queue).toEqual([{ id: 'job-1', recipeId: 'corn-flour', startedAt: T0, blockedAt: null }]);
+    expect(mill(s).queue).toEqual([{ id: 'job-1', recipeId: 'corn-flour', startedAt: T0, blockedAt: null, durationMs: FLOUR_MS }]);
   });
 
   it('takes ingredients from the barn when the backpack runs short', () => {
@@ -93,8 +93,8 @@ describe('production queue', () => {
   });
 
   it('collects only what fits and leaves the rest safely in the building', () => {
-    let s = farmer({ corn: 49, chili: 50, tomato: 50, 'seed-corn': 1 }, { buildings: createNewGameState(T0).buildings.map((b) => (b.id === 'corn-mill' ? { ...b, storage: createContainer(10, [{ itemId: 'corn-flour', quantity: 4 }], 6) } : b)) });
-    s = { ...s, backpack: { ...s.backpack, capacity: 4 } };
+    let s = farmer({}, { buildings: createNewGameState(T0).buildings.map((b) => (b.id === 'corn-mill' ? { ...b, storage: createContainer(10, [{ itemId: 'corn-flour', quantity: 4 }], 6) } : b)) });
+    s = { ...s, backpack: createContainer(12, Array.from({ length: 12 }, () => ({ itemId: 'corn', quantity: 50 }))) };
     const r = collectProducts(s, 'corn-mill', 'backpack', T0);
     expect(r.ok).toBe(false);
     expect(countItem(mill(s).storage, 'corn-flour')).toBe(4);

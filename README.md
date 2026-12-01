@@ -2,7 +2,7 @@
 
 A cozy, stylized low-poly 3D farming game set on an Indonesian tropical plantation. Built with React, Three.js and TypeScript on Vite, saving locally to IndexedDB, designed landscape-first for desktop and mobile browsers, and headed for Android and iOS packaging later.
 
-**Current phase: Phase 3 — World & Progression** (Phases 1 and 2 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
+**Current phase: Phase 4 — Advanced Gameplay** (Phases 1–3 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
 
 ## What you can do today
 
@@ -12,9 +12,11 @@ Around the field: store harvest in the **lumbung** (rice barn), sell it for coin
 
 Level up from 1 to 20 by farming, trading, producing and exploring; every level pays coins and unlocks new crops, workers or region gates. Open the **Highland Plantation** (tea, coffee, strawberries), the **Spice Garden** (ginger, turmeric, lemongrass, pepper, vanilla, cloves, nutmeg) and the **Fruit Orchard** (salak, rambutan, mangosteen, durian) through gates in the hills. Follow Pak Darto’s main quests, help villagers with side quests, pick up three small daily tasks, find eight hidden places (some hide rare seeds: Nanas Madu, Kopi Gayo, Jahe Merah) and forage wild patches that regrow. From level 3, hire field workers, production workers and a warehouse assistant who keep working while the game is closed.
 
+Build on a 1 m grid from the hammer menu: a chicken coop, duck pen and goat shed (feed them crops; they produce eggs, duck eggs and goat milk, offline too), decorations (obor torches and lampion lanterns that glow at night, flower beds, a bamboo bench, a penjor pole, a saung) and stone paths and bamboo fences. Days pass in 24 real minutes with sunrise, dusk and starry nights; deterministic sun, cloud and rain sweep across the regions, and rain waters crops. Birds, crickets, rain and wind are synthesized live. Upgrade the backpack, animal houses and production speed.
+
 A seed crate by the field gate gives free corn seeds whenever you run low, and a compost bin turns spare harvest into fertilizer, so you can never get stuck. A ten-step interactive tutorial teaches the basics and can be skipped or replayed.
 
-Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act, B for the backpack, J for the journal, 1–5 for tools (press 3 again to cycle seeds), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button.
+Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act, B for the backpack, J for the journal, R to rotate while building, 1–5 for tools (press 3 again to cycle seeds), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button.
 
 ## Requirements
 
@@ -57,6 +59,10 @@ src/
   regions/      Region unlocking
   exploration/  Hidden discoveries and forage patches
   workers/      Semi-automatic workers and their ordered offline rounds
+  structures/   Grid placement rules: overlap, terrain, region and road checks
+  livestock/    Animal houses, feeding and timestamped production
+  environment/  Deterministic weather and the day–night cycle
+  audio/        Synthesized ambience and effects (WebAudio)
   inventory/    Atomic inventory containers and the multi-storage ledger
   interaction/  Targeting, tap selection, auto-walk
   input/        Unified keyboard / mouse / touch input

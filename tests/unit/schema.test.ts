@@ -36,7 +36,7 @@ describe('save validation', () => {
     ['unknown barn level', (s) => ({ ...s, warehouse: { level: 9, storage: s.warehouse.storage } })],
     ['production storage over its limit', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, storage: { ...b.storage, stacks: [{ itemId: 'corn-flour', quantity: 7 }] } } : b)) })],
     ['production storage with a forged limit', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, storage: { ...b.storage, maxItems: 500 } } : b)) })],
-    ['a job for a recipe of another building', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [{ id: 'job-1', recipeId: 'sambal', startedAt: T0, blockedAt: null }] } : b)) })],
+    ['a job for a recipe of another building', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [{ id: 'job-1', recipeId: 'sambal', startedAt: T0, blockedAt: null, durationMs: 120_000 }] } : b)) })],
     ['duplicate job ids', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [{ id: 'job-1', recipeId: 'corn-flour', startedAt: T0, blockedAt: null }, { id: 'job-1', recipeId: 'corn-flour', startedAt: null, blockedAt: null }] } : b)) })],
     ['a waiting job marked as started', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [{ id: 'job-1', recipeId: 'corn-flour', startedAt: T0, blockedAt: null }, { id: 'job-2', recipeId: 'corn-flour', startedAt: T0, blockedAt: null }] } : b)) })],
     ['a queue longer than the level allows', (s) => ({ ...s, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [1, 2, 3].map((n) => ({ id: `job-${n}`, recipeId: 'corn-flour', startedAt: n === 1 ? T0 : null, blockedAt: null })) } : b)) })],
@@ -59,6 +59,15 @@ describe('save validation', () => {
     ['a worker counter behind the list', (s) => ({ ...s, workers: { list: [{ id: 'worker-1', kind: 'field', name: 'A', level: 1, assignment: null, replant: true, recipeId: null, keep: 20, lastRoundAt: T0, rounds: 0 }], seq: 0 } })],
     ['an unknown discovery', (s) => ({ ...s, exploration: { discovered: ['gold-mine'], forage: {} } })],
     ['a forage time for an unknown spot', (s) => ({ ...s, exploration: { discovered: [], forage: { nowhere: T0 } } })],
+    ['an unknown structure', (s) => ({ ...s, structures: [{ id: 'structure-1', kind: 'castle', gx: 24, gz: -10, rot: 0 }], structureSeq: 1 })],
+    ['a structure off the grid', (s) => ({ ...s, structures: [{ id: 'structure-1', kind: 'torch', gx: 18.5, gz: -20, rot: 0 }], structureSeq: 1 })],
+    ['overlapping structures', (s) => ({ ...s, structures: [{ id: 'structure-1', kind: 'torch', gx: 24, gz: -10, rot: 0 }, { id: 'structure-2', kind: 'torch', gx: 24, gz: -10, rot: 0 }], structureSeq: 2 })],
+    ['a structure on the field', (s) => ({ ...s, structures: [{ id: 'structure-1', kind: 'torch', gx: 2, gz: 4, rot: 0 }], structureSeq: 1 })],
+    ['a coop with more animals than room', (s) => ({ ...s, structures: [{ id: 'structure-1', kind: 'chicken-coop', gx: 24, gz: -10, rot: 0, house: { level: 1, animals: Array.from({ length: 9 }, () => ({ fedAt: null })), storage: { capacity: 6, maxItems: 8, stacks: [] } } }], structureSeq: 1 })],
+    ['a torch holding animals', (s) => ({ ...s, structures: [{ id: 'structure-1', kind: 'torch', gx: 24, gz: -10, rot: 0, house: { level: 1, animals: [], storage: { capacity: 6, maxItems: 8, stacks: [] } } }], structureSeq: 1 })],
+    ['a forged backpack size', (s) => ({ ...s, backpack: { ...s.backpack, capacity: 40 } })],
+    ['negative stored structures', (s) => ({ ...s, storedStructures: { torch: -2 } })],
+    ['a job faster than its recipe allows', (s) => ({ ...s, jobSeq: 1, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [{ id: 'job-1', recipeId: 'corn-flour', startedAt: T0, blockedAt: null, durationMs: 1 }] } : b)) })],
     ['a tree planted in a field plot', (s) => ({ ...s, plots: s.plots.map((p, i) => (i === 0 ? { ...p, state: { kind: 'planted', cropId: 'banana', plantedAt: T0, wateredAt: null, fertilized: false } } : p)) })],
   ];
   for (const [name, mutate] of broken) {
@@ -103,9 +112,10 @@ describe('checksums and settings', () => {
   });
 
   it('sanitizes settings and falls back to defaults', () => {
-    expect(sanitizeSettings(null)).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 1, invertCameraY: false });
-    expect(sanitizeSettings({ graphicsQuality: 'ultra', cameraSensitivity: 99, invertCameraY: 'yes' })).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 2, invertCameraY: false });
-    expect(sanitizeSettings({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true })).toEqual({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true });
+    const audio = { masterVolume: 0.7, ambienceVolume: 0.8, muted: false };
+    expect(sanitizeSettings(null)).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 1, invertCameraY: false, ...audio });
+    expect(sanitizeSettings({ graphicsQuality: 'ultra', cameraSensitivity: 99, invertCameraY: 'yes', masterVolume: 7, muted: 'no' })).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 2, invertCameraY: false, ...audio, masterVolume: 1 });
+    expect(sanitizeSettings({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true })).toEqual({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true });
   });
 });
 

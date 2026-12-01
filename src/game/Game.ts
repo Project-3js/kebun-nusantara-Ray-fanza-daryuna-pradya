@@ -60,6 +60,16 @@ import { unlockRegion } from '../regions/regions';
 import { discover, forage, forageReadyIn } from '../exploration/exploration';
 import { assignWorker, hireWorker, runWorkers, setWorkerOptions, upgradeWorker } from '../workers/workers';
 import { totalItems } from '../inventory/inventory';
+import { AmbienceEngine } from '../audio/AmbienceEngine';
+import { ambienceMix, clockLabel, dayPhase, daylight, nextWeatherChange, timeOfDay, weatherAt } from '../environment/environment';
+import { advanceAllHouses, buyAnimal, collectAnimalProducts, feedAnimals, upgradeHouse } from '../livestock/animals';
+import { RainEffect } from '../rendering/RainEffect';
+import { getStructure } from '../config/structures';
+import { centreOf, footprint, moveStructure, placeStructure, storeStructure, validatePlacement, type Rotation } from '../structures/placement';
+import { StructureRenderer } from '../world/StructureRenderer';
+import { buildMenuView, structureView } from './buildView';
+import { upgradeBackpack } from '../economy/warehouse';
+import { wateredByRain } from '../farming/farming';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
 
 /** Commands the React UI may send. The UI never mutates game state directly. */
@@ -102,6 +112,18 @@ export interface GameCommands {
   assignWorker(workerId: string, assignment: string | null): void;
   setWorkerOptions(workerId: string, patch: { replant?: boolean; recipeId?: string | null; keep?: number }): void;
   upgradeWorker(workerId: string): void;
+  openBuildMenu(): void;
+  startPlacement(kind: string): void;
+  startMove(structureId: string): void;
+  rotatePlacement(): void;
+  confirmPlacement(): void;
+  cancelPlacement(): void;
+  buyAnimal(structureId: string): void;
+  feedAnimals(structureId: string): void;
+  collectAnimals(structureId: string, destination: 'backpack' | 'warehouse'): void;
+  upgradeHouse(structureId: string): void;
+  storeStructure(structureId: string): void;
+  upgradeBackpack(): void;
 }
 
 const TOOL_VISUAL: Record<ToolId, ToolVisual> = { auto: 'none', hoe: 'hoe', seeds: 'seeds', can: 'can', fertilizer: 'fertilizer' };
@@ -137,6 +159,14 @@ export class Game implements GameCommands {
   private plotSyncTimer = 0;
   private economyTimer = 0;
   private npcTargets: InteractionTarget[] = [];
+  private structures!: StructureRenderer;
+  private rain!: RainEffect;
+  private audio: AmbienceEngine | null = null;
+  private envTimer = 0;
+  private night = 0;
+  private structureKey = '';
+  /** Placement mode: what is being placed (or moved) and where the preview is. */
+  private placing: { kind: string; moveId: string | null; gx: number; gz: number; rot: Rotation; valid: boolean; reason: string } | null = null;
   /**
    * The open panel, gameplay input pauses while one is: a facility id, 'journal',
    * 'gate:<region>' or 'npc:<id>'.
@@ -232,6 +262,15 @@ export class Game implements GameCommands {
     this.input = new InputManager(this.renderer.canvas);
     this.input.onDeviceChange = (device) => this.store.patch({ inputDevice: device });
 
+    this.structures = new StructureRenderer(this.cache);
+    this.renderer.scene.add(this.structures.group);
+    this.rain = new RainEffect(quality.name === 'low' ? 220 : quality.name === 'balanced' ? 400 : 650);
+    this.renderer.scene.add(this.rain.mesh);
+    if (typeof window !== 'undefined' && 'AudioContext' in window) {
+      this.audio = new AmbienceEngine();
+      this.audio.setVolumes(this.settings.masterVolume, this.settings.ambienceVolume, this.settings.muted);
+    }
+    this.updateEnvironment(this.clock.now(), 0);
     this.observeResize();
     this.listenLifecycle();
 
@@ -298,6 +337,7 @@ export class Game implements GameCommands {
     for (const t of this.toastTimers.values()) clearTimeout(t);
     for (const fn of this.cleanup) fn();
     this.input?.dispose();
+    this.audio?.dispose();
     this.renderer?.dispose();
     this.cache.dispose();
     this.saves.close();
@@ -315,11 +355,19 @@ export class Game implements GameCommands {
     const input = this.input.consume();
 
     if (input.togglePause) {
-      if (this.mode === 'playing') this.pause();
+      if (this.placing) this.cancelPlacement();
+      else if (this.mode === 'playing') this.pause();
       else if (this.mode === 'paused') this.resume();
     }
 
-    this.world.npcs.update(dt, { x: this.player.position.x, z: this.player.position.z }, this.world.colliders, this.world.bounds);
+    this.envTimer -= dt;
+    if (this.envTimer <= 0) {
+      this.envTimer = 0.5;
+      this.updateEnvironment(now, dt);
+    }
+    this.rain.update(dt, this.camera.camera.position, this.envRaining);
+    this.structures.update(dt, this.elapsed, this.night);
+    this.world.npcs.update(dt, { x: this.player.position.x, z: this.player.position.z }, this.world.colliders, this.world.bounds, this.night > 0.6);
     for (const t of this.npcTargets) {
       const p = this.world.npcs.positionOf(t.id);
       if (p) {
@@ -371,7 +419,8 @@ export class Game implements GameCommands {
       else if (tool) this.setTool(tool);
     }
     if (input.toggleBackpack) this.toggleBackpack();
-    if (input.toggleJournal) this.toggleJournal(true);
+    if (input.toggleJournal && !this.placing) this.toggleJournal(true);
+    if (input.rotate && this.placing) this.rotatePlacement();
 
     this.lookAmount += Math.hypot(input.look.x, input.look.y) + Math.abs(input.zoom) * 0.2;
     if (this.lookAmount > 140) this.tutorialEvent('camera');
@@ -424,7 +473,10 @@ export class Game implements GameCommands {
     const focus = this.interaction.get(focusId);
     this.plots.setFocus(focus?.kind === 'plot' ? focus.id : null);
 
-    if (input.interact) this.interact();
+    if (this.placing) {
+      this.updatePlacement();
+      if (input.interact) this.confirmPlacement();
+    } else if (input.interact) this.interact();
     else if (this.queuedInteract && !this.player.isBusy) {
       this.queuedInteract = false;
       this.interact();
@@ -451,14 +503,14 @@ export class Game implements GameCommands {
     }
     this.player.facing = Math.atan2(target.x - this.player.position.x, target.z - this.player.position.z);
     if (target.kind === 'plot') this.interactPlot(target.id);
-    else if (target.kind === 'facility' || target.kind === 'gate' || target.kind === 'npc') this.openPanel(target.id);
+    else if (target.kind === 'facility' || target.kind === 'gate' || target.kind === 'npc' || target.kind === 'structure') this.openPanel(target.id);
     else if (target.kind === 'discovery') this.claimWith(discover(this.state, target.id.slice('discovery:'.length)), [{ type: 'discover', spotId: target.id }]);
     else if (target.kind === 'forage') {
       const id = target.id.slice('forage:'.length);
       const r = forage(this.state, id, this.clock.now());
       if (r.ok) this.player.playAction('harvest');
       this.claimWith(r, [{ type: 'forage', spotId: id }]);
-    } else this.interactProp(target.kind);
+    } else if (target.kind === 'seed-crate' || target.kind === 'compost-bin') this.interactProp(target.kind);
     this.publishHud(this.clock.now());
   }
 
@@ -504,6 +556,7 @@ export class Game implements GameCommands {
       plan.action === 'harvest' ? { type: 'harvest', cropId, quantity: result.harvest?.produceQuantity ?? 0 } : plan.action === 'plant' ? { type: 'plant', cropId } : { type: plan.action === 'fertilize' ? 'fertilize' : plan.action === 'water' ? 'water' : 'till' };
     this.progress([gameEvent]);
 
+    if (plan.action === 'harvest') this.audio?.playEffect('harvest');
     if (result.harvest) {
       const h = result.harvest;
       const name = getItem(h.produceItemId)?.name.toLowerCase() ?? h.produceItemId;
@@ -599,7 +652,7 @@ export class Game implements GameCommands {
     const s = this.state;
     if (!s) return;
     const worked = runWorkers(s, now);
-    const advanced = advanceAll(worked.state, now);
+    const advanced = advanceAll(advanceAllHouses(worked.state, now).state, now);
     const next = refreshDaily(refreshOrders(advanced.state, now), now);
     if (next !== s) {
       this.state = next;
@@ -627,6 +680,7 @@ export class Game implements GameCommands {
     this.world.regionProps.setDiscovered(state.exploration.discovered);
     for (const f of FORAGE_SPOTS) this.world.regionProps.setForageReady(f.id, forageReadyIn(state, f.id, now) === 0);
     this.world.npcs.syncWorkers(state.workers.list);
+    this.syncStructures(state);
   }
 
   /** Applies XP and quest progress for things the player did, and announces level-ups. */
@@ -694,6 +748,7 @@ export class Game implements GameCommands {
       this.toast(result.message, 'warning');
       return;
     }
+    if (result.state.coins > this.state.coins) this.audio?.playEffect('coin');
     this.state = result.state;
     this.toast(result.message, 'success');
     if (event) this.tutorialEvent(event);
@@ -843,6 +898,175 @@ export class Game implements GameCommands {
     if (this.state) this.commit(upgradeFacility(this.state, buildingId));
   }
 
+
+  // ---------------------------------------------------------------- environment
+
+  private envRaining = false;
+
+  /** Time of day and weather where the farmer stands; drives light, rain, villagers and sound. */
+  private updateEnvironment(now: number, dt: number): void {
+    void dt;
+    const phase = dayPhase(now);
+    const region = regionAt(this.player?.position.x ?? 0, this.player?.position.z ?? 0);
+    const weather = weatherAt(region, now);
+    const light = daylight(phase);
+    this.night = Math.max(0, 1 - light * 2.5);
+    this.envRaining = weather === 'rain';
+    this.renderer.setEnvironment({ phase, daylight: light, cloud: weather === 'sunny' ? 0 : weather === 'cloudy' ? 0.55 : 0.85, rain: weather === 'rain' });
+    this.audio?.update(ambienceMix(phase, weather));
+  }
+
+  private envView(now: number): { time: string; period: 'morning' | 'afternoon' | 'evening' | 'night'; weather: 'sunny' | 'cloudy' | 'rain'; next: string | null } {
+    const phase = dayPhase(now);
+    const region = regionAt(this.player.position.x, this.player.position.z);
+    const weather = weatherAt(region, now);
+    const next = nextWeatherChange(region, now);
+    const label = (w: string): string => (w === 'rain' ? 'Rain' : w === 'cloudy' ? 'Clouds' : 'Sun');
+    return { time: clockLabel(phase), period: timeOfDay(phase), weather, next: next ? `${label(next.weather)} in ${formatDuration(next.at - now)}` : null };
+  }
+
+  // ---------------------------------------------------------------- structures
+
+  private syncStructures(state: GameState): void {
+    this.structures.sync(state.structures);
+    this.world.setExtraColliders(this.structures.colliders);
+    const key = state.structures.map((s) => `${s.id}:${s.gx}:${s.gz}:${s.rot}`).join('|');
+    if (key === this.structureKey) return;
+    this.structureKey = key;
+    const targets: InteractionTarget[] = state.structures.map((s) => {
+      const def = getStructure(s.kind)!;
+      const c = centreOf(footprint(def, s.gx, s.gz, s.rot));
+      // Reach covers where the farmer stood to place it (1.6 m beyond the edge) with room to spare.
+      return { id: `structure:${s.id}`, kind: 'structure' as const, x: c.x, z: c.z, reach: Math.max(def.w, def.d) / 2 + 2.3 };
+    });
+    this.interaction.setDynamic(targets, this.structures.pickables);
+  }
+
+  /** Puts the preview a few metres in front of the farmer, snapped to the grid. */
+  private updatePlacement(): void {
+    const p = this.placing;
+    if (!p || !this.state) return;
+    const def = getStructure(p.kind)!;
+    const quarter = p.rot % 2 === 1;
+    const w = quarter ? def.d : def.w;
+    const d = quarter ? def.w : def.d;
+    const ahead = 1.6 + Math.max(w, d) / 2;
+    const cx = this.player.position.x + Math.sin(this.player.facing) * ahead;
+    const cz = this.player.position.z + Math.cos(this.player.facing) * ahead;
+    const gx = Math.round(cx - w / 2);
+    const gz = Math.round(cz - d / 2);
+    if (gx !== p.gx || gz !== p.gz || p.reason === '') {
+      const check = validatePlacement(this.state, p.kind, gx, gz, p.rot, { ...(p.moveId ? { ignoreId: p.moveId } : {}), extraCircles: this.world.treesNear(cx, cz, 8) });
+      // The farmer must not end up inside what they place.
+      const rect = footprint(def, gx, gz, p.rot);
+      const onPlayer = !def.walkable && this.player.position.x > rect.minX - 0.4 && this.player.position.x < rect.maxX + 0.4 && this.player.position.z > rect.minZ - 0.4 && this.player.position.z < rect.maxZ + 0.4;
+      this.placing = { ...p, gx, gz, valid: check.ok && !onPlayer, reason: check.ok ? (onPlayer ? 'Step back a little.' : 'Ready to place') : check.reason };
+    }
+    this.structures.setGhost({ kind: p.kind, gx: this.placing!.gx, gz: this.placing!.gz, rot: p.rot, valid: this.placing!.valid });
+  }
+
+  openBuildMenu(): void {
+    if (this.placing) return;
+    this.openPanel('build');
+  }
+
+  startPlacement(kind: string): void {
+    if (!this.state || !getStructure(kind)) return;
+    this.closePanel();
+    this.placing = { kind, moveId: null, gx: Number.NaN, gz: Number.NaN, rot: 0, valid: false, reason: '' };
+    this.updatePlacement();
+    this.publishHud(this.clock.now());
+  }
+
+  startMove(structureId: string): void {
+    const s = this.state?.structures.find((x) => x.id === structureId);
+    if (!s) return;
+    this.closePanel();
+    this.placing = { kind: s.kind, moveId: s.id, gx: Number.NaN, gz: Number.NaN, rot: s.rot, valid: false, reason: '' };
+    this.updatePlacement();
+    this.publishHud(this.clock.now());
+  }
+
+  rotatePlacement(): void {
+    if (!this.placing) return;
+    this.placing = { ...this.placing, rot: ((this.placing.rot + 1) % 4) as Rotation, reason: '' };
+    this.updatePlacement();
+    this.publishHud(this.clock.now());
+  }
+
+  confirmPlacement(): void {
+    const p = this.placing;
+    if (!p || !this.state) return;
+    if (!p.valid) {
+      this.toast(p.reason, 'warning');
+      return;
+    }
+    const options = { extraCircles: this.world.treesNear(p.gx, p.gz, 10) };
+    const result = p.moveId ? moveStructure(this.state, p.moveId, p.gx, p.gz, p.rot, options) : placeStructure(this.state, p.kind, p.gx, p.gz, p.rot, options);
+    if (!result.ok) {
+      this.toast(result.message, 'warning');
+      return;
+    }
+    this.placing = null;
+    this.structures.setGhost(null);
+    this.audio?.playEffect('place');
+    this.commit(result, undefined, p.moveId ? [] : [{ type: 'place', kind: p.kind }]);
+  }
+
+  cancelPlacement(): void {
+    this.placing = null;
+    this.structures.setGhost(null);
+    this.publishHud(this.clock.now());
+  }
+
+  buyAnimal(structureId: string): void {
+    if (!this.state) return;
+    this.syncTime();
+    this.commit(buyAnimal(this.state, structureId), undefined, [{ type: 'buy-animal' }]);
+  }
+
+  feedAnimals(structureId: string): void {
+    if (!this.state) return;
+    this.syncTime();
+    const before = this.state.structures.find((x) => x.id === structureId)?.house?.animals.filter((a) => a.fedAt === null).length ?? 0;
+    const r = feedAnimals(this.state, structureId, this.clock.now());
+    const after = r.ok ? (r.state.structures.find((x) => x.id === structureId)?.house?.animals.filter((a) => a.fedAt === null).length ?? 0) : before;
+    this.commit(r, undefined, r.ok ? [{ type: 'feed', animals: before - after }] : []);
+  }
+
+  collectAnimals(structureId: string, destination: 'backpack' | 'warehouse'): void {
+    if (!this.state) return;
+    this.syncTime();
+    const before = this.state.structures.find((x) => x.id === structureId)?.house?.storage;
+    const r = collectAnimalProducts(this.state, structureId, destination, this.clock.now());
+    const events: GameEvent[] = [];
+    if (r.ok && before) {
+      const after = r.state.structures.find((x) => x.id === structureId)!.house!.storage;
+      const ids = new Set(before.stacks.map((x) => x.itemId));
+      for (const itemId of ids) {
+        const had = before.stacks.filter((x) => x.itemId === itemId).reduce((n, x) => n + x.quantity, 0);
+        const left = after.stacks.filter((x) => x.itemId === itemId).reduce((n, x) => n + x.quantity, 0);
+        if (had > left) events.push({ type: 'collect', itemId, quantity: had - left });
+      }
+    }
+    this.commit(r, undefined, events);
+  }
+
+  upgradeHouse(structureId: string): void {
+    if (this.state) this.commit(upgradeHouse(this.state, structureId));
+  }
+
+  storeStructure(structureId: string): void {
+    if (!this.state) return;
+    const r = storeStructure(this.state, structureId);
+    if (r.ok) this.closePanel();
+    this.commit(r);
+  }
+
+  upgradeBackpack(): void {
+    if (this.state) this.commit(upgradeBackpack(this.state));
+  }
+
   // ---------------------------------------------------------------- HUD
 
   private publishHud(now: number): void {
@@ -870,6 +1094,13 @@ export class Game implements GameCommands {
       const region = getRegion(focus.id.slice(5) as RegionId);
       const open = s.regions.includes(focus.id.slice(5) as RegionId);
       prompt = { label: open ? `Road to the ${region?.name}` : `Gate to the ${region?.name}`, tool: null, enabled: true };
+    } else if (focus?.kind === 'structure') {
+      const placed = s.structures.find((x) => `structure:${x.id}` === focus.id);
+      const def = placed ? getStructure(placed.kind) : undefined;
+      const ready = placed?.house ? placed.house.storage.stacks.length > 0 : false;
+      const hungry = placed?.house ? placed.house.animals.filter((a) => a.fedAt === null).length : 0;
+      prompt = { label: def ? `Open the ${def.name.toLowerCase()}` : 'Open', tool: null, enabled: true };
+      if (placed?.house) plotCard = { title: def?.name ?? '', detail: ready ? 'Eggs or milk ready to collect' : hungry > 0 ? `${hungry} hungry` : placed.house.animals.length === 0 ? 'No animals yet' : 'Everyone is fed', progress: null, watered: null, fertilized: null, ready };
     } else if (focus?.kind === 'npc') {
       prompt = { label: `Talk to ${getNpc(focus.id.slice(4))?.name ?? 'them'}`, tool: null, enabled: true };
     } else if (focus?.kind === 'discovery') {
@@ -910,6 +1141,8 @@ export class Game implements GameCommands {
       regionName: getRegion(regionAt(this.player.position.x, this.player.position.z))?.name ?? 'Tropical Lowland',
       tracker: mainQuestView(s),
       journalBadge: claimableCount(s),
+      env: this.envView(now),
+      placing: this.placing ? { name: getStructure(this.placing.kind)?.name ?? '', valid: this.placing.valid, reason: this.placing.reason, moving: this.placing.moveId !== null } : null,
       panel: this.panel ? this.panelView(s, this.panel, now) : null,
       // Nothing else competes for attention while a facility panel is open.
       ...(this.panel ? { prompt: null, plotCard: null } : {}),
@@ -925,6 +1158,8 @@ export class Game implements GameCommands {
   }
 
   private panelView(s: GameState, panel: string, now: number) {
+    if (panel === 'build') return buildMenuView(s);
+    if (panel.startsWith('structure:')) return structureView(s, panel.slice('structure:'.length), now);
     if (panel === 'journal') return journalView(s, now);
     if (panel.startsWith('gate:')) return gateView(s, panel.slice(5) as RegionId);
     if (panel.startsWith('npc:')) return npcView(s, panel.slice(4), now);
@@ -943,7 +1178,8 @@ export class Game implements GameCommands {
       title: crop.displayName,
       detail: ready ? 'Ready to harvest' : `${STAGE_LABELS[stage]}, ready in ${formatDuration(remainingMs(st.plantedAt, crop.growthDurationSec, now))}`,
       progress: growthProgress(st.plantedAt, crop.growthDurationSec, now),
-      watered: st.wateredAt !== null,
+      watered: st.wateredAt !== null || wateredByRain(plot, now),
+      rain: wateredByRain(plot, now),
       fertilized: st.fertilized,
       ready,
     };
@@ -1099,6 +1335,8 @@ export class Game implements GameCommands {
     this.input.reset();
     this.state = null;
     this.panel = null;
+    this.placing = null;
+    this.structures.setGhost(null);
     this.mode = 'menu';
     this.plots.setFocus(null);
     this.plots.setGuide(null);
@@ -1165,6 +1403,7 @@ export class Game implements GameCommands {
   }
 
   private applySettings(): void {
+    this.audio?.setVolumes(this.settings.masterVolume, this.settings.ambienceVolume, this.settings.muted);
     this.camera.sensitivity = this.settings.cameraSensitivity;
     this.camera.invertY = this.settings.invertCameraY;
     if (this.renderer) {

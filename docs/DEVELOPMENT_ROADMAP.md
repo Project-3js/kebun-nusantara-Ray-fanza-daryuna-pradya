@@ -2,7 +2,40 @@
 
 Last updated: 2026-11-30.
 
-## Current phase: 3 — World & Progression
+## Current phase: 4 — Advanced Gameplay
+
+Started on the user’s instruction after Phase 3 passed all automated acceptance checks.
+
+### Implemented
+- Livestock with timestamped, offline-safe production.
+- Grid building system for animal houses, decorations, paths and fences, with validation, moving and putting away.
+- Upgrades: backpack size, production speed, animal capacity (storage and worker upgrades already existed).
+- Day–night cycle affecting light, sky, stars, lanterns and villagers.
+- Deterministic regional weather; rain waters crops.
+- Synthesized environmental audio with settings.
+- Save schema v4.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Buildings cannot overlap invalidly | Verified | Unit tests for overlaps with the farm, buildings, plots, pond, forage spots, trees and other structures; touching edges allowed; save validation re-checks every structure |
+| Invalid placements are rejected | Verified | Unit tests (edge, roads, locked regions, steep ground, off-grid, unknown); E2E: preview on the field shows the reason, Place is disabled, nothing is charged or saved |
+| Animal production works | Verified | Unit tests (capacity, atomic feeding, once per feeding, status, upgrades); E2E feed and collect |
+| Offline animal production works | Verified | Integration test across save and reload, exactly once; E2E: feed, close the game, return four minutes later, collect two eggs |
+| Weather effects are consistent | Verified | Deterministic weather tests, plausible rain share per region, rain waters only before readiness, harvest bonus from rain |
+| Saving and loading preserve structures | Verified | Integration round trip; v3 → v4 migration test; E2E placed coop is in the save |
+| Tests pass | Verified | 245/245 unit and integration, 22/22 E2E |
+
+### Known limitations (accepted for Phase 4)
+- Fixed farm buildings can’t be moved; only placeables can.
+- The placement preview is positioned in front of the farmer (walk to move it); there is no tap-to-place on the ground yet.
+- Workers don’t tend animals.
+- Audio quality and mix can only be judged by ear; automated tests check the mix logic, not the sound.
+- Night and rain visuals were checked in the browser only partly; software rendering made screenshots unreliable (see TESTING.md).
+- Bundle about 1.05 MB (285 kB gzipped).
+
+## Phase 3 — World & Progression (complete)
 
 Started on the user’s instruction after Phase 2 passed all automated acceptance checks.
 
@@ -26,7 +59,7 @@ Started on the user’s instruction after Phase 2 passed all automated acceptanc
 | Workers execute assigned tasks | Verified | Unit tests per worker kind, idle workers do nothing, only assigned region or building, barn-only ingredients; E2E hire, assign, offline harvest into the barn |
 | Offline tasks complete exactly once | Verified | Step-by-step and single catch-up give identical results; integration reload after two hours runs zero further rounds |
 | Progression remains achievable | Verified | Test walks the main chain checking every requirement is unlocked by earlier steps; every crop unlocks at or after its region; daily tasks only use starting-farm activities |
-| Tests pass | Verified | 208/208 unit and integration, 18/18 E2E |
+| Tests pass | Verified | 208/208 unit and integration, 18/18 E2E at the end of Phase 3 |
 
 ### Known limitations (accepted for Phase 3)
 
@@ -126,10 +159,10 @@ Phase 2 started on the user’s instruction after Phase 1 passed all automated a
 - The JavaScript bundle is about 875 kB (239 kB gzipped), mostly Three.js. Code splitting is scheduled for Phase 5 with the PWA work.
 - Pinch-to-zoom is implemented but not covered by an automated test.
 
-## Next: Phase 4 — Advanced Gameplay
+## Next: Phase 5 — Polishing & Deployment
 
-Livestock, building and decoration placement, upgrades, day and night, weather (rain waters crops), and environmental audio. Starts on the user’s instruction.
+Visual and UI polish, performance profiling on real devices (now overdue), balancing, PWA and offline play, Vercel deployment. Starts on the user’s instruction.
 
-## Later phases
+## Later phase
 
-5 Polishing and deployment (PWA, Vercel), 6 Android and iOS. Details in the master brief and in [GAME_DESIGN.md](GAME_DESIGN.md).
+6 Android and iOS. Details in the master brief and in [GAME_DESIGN.md](GAME_DESIGN.md).

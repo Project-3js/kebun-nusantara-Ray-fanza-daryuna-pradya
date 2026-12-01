@@ -9,7 +9,7 @@ import { ledgerOf } from '../economy/ledgerState';
 import { sellableItems, shopItems } from '../economy/market';
 import { orderProgress } from '../economy/orders';
 import { getBuildingState, jobDurationMs, levelOf, productionStatus, recipeAvailability } from '../economy/production';
-import { warehouseUpgradeCost } from '../economy/warehouse';
+import { backpackUpgradeCost, warehouseUpgradeCost } from '../economy/warehouse';
 import type { FacilityId } from '../world/layout';
 import type { GameState } from './state';
 import { workersView } from './worldView';
@@ -42,6 +42,8 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
     case 'barn':
       return {
         kind: 'barn',
+        backpackLevel: state.backpackLevel,
+        backpackUpgradeCost: backpackUpgradeCost(state),
         level: state.warehouse.level,
         maxLevel: WAREHOUSE_LEVELS.length,
         upgradeCost: warehouseUpgradeCost(state),

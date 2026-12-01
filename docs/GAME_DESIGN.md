@@ -103,6 +103,43 @@ Eight hidden places (one-time rewards; three hold the only rare seeds) and five 
 
 Levels 1–3: a round every 90, 60 or 40 seconds with 2, 3 or 4 tasks; training costs 150 then 300. One-time hiring cost, no wages, and the player can still do every job by hand.
 
+## Advanced gameplay (Built in Phase 4)
+
+### Building
+Placeables on a 1 m grid, rotatable in quarter turns. Fixed farm buildings (house, barn, market, mill, kitchen, worker hut) stay where they are.
+
+| Item | Size | Cost | Level |
+| --- | --- | --- | --- |
+| Chicken coop (kandang ayam) | 3×3 | 120 | 2 |
+| Duck pen (kandang bebek) | 4×3 | 180 | 4 |
+| Goat shed (kandang kambing) | 4×4 | 260 | 6 |
+| Obor torch | 1×1 | 25 | 1 |
+| Flower bed | 2×1 | 30 | 1 |
+| Bamboo bench | 2×1 | 35 | 1 |
+| Lampion lantern | 1×1 | 40 | 2 |
+| Penjor | 1×1 | 30 | 2 |
+| Saung | 3×3 | 150 | 3 |
+| Stone path (walkable) | 1×1 | 5 | 1 |
+| Bamboo fence | 2×1 | 8 | 1 |
+
+### Livestock
+| Animal | Price | Eats | Produces | Time | Sells for |
+| --- | --- | --- | --- | --- | --- |
+| Chicken (ayam kampung) | 60 | 1 corn | Egg | 3 min | 12 |
+| Duck (bebek) | 90 | 1 sweet potato | Duck egg | 5 min | 22 |
+| Goat (kambing) | 150 | 1 cassava | Goat milk | 8 min | 34 |
+
+Houses hold 3/5/8 chickens or ducks and 2/4/6 goats by level, and 8/12/18 (goats 6/10/14) finished goods. Animals never get sick or die; unfed animals simply wait.
+
+### Day, night and weather
+A game day lasts 24 real minutes (one real minute is one game hour): morning 05:17–11:17, afternoon to 17:17, evening to 20:10, then night. Nights are dark blue but readable, lanterns glow and the farmer carries a warm light. Weather changes every 8 minutes; rain chance per slot is 16% in the lowland, 28% in the highlands, 22% in the spice garden and 14% in the orchard. Rain waters every growing crop in its region; it never harms crops.
+
+### Sound
+Synthesized ambience follows time and weather: birds by day (quieter when cloudy, almost silent in rain), crickets at night, rain, and wind. Mute, master volume and nature volume in Settings.
+
+### Upgrades
+Backpack 12/16/20/24 slots (150, 400, 800 coins). Production buildings: level 2 is 15% faster, level 3 30% faster, for jobs queued after the upgrade. Animal houses: more animals and storage.
+
 ## Plant catalog (Built as data)
 
 24 plants, each with id, name, category, seed requirement, growth duration, stage thresholds, base yield, seed return, base price, care bonuses, regions, indoor/outdoor suitability, plot type (field or orchard), unlock level and visual description.
@@ -147,6 +184,5 @@ Ten interactive steps: walk, look around, till, plant, water, harvest, open the 
 
 | System | Phase |
 | --- | --- |
-| Livestock, building and decoration placement, upgrades, day and night, weather with rain watering, audio | 4 |
 | Visual and UI polish, performance profiling, balancing, PWA and offline play, deployment | 5 |
 | Android and iOS packaging | 6 |

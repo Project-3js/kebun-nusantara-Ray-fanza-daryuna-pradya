@@ -3,6 +3,7 @@ import { slotFor } from '../config/gameConfig';
 import { FERTILIZER_ITEM_ID } from '../config/items';
 import { applyDeltas, countItem, type Container } from '../inventory/inventory';
 import { growthProgress, harvestOutcome, type HarvestOutcome } from './growth';
+import { rainedOn } from '../environment/environment';
 
 /**
  * Pure farming rules. Each action validates the plot and the backpack, then returns new
@@ -55,6 +56,25 @@ export type FarmResult =
   | { ok: true; plot: Plot; backpack: Container; harvest?: HarvestOutcome }
   | { ok: false; error: FarmError };
 
+/**
+ * A crop counts as watered if the player or a worker watered it, or if it rained on its
+ * region at any point between planting and the moment it became ready (or now).
+ */
+export function isWatered(plot: Plot, now: number): boolean {
+  const s = plot.state;
+  if (s.kind !== 'planted') return false;
+  if (s.wateredAt !== null) return true;
+  const crop = getCrop(s.cropId);
+  if (!crop) return false;
+  const readyAt = s.plantedAt + crop.growthDurationSec * 1000;
+  return rainedOn(slotFor(plot.id)?.region ?? 'tropical-lowland', s.plantedAt, Math.min(now, readyAt));
+}
+
+/** Watered by rain rather than by hand. */
+export function wateredByRain(plot: Plot, now: number): boolean {
+  return plot.state.kind === 'planted' && plot.state.wateredAt === null && isWatered(plot, now);
+}
+
 export function isReady(plot: Plot, now: number): boolean {
   if (plot.state.kind !== 'planted') return false;
   const crop = getCrop(plot.state.cropId);
@@ -92,7 +112,7 @@ export function waterPlot(plot: Plot, backpack: Container, now: number): FarmRes
   const s = plot.state;
   if (s.kind !== 'planted') return { ok: false, error: 'invalid-state' };
   if (isReady(plot, now)) return { ok: false, error: 'crop-ready' };
-  if (s.wateredAt !== null) return { ok: false, error: 'already-watered' };
+  if (isWatered(plot, now)) return { ok: false, error: 'already-watered' };
   return { ok: true, plot: { id: plot.id, state: { ...s, wateredAt: now } }, backpack };
 }
 
@@ -112,7 +132,7 @@ export function harvestPlot(plot: Plot, backpack: Container, now: number): FarmR
   const crop = getCrop(s.cropId);
   if (!crop) return { ok: false, error: 'unknown-crop' };
   if (!isReady(plot, now)) return { ok: false, error: 'not-ready' };
-  const outcome = harvestOutcome(crop, { watered: s.wateredAt !== null, fertilized: s.fertilized });
+  const outcome = harvestOutcome(crop, { watered: isWatered(plot, now), fertilized: s.fertilized });
   const stored = applyDeltas(backpack, [
     { itemId: outcome.produceItemId, delta: outcome.produceQuantity },
     { itemId: outcome.seedItemId, delta: outcome.seedQuantity },
@@ -177,7 +197,7 @@ function canPerformWithTool(plot: Plot, tool: ToolId, now: number): boolean {
     case 'seeds':
       return s.kind === 'tilled';
     case 'can':
-      return s.kind === 'planted' && s.wateredAt === null && !isReady(plot, now);
+      return s.kind === 'planted' && !isWatered(plot, now) && !isReady(plot, now);
     case 'fertilizer':
       return s.kind === 'planted' && !s.fertilized && !isReady(plot, now);
     case 'auto':
@@ -225,7 +245,7 @@ export function recommendAction(plot: Plot, ctx: ActionContext): ActionPlan {
   if (s.kind === 'wild') return planFor('till', plot, ctx);
   if (s.kind === 'tilled') return planFor('plant', plot, ctx);
   if (isReady(plot, ctx.now)) return planFor('harvest', plot, ctx);
-  if (s.wateredAt === null) return planFor('water', plot, ctx);
+  if (!isWatered(plot, ctx.now)) return planFor('water', plot, ctx);
   if (!s.fertilized && countItem(ctx.backpack, FERTILIZER_ITEM_ID) > 0) return planFor('fertilize', plot, ctx);
   return { action: null, tool: null, label: 'Growing', enabled: false };
 }
@@ -245,7 +265,7 @@ export const FARM_ERROR_MESSAGES: Record<FarmError, string> = {
   'unknown-crop': 'That seed can’t grow in this field.',
   'no-seeds': 'You’re out of seeds. The seed crate by the gate has free corn seeds.',
   'no-fertilizer': 'You have no compost. Turn spare harvest into compost at the bin.',
-  'already-watered': 'Already watered. One watering per crop is all it needs.',
+  'already-watered': 'Already watered (by you or the rain). Once per crop is all it needs.',
   'already-fertilized': 'This crop already has compost.',
   'not-ready': 'Not ready yet. It keeps growing even while you’re away.',
   'crop-ready': 'This crop is ready. Harvest it instead.',

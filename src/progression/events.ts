@@ -20,7 +20,10 @@ export type GameEvent =
   | { type: 'forage'; spotId: string }
   | { type: 'hire' }
   | { type: 'unlock-region'; regionId: string }
-  | { type: 'build'; buildingId: string };
+  | { type: 'build'; buildingId: string }
+  | { type: 'feed'; animals: number }
+  | { type: 'place'; kind: string }
+  | { type: 'buy-animal' };
 
 export function xpForEvent(e: GameEvent): number {
   switch (e.type) {
@@ -56,6 +59,12 @@ export function xpForEvent(e: GameEvent): number {
       return XP.regionUnlock;
     case 'build':
       return XP.build;
+    case 'feed':
+      return e.animals;
+    case 'place':
+      return 2;
+    case 'buy-animal':
+      return 5;
   }
 }
 

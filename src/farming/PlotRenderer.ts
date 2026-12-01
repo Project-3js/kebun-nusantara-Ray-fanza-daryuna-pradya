@@ -6,7 +6,7 @@ import { createRng } from '../core/rng';
 import { mergeParts, paint } from '../rendering/geometry';
 import { sparkleGeometry, sparkleMaterial } from '../rendering/markers';
 import { buildCropGeometry } from './cropModels';
-import type { Plot } from './farming';
+import { isWatered, type Plot } from './farming';
 import { cropStage } from './growth';
 
 const SIZE = FIELD.plotSize;
@@ -134,7 +134,7 @@ export class PlotRenderer {
     const crop = getCrop(s.cropId);
     if (!crop) return { key: 'tilled', stage: null };
     const stage = cropStage(crop, s.plantedAt, now);
-    return { key: `${s.cropId}:${stage}:${s.wateredAt !== null ? 'wet' : 'dry'}`, stage };
+    return { key: `${s.cropId}:${stage}:${isWatered(plot, now) ? 'wet' : 'dry'}`, stage };
   }
 
   /** Updates meshes only for plots whose visual state actually changed. */
@@ -154,7 +154,7 @@ export class PlotRenderer {
         return;
       }
       view.soil.geometry = this.tilledGeometry(view.slot);
-      view.soil.material = s.kind === 'planted' && s.wateredAt !== null ? this.mats.wet : this.mats.dry;
+      view.soil.material = s.kind === 'planted' && isWatered(plot, now) ? this.mats.wet : this.mats.dry;
       if (s.kind !== 'planted' || !stage) {
         view.crop.visible = false;
         view.sparkle.visible = false;

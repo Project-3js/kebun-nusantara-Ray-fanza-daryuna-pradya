@@ -1,0 +1,144 @@
+import type { AmbienceMix } from '../environment/environment';
+
+/**
+ * Environmental audio synthesized with WebAudio: no audio files, so nothing to license.
+ * Layers: birdsong by day, crickets at night, rain and wind. Starts on the first user
+ * gesture, as browsers require, and does nothing where WebAudio is unavailable.
+ */
+export class AmbienceEngine {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private ambience: GainNode | null = null;
+  private rain: GainNode | null = null;
+  private wind: GainNode | null = null;
+  private nextBird = 0;
+  private nextCricket = 0;
+  private volumes = { master: 0.7, ambience: 0.8, muted: false };
+  private readonly cleanup: Array<() => void> = [];
+
+  constructor() {
+    const start = (): void => this.start();
+    window.addEventListener('pointerdown', start);
+    window.addEventListener('keydown', start);
+    this.cleanup.push(() => {
+      window.removeEventListener('pointerdown', start);
+      window.removeEventListener('keydown', start);
+    });
+  }
+
+  private start(): void {
+    if (this.ctx) {
+      void this.ctx.resume();
+      return;
+    }
+    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    const ctx = new Ctor();
+    this.ctx = ctx;
+    this.master = ctx.createGain();
+    this.master.connect(ctx.destination);
+    this.ambience = ctx.createGain();
+    this.ambience.connect(this.master);
+
+    const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    const loop = (filterType: BiquadFilterType, freq: number, q: number): GainNode => {
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(filter).connect(gain).connect(this.ambience!);
+      src.start();
+      return gain;
+    };
+    this.rain = loop('bandpass', 1800, 0.6);
+    this.wind = loop('lowpass', 380, 0.7);
+    this.applyVolumes();
+  }
+
+  setVolumes(master: number, ambience: number, muted: boolean): void {
+    this.volumes = { master, ambience, muted };
+    this.applyVolumes();
+  }
+
+  private applyVolumes(): void {
+    if (!this.ctx || !this.master || !this.ambience) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.volumes.muted ? 0 : this.volumes.master, t, 0.1);
+    this.ambience.gain.setTargetAtTime(this.volumes.ambience, t, 0.1);
+  }
+
+  /** Called a few times per second with the current mix. */
+  update(mix: AmbienceMix): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    this.rain?.gain.setTargetAtTime(mix.rain * 0.22, t, 1.5);
+    this.wind?.gain.setTargetAtTime(mix.wind * 0.06, t, 2);
+    if (mix.birds > 0.05 && t >= this.nextBird) {
+      this.chirp(t, mix.birds);
+      this.nextBird = t + 0.8 + Math.random() * (5 / mix.birds);
+    }
+    if (mix.crickets > 0.05 && t >= this.nextCricket) {
+      this.cricket(t, mix.crickets);
+      this.nextCricket = t + 0.35 + Math.random() * 0.9;
+    }
+  }
+
+  private tone(t: number, from: number, to: number, duration: number, gain: number, type: OscillatorType = 'sine'): void {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    const g = ctx.createGain();
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + duration);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + duration * 0.15);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(g).connect(this.ambience!);
+    osc.start(t);
+    osc.stop(t + duration + 0.02);
+  }
+
+  /** A short songbird phrase: two to four rising and falling notes. */
+  private chirp(t: number, level: number): void {
+    const base = 2200 + Math.random() * 1800;
+    const notes = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < notes; i++) {
+      const start = t + i * (0.09 + Math.random() * 0.05);
+      const up = Math.random() > 0.5;
+      this.tone(start, base * (up ? 0.9 : 1.15), base * (up ? 1.2 : 0.85), 0.08 + Math.random() * 0.05, 0.05 * level);
+    }
+  }
+
+  /** A cricket: a quick burst of high pulses. */
+  private cricket(t: number, level: number): void {
+    const f = 4200 + Math.random() * 600;
+    for (let i = 0; i < 3; i++) this.tone(t + i * 0.045, f, f * 1.02, 0.03, 0.018 * level, 'triangle');
+  }
+
+  /** Small feedback sounds. */
+  playEffect(kind: 'harvest' | 'coin' | 'place'): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.master) return;
+    const t = ctx.currentTime;
+    if (kind === 'harvest') this.tone(t, 420, 760, 0.16, 0.12);
+    else if (kind === 'coin') {
+      this.tone(t, 1320, 1320, 0.09, 0.08, 'triangle');
+      this.tone(t + 0.08, 1760, 1760, 0.14, 0.08, 'triangle');
+    } else this.tone(t, 220, 140, 0.18, 0.14, 'triangle');
+  }
+
+  dispose(): void {
+    for (const fn of this.cleanup) fn();
+    void this.ctx?.close();
+    this.ctx = null;
+  }
+}

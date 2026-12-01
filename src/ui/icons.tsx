@@ -125,3 +125,43 @@ export const JournalIcon = (p: IconProps): ReactElement => (
     <path d="M9 8h6" />
   </Svg>
 );
+
+export const HammerIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M14.5 6.5l3 3-9.5 9.5a2.1 2.1 0 0 1-3-3z" />
+    <path d="M12.5 4.5l2-1.5 6 6-1.5 2z" />
+  </Svg>
+);
+
+export const SunIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+  </Svg>
+);
+
+export const MoonIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z" />
+  </Svg>
+);
+
+export const CloudIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M7 18.5h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.4 1.6A3.3 3.3 0 0 0 7 18.5z" />
+  </Svg>
+);
+
+export const RainIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M7 15h10a3.6 3.6 0 0 0 .5-7.2 5.4 5.4 0 0 0-10.3 1.4A3 3 0 0 0 7 15z" />
+    <path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5" />
+  </Svg>
+);
+
+export const RotateArrowIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+    <path d="M19.5 4v4h-4" />
+  </Svg>
+);

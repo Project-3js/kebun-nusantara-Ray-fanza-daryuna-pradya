@@ -24,13 +24,17 @@ npm run test:e2e      # Playwright, against the production build
 | tutorial.test.ts | Order, early events remembered, completion, skip and replay |
 | clock.test.ts | Monotonic clock, rollback, restore |
 | colliders.test.ts | Circle, box, segment and world-boundary push-out |
-| schema.test.ts | Save validation (43 corruption and tampering cases, including forged capacities, duplicate job ids and impossible orders), stripping unknown fields, migrations, checksums, settings sanitization, new-game state |
+| schema.test.ts | Save validation (52 corruption and tampering cases, including forged capacities, duplicate job ids and impossible orders), stripping unknown fields, migrations, checksums, settings sanitization, new-game state |
 | ledger.test.ts | Item-limited production storage, upgrades keep contents, atomic transfers across storages, coins never negative, take-planning across backpack and barn, 1,500-step conservation fuzz test |
 | economy.test.ts | Prices and recipe margins, selling (backpack then barn), shop, buying with barn fallback, barn moves, store-all with partial fit, barn upgrade, order generation only from obtainable items (300 seeds), delivery, set aside, refill |
 | progression.test.ts | XP curve, level from XP, level rewards paid once (also after migration), many XP sources, region crops never unlock before the region |
 | quests.test.ts | Main quest progress and once-only claims, crop-specific objectives, state objectives, the whole chain is achievable, item rewards fall back to the barn, side quest accept/drop/claim once, active limit, daily tasks per date, reset without penalty, no reset by setting the date back |
 | world.test.ts | Region unlock rules and costs, shop and orders follow regions, rare seeds never sold, plots for every crop type in every region, every plot and spot on walkable ground, tree slots, discoveries once, forage regrowth |
 | workers.test.ts | Hiring limits and one-time cost, valid assignments, training, field rounds (water, harvest to barn, replant), idle and unassigned workers do nothing, exactly-once rounds (stepwise equals catch-up), pause when the barn is full, production worker uses barn only, warehouse keep amount, catch-up cap |
+| placement.test.ts | Footprints and rotation, valid ground, overlaps with fixed farm features and other structures, touching edges, world edge, roads, locked regions, steep ground (searched along the hillside), runtime obstacles, place/move/put away, levels and coins |
+| livestock.test.ts | Capacity, atomic feeding (backpack then barn), production once per feeding including offline, waiting when full, status, upgrades, houses with animals can’t be put away |
+| environment.test.ts | Deterministic weather, rain share per region, next change, rain waters crops only before readiness, day phase and labels, ambience mix |
+| upgrades.test.ts | Backpack upgrade keeps contents; faster production for jobs queued after an upgrade |
 | production.test.ts | Queueing takes ingredients (backpack then barn), queue limits, sequential timestamp completion including offline, idempotency, pause when full and resume on collect, partial collect, building and upgrading keep queue and storage |
 
 ### Integration (tests/integration, fake IndexedDB)
@@ -38,6 +42,7 @@ npm run test:e2e      # Playwright, against the production build
 | --- | --- |
 | saveManager.test.ts | Round trip, backup slot, recovery from damaged main save, corruption reporting, refusing invalid writes, concurrent saves, reopen (reload), schema migration on load, settings |
 | farmingFlow.test.ts | Full loop with inventory checks, ten-cycle sustainability, offline growth across a save/load, clock rollback after load |
+| structuresPersistence.test.ts | A real Phase 3 save migrated to v4 (queued jobs keep durations); structures and animals round trip; offline eggs exactly once across reloads |
 | progressionPersistence.test.ts | A real Phase 2 save migrated to v3 with retroactive XP and once-only level rewards; exact round trip of quests, regions, workers and exploration; offline worker rounds happen once across saves and reloads |
 | economyPersistence.test.ts | A real Phase 1 (v1) save migrated to v2 without loss; exact round trip of coins, barn, buildings, queues and orders; production while closed completes once and never again after reload |
 
@@ -62,20 +67,28 @@ npm run test:e2e      # Playwright, against the production build
 | desktop | Accept and complete Mbok Ijah’s side quest once |
 | desktop | Discover the old shrine once and receive rare seeds |
 | mobile-landscape | Journal opens from the HUD with three daily tasks |
+| desktop | Place a chicken coop; saved and charged once; prompt to open it |
+| desktop | A placement on the field is refused with its reason; Place disabled; nothing charged or saved |
+| desktop | Feed hens, close the game, return four minutes later, collect two eggs |
+| mobile-landscape | Build menu and placement bar by tap; action button hidden while placing |
 
 Economy E2E tests start from a prepared save: a new game is started through the UI, then the save is edited in IndexedDB (with the checksum recomputed in the page) to put the farmer at a facility with known items, and continued.
 
 Every E2E test that plays fails on any console error or uncaught exception.
 
-## Latest results (2026-11-30, Phase 3)
+## Note on screenshots
+
+Under software rendering, Playwright’s `page.screenshot` sometimes waits indefinitely for a stable frame. End-to-end tests therefore assert on the DOM and on saved data, not on images. For manual visual review, frames are captured through the Chrome DevTools Protocol (`Page.captureScreenshot`). Running more than one software-rendered browser at a time slows everything dramatically; run end-to-end tests with one worker.
+
+## Latest results (2026-12-01, Phase 4)
 
 | Check | Result |
 | --- | --- |
 | Type check (`tsc -b`) | Pass |
 | Lint (oxlint) | 0 warnings, 0 errors |
-| Unit + integration | 208 passed, 0 failed (20 files) |
+| Unit + integration | 245 passed, 0 failed (25 files) |
 | Production build | Pass |
-| End-to-end | 18 passed, 0 failed (the 18 skips are each project skipping the other device’s tests) |
+| End-to-end | 22 passed, 0 failed (the skips are each project skipping the other device’s tests) |
 
 Environment: Node 22, headless Chromium 157 with SwiftShader software WebGL.
 

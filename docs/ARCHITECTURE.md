@@ -38,6 +38,12 @@ The game is one cohesive application with strictly separated layers. React draws
 | `exploration/exploration.ts` | One-time discoveries and timed forage patches. |
 | `workers/workers.ts` | Hiring, assignment, training, and `runWorkers`, which processes every due work round in time order. |
 | `world/npcs.ts` | Villagers and hired workers as characters that stand, walk routes, greet the player and play work animations. |
+| `structures/placement.ts` | Grid footprints with rotation and every placement rule (terrain, region, roads, fixed obstacles, other structures, runtime obstacles such as trees). Place, move and put away. |
+| `livestock/animals.ts` | Animal houses: buying, feeding (ledger transaction), timestamped production, collection, upgrades. |
+| `environment/environment.ts` | Weather per 8-minute slot from a hash of the slot number; `rainedOn` for crop watering; day phase, time-of-day labels, daylight and the ambience mix. |
+| `audio/AmbienceEngine.ts` | WebAudio graph: looping filtered noise for rain and wind, scheduled synthesized birdsong and crickets, effect tones. Starts on the first user gesture. |
+| `world/StructureRenderer.ts`, `world/structureModels.ts` | Placed structures, their animals, glow at night and the placement preview. |
+| `rendering/RainEffect.ts` | Instanced rain streaks around the camera. |
 | `game/worldView.ts` | Pure builders for the journal, gate, villager and worker hut panels. |
 | `persistence/*` | IndexedDB wrapper, `SaveManager` (main + backup slots, checksums, queueing, migrations), `schema.ts` (validation and sanitization). |
 | `tutorial/tutorial.ts` | Pure tutorial state machine driven by gameplay events. |
@@ -92,12 +98,17 @@ Three slots. Empty slots hold a refill time; when it passes, an order is generat
 
 `Game.tickEconomy` (every 0.5 s, and before any player action that touches items) advances time in a fixed order: worker rounds first, then production, then the order board, then daily tasks. Worker rounds are listed for every assigned worker from their `lastRoundAt` up to now, sorted by time, and each is applied to the state as it was at that moment (crops ready by then, production advanced to then). Because the player’s own actions always run after this catch-up, workers never act “in the past” relative to the player. A round is identified by its worker and time; `lastRoundAt` moves forward in the same state update that applies the round, so a round can’t run twice, and running in small steps or one big catch-up gives identical results (tested). A catch-up processes at most 720 rounds per worker; older rounds are skipped, never queued.
 
+## Environment
+
+Time of day and weather are pure functions of the wall clock. Weather for an 8-minute slot comes from a hash of the slot number compared with per-region odds, using the same hash for every region so rain sweeps across the map together. A crop counts as watered if it was watered by hand or by a worker, or if `rainedOn` finds rain in its region between planting and the moment it became ready. Because nothing is random at run time, the answer is the same live, after reload and after any offline gap.
+
 ## Schema versions
 
 | Version | Phase | Change |
 | --- | --- | --- |
 | 1 | 1 | Farm, backpack, plots, tutorial, stats |
 | 2 | 2 | Coins, barn, production buildings and queues, order board, job counter, economy stats. Migration from v1 keeps everything and adds defaults. |
+| 4 | 4 | Placed structures (with animal houses), stored structures, backpack level, per-job production duration. Migration from v3 gives queued jobs their base recipe time. |
 | 3 | 3 | XP, level rewards claimed, unlocked regions, quests, workers, exploration, 22 new plots and tree slots. Migration from v2 appends the new plots as wild ground and converts recorded work into XP. |
 
 ## Extending

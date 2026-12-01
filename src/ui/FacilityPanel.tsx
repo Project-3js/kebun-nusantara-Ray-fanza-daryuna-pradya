@@ -5,6 +5,7 @@ import { formatDuration } from '../farming/growth';
 import { Dialog } from './Dialog';
 import { CoinIcon } from './icons';
 import { GatePanel, JournalPanel, NpcPanel, WorkersPanel } from './WorldPanels';
+import { BuildPanel, StructurePanel } from './BuildPanels';
 
 function Swatch({ item }: { item: ItemView }): ReactElement {
   return <span className={`item__swatch item__swatch--${item.kind}`} style={{ background: item.color }} aria-hidden="true" />;
@@ -99,6 +100,16 @@ function BarnPanel({ view }: { view: Extract<PanelView, { kind: 'barn' }> }): Re
             ))}
           </ul>
         </Section>
+      </div>
+      <div className="upgrade">
+        <span>Backpack: {view.backpackCapacity} slots</span>
+        {view.backpackUpgradeCost !== null ? (
+          <button className="btn btn--secondary btn--small" disabled={coins < view.backpackUpgradeCost} onClick={() => commands.upgradeBackpack()}>
+            Bigger backpack for <Price amount={view.backpackUpgradeCost} />
+          </button>
+        ) : (
+          <span className="hint">Biggest backpack</span>
+        )}
       </div>
       <div className="upgrade">
         <span>
@@ -321,14 +332,14 @@ function BuildingPanel({ view }: { view: Extract<PanelView, { kind: 'building' }
   );
 }
 
-const TITLES: Record<PanelView['kind'], string> = { barn: 'Barn', market: 'Market stall', orders: 'Order board', building: '', journal: 'Journal', gate: '', npc: '', workers: 'Worker hut' };
+const TITLES: Record<PanelView['kind'], string> = { barn: 'Barn', market: 'Market stall', orders: 'Order board', building: '', journal: 'Journal', gate: '', npc: '', workers: 'Worker hut', build: 'Build', structure: '' };
 
 export function FacilityPanel(): ReactElement | null {
   const { store, commands } = useGame();
   const view = useUi(store, (s) => s.panel);
   const coins = useUi(store, (s) => s.coins);
   if (!view) return null;
-  const title = view.kind === 'building' || view.kind === 'gate' || view.kind === 'npc' ? view.name : TITLES[view.kind];
+  const title = view.kind === 'building' || view.kind === 'gate' || view.kind === 'npc' || view.kind === 'structure' ? view.name : TITLES[view.kind];
   return (
     <Dialog title={title} onClose={() => commands.closePanel()} wide headerExtra={<Coins amount={coins} />}>
       {view.kind === 'barn' && <BarnPanel view={view} />}
@@ -339,6 +350,8 @@ export function FacilityPanel(): ReactElement | null {
       {view.kind === 'gate' && <GatePanel view={view} />}
       {view.kind === 'npc' && <NpcPanel view={view} />}
       {view.kind === 'workers' && <WorkersPanel view={view} />}
+      {view.kind === 'build' && <BuildPanel view={view} />}
+      {view.kind === 'structure' && <StructurePanel view={view} />}
     </Dialog>
   );
 }

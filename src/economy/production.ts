@@ -17,11 +17,16 @@ import { applyToState, buildingStorage, ledgerMessage, ledgerOf, type EconomyRes
 export function levelOf(building: BuildingState): BuildingLevel {
   const def = getBuilding(building.id);
   const levels = def?.levels ?? [];
-  return levels[Math.min(levels.length, Math.max(1, building.level)) - 1] ?? { queueSlots: 1, storageItems: 1, upgradeCost: null };
+  return levels[Math.min(levels.length, Math.max(1, building.level)) - 1] ?? { queueSlots: 1, storageItems: 1, upgradeCost: null, speed: 1 };
 }
 
 export function jobDurationMs(job: ProductionJob): number {
-  return (getRecipe(job.recipeId)?.durationSec ?? 0) * 1000;
+  return job.durationMs;
+}
+
+/** How long a recipe takes in this building at its current level. */
+export function recipeDurationMs(building: BuildingState, recipe: RecipeDefinition): number {
+  return Math.round((recipe.durationSec * 1000) / levelOf(building).speed);
 }
 
 export interface AdvanceResult {
@@ -47,7 +52,7 @@ export function advanceBuilding(building: BuildingState, now: number): AdvanceRe
       head.startedAt = now;
       changed = true;
     }
-    const finish = head.startedAt + recipe.durationSec * 1000;
+    const finish = head.startedAt + head.durationMs;
     if (finish > now) break;
     const stored = applyDeltas(storage, [{ itemId: recipe.output.itemId, delta: recipe.output.quantity }]);
     if (!stored.ok) {
@@ -115,7 +120,7 @@ export function queueRecipe(state: GameState, buildingId: string, recipeId: stri
   const paid = applyToState(advanced, ops);
   if (!paid.ok) return { ok: false, message: ledgerMessage(paid.result.error, paid.result.storage, paid.result.itemId) };
   const building = getBuildingState(paid.state, buildingId)!;
-  const job: ProductionJob = { id: `job-${advanced.jobSeq + 1}`, recipeId, startedAt: building.queue.length === 0 ? now : null, blockedAt: null };
+  const job: ProductionJob = { id: `job-${advanced.jobSeq + 1}`, recipeId, startedAt: building.queue.length === 0 ? now : null, blockedAt: null, durationMs: recipeDurationMs(building, recipe) };
   const next = replaceBuilding({ ...paid.state, jobSeq: advanced.jobSeq + 1 }, { ...building, queue: [...building.queue, job] });
   return { ok: true, state: next, message: 'Added to the queue.' };
 }
