@@ -2,6 +2,24 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [0.5.2] — 2026-12-01 — Scrollable panels on phones (from mobile testing)
+
+### Fixed
+- **Panels could run past the screen or clip their last lines on phones** (Backpack, Journal, Market Stall, Corn Mill and other buildings, Order Board, Settings). Dialogs scrolled as one block, header included, and the backpack had no inner scroll area. Every panel now keeps its header and Close button fixed and scrolls only its body, vertically, and only when the content is taller than the space.
+- Scroll areas use `touch-action: pan-y` for one-finger scrolling and `overscroll-behavior: contain` so scrolling never chains to the page. Touches and the mouse wheel inside a panel never reach the 3D view.
+
+- **Keyboard focus jumped back to the first button** several times a second inside panels that update live (for example a building with a job running). The dialog re-ran its setup on every render; it now runs once per opening.
+
+### Added
+- Read-only diagnostics for automated tests (camera angle and zoom, farmer position), enabled only with `?debug` or localStorage `kebun-debug` = `1`.
+
+### Tests
+- End-to-end, phone landscape with real one-finger touch drags: Backpack to its last line, Journal through its cards (then Claim on the last), Market Stall with 12 items (then Sell on the last row), Corn Mill with queue, goods, recipes and upgrade (then Upgrade), Order Board; headers and Close buttons stay in place and on screen; camera and farmer unchanged.
+- End-to-end, desktop: the mouse wheel scrolls a long panel without zooming the camera; a panel whose content fits has no scrollbar.
+- End-to-end, desktop: keyboard focus stays on the chosen button in a live-updating panel; gameplay keys work immediately after closing a panel, five rounds in a row.
+- The new tests fail against the previous layout and dialog, so they detect the original problems.
+- The livestock test now opens the backpack from the HUD; it had failed intermittently only inside the full suite, while 14 isolated reproductions of closing a panel and pressing B all worked. The dedicated keyboard test above guards that behaviour.
+
 ## [0.5.1] — 2026-12-01 — Quest claim button fix (from mobile testing)
 
 ### Fixed

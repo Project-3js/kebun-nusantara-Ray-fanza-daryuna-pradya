@@ -24,6 +24,11 @@ export class CameraRig {
   yaw = Math.PI;
   pitch = 0.74;
   private targetDistance = 9.5;
+
+  /** Current zoom distance (read-only, for diagnostics). */
+  get zoom(): number {
+    return this.targetDistance;
+  }
   /** How far along the head-to-camera line the camera sits (1 = unobstructed). */
   private fraction = 1;
   private readonly focus = new THREE.Vector3();

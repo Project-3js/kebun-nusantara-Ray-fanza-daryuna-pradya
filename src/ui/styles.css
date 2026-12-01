@@ -2199,3 +2199,61 @@ input[type='range'] {
 :root[data-theme='dark'] .claimed-badge {
   color: #a9dc8a;
 }
+
+/* ---------- Scrollable panels (mobile testing, 0.5.2) ---------- */
+
+/*
+ * Panels keep their header and close button fixed and scroll only their body, and only
+ * when the content is taller than the space available. One-finger vertical drags scroll
+ * the body; the scroll never chains to the page, and touches on a panel never reach the
+ * 3D view underneath (the game listens on the canvas only).
+ */
+.scroll-area {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dialog__head,
+.dialog__actions {
+  flex: none;
+}
+
+.dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Room for focus rings and button shadows at the scroll edges. */
+  margin: 0 -6px;
+  padding: 2px 6px 8px;
+}
+
+.backpack {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.backpack__head,
+.backpack__capacity {
+  flex: none;
+}
+
+.backpack__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 0 6px 8px;
+}
+
+.backpack__body > .hint:last-child {
+  margin-top: 12px;
+}

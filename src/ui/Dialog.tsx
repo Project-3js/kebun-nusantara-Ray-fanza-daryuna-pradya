@@ -4,13 +4,20 @@ import { CloseIcon } from './icons';
 /** Accessible modal panel used for confirmations, settings and about. */
 export function Dialog({ title, onClose, children, actions, wide, headerExtra }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean; headerExtra?: ReactNode }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
+  // The latest close handler, so the setup below runs once per opening. Callers pass a new
+  // function on every render; re-running the setup each time used to pull keyboard focus
+  // back to the first button several times a second in panels that update live.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('button, [href], input, select')?.focus();
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        closeRef.current();
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -18,7 +25,7 @@ export function Dialog({ title, onClose, children, actions, wide, headerExtra }:
       window.removeEventListener('keydown', onKey, true);
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -30,7 +37,7 @@ export function Dialog({ title, onClose, children, actions, wide, headerExtra }:
             <CloseIcon size={20} />
           </button>
         </div>
-        <div className="dialog__body">{children}</div>
+        <div className="dialog__body scroll-area">{children}</div>
         {actions && <div className="dialog__actions">{actions}</div>}
       </div>
     </div>

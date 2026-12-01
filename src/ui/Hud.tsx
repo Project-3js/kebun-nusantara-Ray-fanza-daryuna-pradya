@@ -292,6 +292,7 @@ function BackpackPanel(): ReactElement | null {
       <p className="backpack__capacity">
         {used} of {capacity} slots used
       </p>
+      <div className="backpack__body scroll-area">
       {items.length === 0 && <p className="hint">Empty. Harvest something!</p>}
       {groups.map((g) => {
         const list = items.filter((i) => i.kind === g.kind);
@@ -312,6 +313,7 @@ function BackpackPanel(): ReactElement | null {
         );
       })}
       <p className="hint">Store harvest in the barn and sell it at the market stall, both just west of the field.</p>
+      </div>
     </aside>
   );
 }

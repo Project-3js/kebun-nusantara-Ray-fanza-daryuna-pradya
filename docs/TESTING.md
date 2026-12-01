@@ -78,6 +78,9 @@ npm run test:e2e      # Playwright, against the production build
 | desktop | Feed hens, close the game, return four minutes later, collect two eggs |
 | mobile-landscape | Build menu and placement bar by tap; action button hidden while placing |
 | desktop and mobile-landscape (dark mode) | Journal: unfinished tasks locked and visibly distinct, forced taps pay nothing, five instant taps on a finished task pay once, Claimed and coins persist after reload |
+| mobile-landscape | Panels scroll with real one-finger drags (raw touch events): Backpack, Journal, Market Stall, Corn Mill, Order Board; headers fixed and on screen; buttons at the bottom work; camera and farmer unchanged |
+| desktop | Mouse wheel scrolls a long panel without zooming the camera; a fitting panel has no scrollbar |
+| desktop | Keyboard focus stays put in a live-updating panel; gameplay keys work right after closing a panel (five rounds) |
 | desktop | Offline: after one visit, offline reload opens the game, starts a farm, tills and saves |
 | desktop | Update: a changed service worker is offered; Update now saves and switches; the farm is intact |
 
@@ -88,6 +91,10 @@ Every E2E test that plays fails on any console error or uncaught exception.
 ## Note on screenshots
 
 Under software rendering, Playwright’s `page.screenshot` sometimes waits indefinitely for a stable frame. End-to-end tests therefore assert on the DOM and on saved data, not on images. For manual visual review, frames are captured through the Chrome DevTools Protocol (`Page.captureScreenshot`). Running more than one software-rendered browser at a time slows everything dramatically; run end-to-end tests with one worker.
+
+## Touch scrolling in tests
+
+`Input.synthesizeScrollGesture` with a touch source does not scroll anything in headless Chromium (checked on a plain page). Raw `Input.dispatchTouchEvent` touchStart / touchMove / touchEnd sequences are scrolled natively by the browser, like a finger, so `e2e/panels.spec.ts` uses those. It also waits for panels’ opening animations before measuring positions.
 
 ## Writing stable end-to-end tests
 
@@ -101,7 +108,7 @@ Under software rendering frames are slow, so a test must wait for the state it n
 | Lint (oxlint) | 0 warnings, 0 errors |
 | Unit + integration | 268 passed, 0 failed (31 files) |
 | Production build | Pass |
-| End-to-end | 26 passed, 0 failed (the skips are each project skipping the other device’s tests) |
+| End-to-end | 34 passed, 0 failed (the skips are each project skipping the other device’s tests) |
 
 Environment: Node 22, headless Chromium 157 with SwiftShader software WebGL.
 

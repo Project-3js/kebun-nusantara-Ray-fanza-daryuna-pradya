@@ -284,6 +284,7 @@ export class Game implements GameCommands {
       this.audio.setVolumes(this.settings.masterVolume, this.settings.ambienceVolume, this.settings.muted);
     }
     this.updateEnvironment(this.clock.now(), 0);
+    this.exposeDiagnostics();
     this.observeResize();
     this.listenLifecycle();
 
@@ -918,6 +919,24 @@ export class Game implements GameCommands {
     if (this.state) this.commit(upgradeFacility(this.state, buildingId));
   }
 
+
+  /**
+   * Read-only camera and farmer state for automated tests, enabled only with ?debug in the
+   * address or localStorage `kebun-debug` = "1". It can read but not change anything.
+   */
+  private exposeDiagnostics(): void {
+    let enabled = false;
+    try {
+      enabled = new URLSearchParams(window.location.search).has('debug') || window.localStorage.getItem('kebun-debug') === '1';
+    } catch {
+      enabled = false;
+    }
+    if (!enabled) return;
+    (window as unknown as { __kebunDebug?: unknown }).__kebunDebug = {
+      camera: () => ({ yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom }),
+      player: () => ({ x: this.player.position.x, z: this.player.position.z, facing: this.player.facing }),
+    };
+  }
 
   /** Optional on-screen performance numbers, for checking real devices. */
   private sampleStats(dt: number): void {
