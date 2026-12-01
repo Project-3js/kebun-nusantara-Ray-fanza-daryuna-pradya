@@ -2103,3 +2103,59 @@ input[type='range'] {
     padding: 0 12px;
   }
 }
+
+/* ---------- Phase 5: PWA ---------- */
+
+.menu__pwa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.menu__pwa .btn--quiet {
+  color: var(--santan);
+}
+
+.update-banner {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.import-confirm {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(199, 68, 46, 0.1);
+  font-size: 14px;
+}
+
+.import-confirm .button-row {
+  margin-top: 8px;
+}
+
+.stats {
+  position: absolute;
+  left: 50%;
+  top: 58px;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: rgba(20, 24, 18, 0.72);
+  color: #f6eedb;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  z-index: 8;
+}

@@ -10,6 +10,7 @@ import { buildStructures } from './structures';
 import { buildTerrain, buildWater, terrainHeight } from './terrain';
 import { buildVegetation, type VegetationSet } from './vegetation';
 import { constrainToWorld } from './walkable';
+import { freeze } from '../rendering/adaptiveResolution';
 
 export interface PropTarget {
   id: 'seed-crate' | 'compost-bin';
@@ -48,6 +49,14 @@ export class World {
     this.gateColliders = [...this.regionProps.gateColliders.values()];
     this.active = [...this.staticColliders, ...this.gateColliders];
     this.cameraOccluders = [...structures.cameraOccluders, ...this.facilities.cameraOccluders];
+    // Nothing here moves except the water, clouds, villagers and a few animated parts.
+    freeze(terrain);
+    for (const o of structures.group.children) freeze(o);
+    this.vegetation.group.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh) freeze(o);
+    });
+    for (const o of this.facilities.group.children) freeze(o);
+    for (const o of this.regionProps.group.children) freeze(o);
     this.props = [
       { id: 'seed-crate', x: SEED_CRATE_POS.x, z: SEED_CRATE_POS.z, mesh: structures.seedCrate },
       { id: 'compost-bin', x: COMPOST_BIN_POS.x, z: COMPOST_BIN_POS.z, mesh: structures.compostBin },
@@ -88,8 +97,20 @@ export class World {
     return terrainHeight(x, z);
   }
 
+  private swayClock = 0;
+
+  /** Hides each outer region’s plants while the player is far from it (they are behind hills). */
+  updateDetail(x: number, z: number): void {
+    for (const r of this.vegetation.regionGroups.values()) r.group.visible = Math.hypot(x - r.x, z - r.z) < 80;
+  }
+
   update(time: number, dt: number): void {
-    this.vegetation.update(time);
+    // Wind sway is subtle; 30 updates a second are plenty.
+    this.swayClock += dt;
+    if (this.swayClock >= 1 / 30) {
+      this.swayClock = 0;
+      this.vegetation.update(time);
+    }
     this.facilities.update(time, dt);
     this.regionProps.update(time);
     this.water.position.y = -0.62 + Math.sin(time * 0.8) * 0.02;

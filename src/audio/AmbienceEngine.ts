@@ -9,6 +9,8 @@ export class AmbienceEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private ambience: GainNode | null = null;
+  /** Effects go straight to the master volume, not through the nature-sounds volume. */
+  private effects: GainNode | null = null;
   private rain: GainNode | null = null;
   private wind: GainNode | null = null;
   private nextBird = 0;
@@ -39,6 +41,9 @@ export class AmbienceEngine {
     this.master.connect(ctx.destination);
     this.ambience = ctx.createGain();
     this.ambience.connect(this.master);
+    this.effects = ctx.createGain();
+    this.effects.gain.value = 0.9;
+    this.effects.connect(this.master);
 
     const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noise.getChannelData(0);
@@ -92,7 +97,7 @@ export class AmbienceEngine {
     }
   }
 
-  private tone(t: number, from: number, to: number, duration: number, gain: number, type: OscillatorType = 'sine'): void {
+  private tone(t: number, from: number, to: number, duration: number, gain: number, type: OscillatorType = 'sine', bus: GainNode | null = this.ambience): void {
     const ctx = this.ctx!;
     const osc = ctx.createOscillator();
     osc.type = type;
@@ -102,7 +107,7 @@ export class AmbienceEngine {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(gain, t + duration * 0.15);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    osc.connect(g).connect(this.ambience!);
+    osc.connect(g).connect(bus!);
     osc.start(t);
     osc.stop(t + duration + 0.02);
   }
@@ -129,11 +134,12 @@ export class AmbienceEngine {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !this.master) return;
     const t = ctx.currentTime;
-    if (kind === 'harvest') this.tone(t, 420, 760, 0.16, 0.12);
+    const fx = this.effects;
+    if (kind === 'harvest') this.tone(t, 420, 760, 0.16, 0.12, 'sine', fx);
     else if (kind === 'coin') {
-      this.tone(t, 1320, 1320, 0.09, 0.08, 'triangle');
-      this.tone(t + 0.08, 1760, 1760, 0.14, 0.08, 'triangle');
-    } else this.tone(t, 220, 140, 0.18, 0.14, 'triangle');
+      this.tone(t, 1320, 1320, 0.09, 0.07, 'triangle', fx);
+      this.tone(t + 0.08, 1760, 1760, 0.14, 0.07, 'triangle', fx);
+    } else this.tone(t, 220, 140, 0.18, 0.12, 'triangle', fx);
   }
 
   dispose(): void {

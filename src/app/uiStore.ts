@@ -250,6 +250,15 @@ export interface TutorialView {
   total: number;
 }
 
+export interface PwaState {
+  /** The game is cached and can start without a connection. */
+  offlineReady: boolean;
+  /** A new version has been downloaded and is waiting. */
+  updateReady: boolean;
+  /** The browser offers to install the game as an app. */
+  canInstall: boolean;
+}
+
 export interface UiSnapshot {
   screen: Screen;
   errorMessage: string | null;
@@ -277,6 +286,8 @@ export interface UiSnapshot {
   journalBadge: number;
   env: { time: string; period: 'morning' | 'afternoon' | 'evening' | 'night'; weather: 'sunny' | 'cloudy' | 'rain'; next: string | null };
   placing: { name: string; valid: boolean; reason: string; moving: boolean } | null;
+  pwa: PwaState;
+  stats: { fps: number; calls: number; triangles: number; scale: number } | null;
   panel: PanelView | null;
   tutorial: TutorialView | null;
   toasts: ToastMessage[];
@@ -312,6 +323,8 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   journalBadge: 0,
   env: { time: '06:00', period: 'morning', weather: 'sunny', next: null },
   placing: null,
+  pwa: { offlineReady: false, updateReady: false, canInstall: false },
+  stats: null,
   panel: null,
   tutorial: null,
   toasts: [],

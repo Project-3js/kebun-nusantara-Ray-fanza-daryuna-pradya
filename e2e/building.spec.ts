@@ -10,7 +10,7 @@ const COOP_WITH_HENS = {
 
 test('building: place a chicken coop where it fits, and it is saved', async ({ page }) => {
   const errors = watchErrors(page);
-  await continueFromPreparedSave(page, { ...STAND.meadow, coins: 1000, data: { xp: 150, levelRewardsClaimed: 4 } });
+  await continueFromPreparedSave(page, { ...STAND.meadow, coins: 1000, data: { xp: 300, levelRewardsClaimed: 4 } });
   await expect(page.locator('.env-pill')).toContainText(/\d\d:\d\d/);
   await page.getByRole('button', { name: 'Build' }).click();
   await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Chicken coop' }).click();
@@ -45,7 +45,7 @@ test('building: a placement on the field is refused and nothing is charged', asy
 
 test('livestock: feed the hens, close the game, and collect eggs on return', async ({ page }) => {
   const errors = watchErrors(page);
-  await continueFromPreparedSave(page, { ...STAND.meadow, coins: 500, items: [{ itemId: 'corn', quantity: 5 }], data: { xp: 150, levelRewardsClaimed: 4, ...COOP_WITH_HENS } });
+  await continueFromPreparedSave(page, { ...STAND.meadow, coins: 500, items: [{ itemId: 'corn', quantity: 5 }], data: { xp: 300, levelRewardsClaimed: 4, ...COOP_WITH_HENS } });
   await expect(page.locator('.prompt')).toContainText('Open the chicken coop');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Chicken coop' });

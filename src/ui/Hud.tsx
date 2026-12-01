@@ -117,6 +117,17 @@ function PlacementBar(): ReactElement | null {
   );
 }
 
+function StatsOverlay(): ReactElement | null {
+  const { store } = useGame();
+  const stats = useUi(store, (s) => s.stats);
+  if (!stats) return null;
+  return (
+    <div className="stats" aria-label="Performance">
+      {stats.fps} fps, {stats.calls} draws, {Math.round(stats.triangles / 1000)}k tris, {stats.scale}× res
+    </div>
+  );
+}
+
 function QuestTracker(): ReactElement | null {
   const { store, commands } = useGame();
   const q = useUi(store, (s) => s.tracker);
@@ -342,6 +353,7 @@ export function Hud(): ReactElement {
       )}
       {!placing && <ActionControl />}
       <PlacementBar />
+      <StatsOverlay />
       <BackpackPanel />
       <FacilityPanel />
     </div>

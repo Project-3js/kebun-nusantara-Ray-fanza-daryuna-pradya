@@ -60,10 +60,12 @@ import { unlockRegion } from '../regions/regions';
 import { discover, forage, forageReadyIn } from '../exploration/exploration';
 import { assignWorker, hireWorker, runWorkers, setWorkerOptions, upgradeWorker } from '../workers/workers';
 import { totalItems } from '../inventory/inventory';
+import { exportSaveText, parseSaveText, type ImportResult } from '../persistence/transfer';
 import { AmbienceEngine } from '../audio/AmbienceEngine';
 import { ambienceMix, clockLabel, dayPhase, daylight, nextWeatherChange, timeOfDay, weatherAt } from '../environment/environment';
 import { advanceAllHouses, buyAnimal, collectAnimalProducts, feedAnimals, upgradeHouse } from '../livestock/animals';
 import { RainEffect } from '../rendering/RainEffect';
+import { AdaptiveResolution } from '../rendering/adaptiveResolution';
 import { getStructure } from '../config/structures';
 import { centreOf, footprint, moveStructure, placeStructure, storeStructure, validatePlacement, type Rotation } from '../structures/placement';
 import { StructureRenderer } from '../world/StructureRenderer';
@@ -124,6 +126,13 @@ export interface GameCommands {
   upgradeHouse(structureId: string): void;
   storeStructure(structureId: string): void;
   upgradeBackpack(): void;
+  saveNow(): Promise<void>;
+  /** The current save as a file’s text, or null if there is none. */
+  exportSave(): Promise<string | null>;
+  /** Checks a save file; nothing is written. */
+  previewImport(text: string): ImportResult;
+  /** Replaces the saved farm with an imported one (from the title screen only). */
+  importSave(text: string): Promise<boolean>;
 }
 
 const TOOL_VISUAL: Record<ToolId, ToolVisual> = { auto: 'none', hoe: 'hoe', seeds: 'seeds', can: 'can', fertilizer: 'fertilizer' };
@@ -163,6 +172,9 @@ export class Game implements GameCommands {
   private rain!: RainEffect;
   private audio: AmbienceEngine | null = null;
   private envTimer = 0;
+  private adaptive: AdaptiveResolution | null = null;
+  private statsTimer = 0;
+  private statsFrames = 0;
   private night = 0;
   private structureKey = '';
   /** Placement mode: what is being placed (or moved) and where the preview is. */
@@ -262,6 +274,7 @@ export class Game implements GameCommands {
     this.input = new InputManager(this.renderer.canvas);
     this.input.onDeviceChange = (device) => this.store.patch({ inputDevice: device });
 
+    this.adaptive = new AdaptiveResolution(Math.min(0.75, quality.pixelRatio), quality.pixelRatio);
     this.structures = new StructureRenderer(this.cache);
     this.renderer.scene.add(this.structures.group);
     this.rain = new RainEffect(quality.name === 'low' ? 220 : quality.name === 'balanced' ? 400 : 650);
@@ -348,7 +361,13 @@ export class Game implements GameCommands {
   private readonly frame = (t: number): void => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.1, Math.max(0, (t - this.lastFrame) / 1000));
+    const rawDt = Math.max(0, (t - this.lastFrame) / 1000);
+    const dt = Math.min(0.1, rawDt);
+    if (this.settings.graphicsQuality === 'auto' && this.adaptive) {
+      const ratio = this.adaptive.sample(rawDt);
+      if (ratio !== null) this.renderer.setPixelRatio(ratio);
+    }
+    this.sampleStats(rawDt);
     this.lastFrame = t;
     this.elapsed += dt;
     const now = this.clock.now();
@@ -366,6 +385,7 @@ export class Game implements GameCommands {
       this.updateEnvironment(now, dt);
     }
     this.rain.update(dt, this.camera.camera.position, this.envRaining);
+    this.world.updateDetail(this.player.position.x, this.player.position.z);
     this.structures.update(dt, this.elapsed, this.night);
     this.world.npcs.update(dt, { x: this.player.position.x, z: this.player.position.z }, this.world.colliders, this.world.bounds, this.night > 0.6);
     for (const t of this.npcTargets) {
@@ -898,6 +918,58 @@ export class Game implements GameCommands {
     if (this.state) this.commit(upgradeFacility(this.state, buildingId));
   }
 
+
+  /** Optional on-screen performance numbers, for checking real devices. */
+  private sampleStats(dt: number): void {
+    if (!this.settings.showStats) {
+      if (this.store.get().stats) this.store.patch({ stats: null });
+      return;
+    }
+    this.statsFrames += 1;
+    this.statsTimer += dt;
+    if (this.statsTimer < 0.5) return;
+    const info = this.renderer.renderer.info.render;
+    this.store.patch({ stats: { fps: Math.round(this.statsFrames / this.statsTimer), calls: info.calls, triangles: info.triangles, scale: Math.round(this.renderer.pixelRatio * 100) / 100 } });
+    this.statsFrames = 0;
+    this.statsTimer = 0;
+  }
+
+  // ---------------------------------------------------------------- save files
+
+  async exportSave(): Promise<string | null> {
+    if (!this.savesAvailable) return null;
+    if (this.state) await this.saveNow();
+    const record = await this.saves.exportRecord();
+    return record ? exportSaveText(record, Date.now()) : null;
+  }
+
+  previewImport(text: string): ImportResult {
+    return parseSaveText(text);
+  }
+
+  async importSave(text: string): Promise<boolean> {
+    if (this.mode !== 'menu' || !this.savesAvailable) return false;
+    const parsed = parseSaveText(text);
+    if (!parsed.ok) {
+      this.toast(parsed.message, 'warning');
+      return false;
+    }
+    try {
+      // Saved like any other save: validated, and the previous save kept as the backup.
+      await this.saves.save(parsed.state, parsed.summary.savedAt);
+    } catch (error) {
+      console.error('Import failed', error);
+      this.toast('The save couldn’t be stored.', 'warning');
+      return false;
+    }
+    this.loadedState = { state: parsed.state, recovered: false };
+    this.loadedSavedAt = parsed.summary.savedAt;
+    this.plots.sync(parsed.state.plots, this.clock.now());
+    this.syncFacilities(parsed.state, this.clock.now());
+    this.store.patch({ hasSave: true, lastSavedAt: parsed.summary.savedAt, saveProblem: null });
+    this.toast('Save imported. Press Continue to play it.', 'success');
+    return true;
+  }
 
   // ---------------------------------------------------------------- environment
 

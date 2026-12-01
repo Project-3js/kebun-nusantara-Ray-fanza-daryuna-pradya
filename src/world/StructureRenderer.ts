@@ -6,6 +6,7 @@ import { centreOf, footprint, type Rotation } from '../structures/placement';
 import type { Collider } from './colliders';
 import { animalGeometry, structureGeometry } from './structureModels';
 import { terrainHeight } from './terrain';
+import { freeze } from '../rendering/adaptiveResolution';
 
 interface View {
   key: string;
@@ -89,6 +90,7 @@ export class StructureRenderer {
         }
       }
       this.group.add(root);
+      freeze(root);
       this.views.set(s.id, { key, root, animals, bounds: { minX: -def.w / 2 + 0.4, maxX: def.w / 2 - 0.4, minZ: -def.d / 2 + 0.6, maxZ: def.d / 2 - 0.4 } });
     }
     for (const [id, v] of this.views) {

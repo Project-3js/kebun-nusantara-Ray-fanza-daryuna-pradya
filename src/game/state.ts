@@ -214,6 +214,8 @@ export interface GameSettings {
   masterVolume: number;
   ambienceVolume: number;
   muted: boolean;
+  /** Shows frame rate, draw calls and resolution, for checking performance on a device. */
+  showStats: boolean;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -223,4 +225,5 @@ export const DEFAULT_SETTINGS: GameSettings = {
   masterVolume: 0.7,
   ambienceVolume: 0.8,
   muted: false,
+  showStats: false,
 };

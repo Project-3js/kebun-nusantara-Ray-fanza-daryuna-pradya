@@ -1,9 +1,10 @@
 import { useState, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 import { useUi } from '../app/uiStore';
-import { GAME_TITLE } from '../config/gameConfig';
+import { APP_VERSION, GAME_TITLE } from '../config/gameConfig';
 import { Dialog } from './Dialog';
 import { SettingsPanel } from './SettingsPanel';
+import { promptInstall } from '../pwa/registerServiceWorker';
 
 function timeAgo(ts: number | null): string | null {
   if (!ts) return null;
@@ -21,6 +22,7 @@ export function MainMenu(): ReactElement {
   const hasSave = useUi(store, (s) => s.hasSave);
   const saveProblem = useUi(store, (s) => s.saveProblem);
   const lastSavedAt = useUi(store, (s) => s.lastSavedAt);
+  const pwa = useUi(store, (s) => s.pwa);
   const [dialog, setDialog] = useState<'none' | 'confirm' | 'settings' | 'about'>('none');
   const [busy, setBusy] = useState(false);
 
@@ -66,6 +68,16 @@ export function MainMenu(): ReactElement {
           </div>
         </nav>
         {hasSave && lastSavedAt ? <p className="menu__meta">{timeAgo(lastSavedAt)}</p> : null}
+        {(pwa.offlineReady || pwa.canInstall) && (
+          <div className="menu__pwa">
+            {pwa.offlineReady && <span className="menu__meta">Ready to play offline</span>}
+            {pwa.canInstall && (
+              <button className="btn btn--quiet btn--small" onClick={() => void promptInstall()}>
+                Install app
+              </button>
+            )}
+          </div>
+        )}
         {saveProblem && (
           <p className="menu__warning" role="status">
             {saveProblem}
@@ -99,7 +111,7 @@ export function MainMenu(): ReactElement {
       )}
       {dialog === 'settings' && (
         <Dialog title="Settings" onClose={() => setDialog('none')}>
-          <SettingsPanel />
+          <SettingsPanel allowImport />
         </Dialog>
       )}
       {dialog === 'about' && (
@@ -108,7 +120,7 @@ export function MainMenu(): ReactElement {
             A cozy 3D farming game set in an Indonesian tropical plantation. This early build covers the first farming loop: tilling, planting, watering, composting and harvesting in the Tropical Lowland.
           </p>
           <p>Highland coffee and tea, the spice garden, the fruit orchard, markets and workers are planned for later updates.</p>
-          <p className="hint">All 3D models are generated in code for this game. Typeface: Plus Jakarta Sans by Tokotype, SIL Open Font License.</p>
+          <p className="hint">Version {APP_VERSION}. All 3D models and sounds are generated in code for this game. Typeface: Plus Jakarta Sans by Tokotype, SIL Open Font License.</p>
         </Dialog>
       )}
     </div>

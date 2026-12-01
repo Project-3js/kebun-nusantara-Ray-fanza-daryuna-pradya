@@ -13,15 +13,16 @@ describe('levels and XP', () => {
   it('has a strictly increasing XP curve', () => {
     for (let l = 2; l <= MAX_LEVEL; l++) expect(xpForLevel(l) - xpForLevel(l - 1)).toBeGreaterThan(xpForLevel(l - 1) - xpForLevel(Math.max(1, l - 2)) - 1);
     expect(xpForLevel(1)).toBe(0);
-    expect(xpForLevel(2)).toBe(30);
+    expect(xpForLevel(2)).toBe(50);
+    expect(xpForLevel(5)).toBe(500);
   });
 
   it('derives level from XP and caps at the maximum', () => {
     expect(levelForXp(0)).toBe(1);
-    expect(levelForXp(29)).toBe(1);
-    expect(levelForXp(30)).toBe(2);
+    expect(levelForXp(49)).toBe(1);
+    expect(levelForXp(50)).toBe(2);
     expect(levelForXp(1e9)).toBe(MAX_LEVEL);
-    expect(levelProgress(40)).toMatchObject({ level: 2, into: 10, needed: xpForLevel(3) - 30 });
+    expect(levelProgress(60)).toMatchObject({ level: 2, into: 10, needed: xpForLevel(3) - 50 });
   });
 
   it('pays each level’s coins exactly once, even across several levels at once', () => {

@@ -19,7 +19,7 @@ test('main quest: claim the reward once from the tracker, and it is saved', asyn
 
 test('region gate: opens at level 5 for 500 coins and stays open after reload', async ({ page }) => {
   const errors = watchErrors(page);
-  await continueFromPreparedSave(page, { ...STAND.highlandGate, coins: 800, data: { xp: 240, levelRewardsClaimed: 5 } });
+  await continueFromPreparedSave(page, { ...STAND.highlandGate, coins: 800, data: { xp: 500, levelRewardsClaimed: 5 } });
   await expect(page.locator('.prompt')).toContainText('Gate to the Highland Plantation');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Highland Plantation' });
@@ -36,7 +36,7 @@ test('region gate: opens at level 5 for 500 coins and stays open after reload', 
 
 test('workers: hire, assign, and they harvest while the game is closed', async ({ page }) => {
   const errors = watchErrors(page);
-  await continueFromPreparedSave(page, { ...STAND.workerHut, coins: 500, data: { xp: 80, levelRewardsClaimed: 3 } });
+  await continueFromPreparedSave(page, { ...STAND.workerHut, coins: 500, data: { xp: 150, levelRewardsClaimed: 3 } });
   // Plant the first four lowland plots through the save, starting now.
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();

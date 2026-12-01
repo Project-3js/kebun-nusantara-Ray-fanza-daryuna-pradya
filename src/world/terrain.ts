@@ -78,7 +78,7 @@ const SPICE = new THREE.Color('#4b7a35');
 const ORCHARD = new THREE.Color('#86a845');
 
 export function buildTerrain(): THREE.Mesh {
-  const segments = 150;
+  const segments = 128;
   const plane = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, segments, segments);
   plane.rotateX(-Math.PI / 2);
   const pos = plane.getAttribute('position');

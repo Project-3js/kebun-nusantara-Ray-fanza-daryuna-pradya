@@ -2,7 +2,13 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { getCrop } from '../../src/config/crops';
 import { plotLayout } from '../../src/config/gameConfig';
-import { levelRewardCoins, xpForLevel } from '../../src/config/progression';
+import { convertLegacyXp, legacyXpForLevel, levelRewardCoins, xpForLevel } from '../../src/config/progression';
+
+function legacyLevel(xp: number): number {
+  let l = 1;
+  while (l < 20 && xp >= legacyXpForLevel(l + 1)) l++;
+  return l;
+}
 import { WORKER_LEVELS } from '../../src/config/workers';
 import { createNewGameState, type GameState } from '../../src/game/state';
 import { applyEvents } from '../../src/progression/events';
@@ -48,12 +54,14 @@ describe('Phase 3 persistence (IndexedDB)', () => {
     expect(s.plots).toHaveLength(plotLayout().length);
     expect(s.plots[0]!.state).toEqual({ kind: 'tilled' });
     expect(s.plots.slice(12).every((p) => p.state.kind === 'wild')).toBe(true);
+    // Work done counts as XP on the curve of the time, then moves to today’s curve (v5).
     const retro = 10 + 8 + 6 + 3 * 6 + 10 * 2 + 3 * 3 + Math.floor(40 / 2);
-    expect(s.xp).toBe(retro);
+    expect(s.xp).toBe(convertLegacyXp(retro));
+    expect(levelForXp(s.xp)).toBe(legacyLevel(retro));
     expect(s.coins).toBe(333);
     expect(s.regions).toEqual(['tropical-lowland']);
     // Pending level rewards are settled exactly once on the first XP change.
-    const level = levelForXp(retro);
+    const level = levelForXp(s.xp);
     const settled = addXp(s, 0);
     let expected = 333;
     for (let l = 2; l <= level; l++) expected += levelRewardCoins(l);

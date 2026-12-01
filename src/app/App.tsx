@@ -6,6 +6,8 @@ import { PauseMenu } from '../ui/PauseMenu';
 import { RotateHint } from '../ui/RotateHint';
 import { GameContext, type GameContextValue } from './GameContext';
 import { UiStore, useUi } from './uiStore';
+import { setupPwa } from '../pwa/registerServiceWorker';
+import { UpdateBanner } from '../ui/UpdateBanner';
 
 export function App(): ReactElement {
   const viewport = useRef<HTMLDivElement>(null);
@@ -13,6 +15,8 @@ export function App(): ReactElement {
   const [game, setGame] = useState<Game | null>(null);
   const screen = useUi(store, (s) => s.screen);
   const errorMessage = useUi(store, (s) => s.errorMessage);
+
+  useEffect(() => setupPwa(store), [store]);
 
   useEffect(() => {
     if (!viewport.current) return;
@@ -43,6 +47,7 @@ export function App(): ReactElement {
           {screen === 'menu' && <MainMenu />}
           {(screen === 'playing' || screen === 'paused') && <Hud />}
           {screen === 'paused' && <PauseMenu />}
+          <UpdateBanner />
         </GameContext.Provider>
       )}
       <RotateHint />

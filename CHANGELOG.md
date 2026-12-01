@@ -2,6 +2,23 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [0.5.0] — 2026-12-01 — Phase 5: Polishing & Deployment
+
+### Added
+- **Progressive Web App:** web app manifest, icons (including maskable and Apple touch), and a service worker generated at build time from the exact list of built files. The app shell and all assets are cached on the first visit; the game then opens and plays fully offline (tested). Hashed assets are served cache-first; the page is network-first with the cached shell as fallback.
+- **Update handling:** new versions download in the background and wait; a banner offers “Update now”, which saves the farm before switching and reloading. Old caches are removed.
+- **Install:** “Install app” on the title screen where the browser offers it; “Ready to play offline” once cached.
+- **Save recovery:** export the farm to a save file from Settings (title screen or pause); import a save file from the title screen with a confirmation showing its level, coins and date. Imports go through the same integrity check, migration and validation as normal loads, and the replaced farm is kept as the backup.
+- **Performance:** adaptive render resolution in Auto quality (steps down below 30 fps, back up after sustained smooth play); transforms of static objects frozen; vegetation sway at 30 Hz; outer-region plants skipped when far away; terrain grid trimmed. Optional on-screen performance stats (fps, draw calls, triangles, resolution).
+- **Balance model** (`src/balance/analysis.ts`) with tests and a generated report (`docs/BALANCE.md`).
+- **Repository preparation:** GitHub Actions CI, `.nvmrc`, `.editorconfig`, `.gitattributes`, `vercel.json`, `docs/DEPLOYMENT.md`.
+- Version shown in About.
+
+### Changed
+- **Steeper XP curve** (level 5 at 500 XP, level 9 at 1,800, level 20 at 9,025): the old curve let an engaged player reach level 9 in about 40 minutes. Saves migrate to schema v5 keeping each player’s level and progress within it.
+- **Animal products pay more** (egg 16, duck egg 30, goat milk 48): animals previously earned only 6 coins over their feed.
+- **Audio:** effect sounds now go straight to the master volume instead of through the nature-sounds volume, so turning nature down no longer silences feedback; effect levels evened out.
+
 ## [0.4.0] — 2026-12-01 — Phase 4: Advanced Gameplay
 
 ### Added

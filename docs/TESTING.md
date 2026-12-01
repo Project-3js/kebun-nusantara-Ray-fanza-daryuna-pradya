@@ -35,6 +35,9 @@ npm run test:e2e      # Playwright, against the production build
 | livestock.test.ts | Capacity, atomic feeding (backpack then barn), production once per feeding including offline, waiting when full, status, upgrades, houses with animals can’t be put away |
 | environment.test.ts | Deterministic weather, rain share per region, next change, rain waters crops only before readiness, day phase and labels, ambience mix |
 | upgrades.test.ts | Backpack upgrade keeps contents; faster production for jobs queued after an upgrade |
+| transfer.test.ts | Save files round trip; reject non-saves, edited and damaged files, invalid data; upgrade older versions; refuse newer ones |
+| adaptive.test.ts | Resolution steps down when slow, up after sustained smooth frames, ignores pauses |
+| balance.test.ts | Every crop, recipe and animal profitable; pacing within targets; regions affordable at their level; old-curve XP keeps its level (and writes docs/BALANCE.md on request) |
 | production.test.ts | Queueing takes ingredients (backpack then barn), queue limits, sequential timestamp completion including offline, idempotency, pause when full and resume on collect, partial collect, building and upgrading keep queue and storage |
 
 ### Integration (tests/integration, fake IndexedDB)
@@ -43,6 +46,7 @@ npm run test:e2e      # Playwright, against the production build
 | saveManager.test.ts | Round trip, backup slot, recovery from damaged main save, corruption reporting, refusing invalid writes, concurrent saves, reopen (reload), schema migration on load, settings |
 | farmingFlow.test.ts | Full loop with inventory checks, ten-cycle sustainability, offline growth across a save/load, clock rollback after load |
 | structuresPersistence.test.ts | A real Phase 3 save migrated to v4 (queued jobs keep durations); structures and animals round trip; offline eggs exactly once across reloads |
+| v5Migration.test.ts | A Phase 4 save mid-level 7 keeps level 7 and its claimed rewards on the new curve |
 | progressionPersistence.test.ts | A real Phase 2 save migrated to v3 with retroactive XP and once-only level rewards; exact round trip of quests, regions, workers and exploration; offline worker rounds happen once across saves and reloads |
 | economyPersistence.test.ts | A real Phase 1 (v1) save migrated to v2 without loss; exact round trip of coins, barn, buildings, queues and orders; production while closed completes once and never again after reload |
 
@@ -71,6 +75,8 @@ npm run test:e2e      # Playwright, against the production build
 | desktop | A placement on the field is refused with its reason; Place disabled; nothing charged or saved |
 | desktop | Feed hens, close the game, return four minutes later, collect two eggs |
 | mobile-landscape | Build menu and placement bar by tap; action button hidden while placing |
+| desktop | Offline: after one visit, offline reload opens the game, starts a farm, tills and saves |
+| desktop | Update: a changed service worker is offered; Update now saves and switches; the farm is intact |
 
 Economy E2E tests start from a prepared save: a new game is started through the UI, then the save is edited in IndexedDB (with the checksum recomputed in the page) to put the farmer at a facility with known items, and continued.
 
@@ -80,15 +86,15 @@ Every E2E test that plays fails on any console error or uncaught exception.
 
 Under software rendering, Playwright’s `page.screenshot` sometimes waits indefinitely for a stable frame. End-to-end tests therefore assert on the DOM and on saved data, not on images. For manual visual review, frames are captured through the Chrome DevTools Protocol (`Page.captureScreenshot`). Running more than one software-rendered browser at a time slows everything dramatically; run end-to-end tests with one worker.
 
-## Latest results (2026-12-01, Phase 4)
+## Latest results (2026-12-01, Phase 5)
 
 | Check | Result |
 | --- | --- |
 | Type check (`tsc -b`) | Pass |
 | Lint (oxlint) | 0 warnings, 0 errors |
-| Unit + integration | 245 passed, 0 failed (25 files) |
+| Unit + integration | 259 passed, 0 failed (29 files) |
 | Production build | Pass |
-| End-to-end | 22 passed, 0 failed (the skips are each project skipping the other device’s tests) |
+| End-to-end | 24 passed, 0 failed (the skips are each project skipping the other device’s tests) |
 
 Environment: Node 22, headless Chromium 157 with SwiftShader software WebGL.
 

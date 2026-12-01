@@ -62,7 +62,7 @@ Every product is worth more than its ingredients. Levels: 2/3/4 queue slots and 
 ## Progression (Built in Phase 3)
 
 ### Levels
-Levels 1–20, derived from total XP. Level 2 needs 30 XP and each step needs 20 more than the last (level 5 at 240, level 10 at 990). Every level pays 15 × level coins once.
+Levels 1–20, derived from total XP. Level 2 needs 50 XP and each step needs 50 more than the last (level 5 at 500, level 9 at 1,800, level 20 at 9,025). Every level pays 15 × level coins once. Pacing is checked against a model in docs/BALANCE.md.
 
 | Level | Unlocks |
 | --- | --- |
@@ -125,9 +125,9 @@ Placeables on a 1 m grid, rotatable in quarter turns. Fixed farm buildings (hous
 ### Livestock
 | Animal | Price | Eats | Produces | Time | Sells for |
 | --- | --- | --- | --- | --- | --- |
-| Chicken (ayam kampung) | 60 | 1 corn | Egg | 3 min | 12 |
-| Duck (bebek) | 90 | 1 sweet potato | Duck egg | 5 min | 22 |
-| Goat (kambing) | 150 | 1 cassava | Goat milk | 8 min | 34 |
+| Chicken (ayam kampung) | 60 | 1 corn | Egg | 3 min | 16 |
+| Duck (bebek) | 90 | 1 sweet potato | Duck egg | 5 min | 30 |
+| Goat (kambing) | 150 | 1 cassava | Goat milk | 8 min | 48 |
 
 Houses hold 3/5/8 chickens or ducks and 2/4/6 goats by level, and 8/12/18 (goats 6/10/14) finished goods. Animals never get sick or die; unfed animals simply wait.
 
@@ -136,6 +136,8 @@ A game day lasts 24 real minutes (one real minute is one game hour): morning 05:
 
 ### Sound
 Synthesized ambience follows time and weather: birds by day (quieter when cloudy, almost silent in rain), crickets at night, rain, and wind. Mute, master volume and nature volume in Settings.
+
+Mix (peak gain before the master volume): rain 0.22 (band-limited, so perceived as a soft bed), wind 0.06, bird notes 0.05, crickets 0.018; effects 0.07–0.12 on their own bus, about 6–8 dB above the birds so feedback stays clear. The nature-sounds slider affects only ambience. Levels were set from these numbers and the mix logic is unit-tested; they have not been tuned by ear on real speakers.
 
 ### Upgrades
 Backpack 12/16/20/24 slots (150, 400, 800 coins). Production buildings: level 2 is 15% faster, level 3 30% faster, for jobs queued after the upgrade. Animal houses: more animals and storage.

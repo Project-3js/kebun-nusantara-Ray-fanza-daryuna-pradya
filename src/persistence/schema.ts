@@ -13,7 +13,7 @@ import { REGIONS } from '../config/regions';
 import { DAILY_COUNT, DAILY_POOL, MAIN_QUESTS, MAX_ACTIVE_SIDE_QUESTS, SIDE_QUESTS } from '../config/quests';
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
 import { KEEP_OPTIONS, WORKER_LEVELS } from '../config/workers';
-import { MAX_LEVEL } from '../config/progression';
+import { MAX_LEVEL, convertLegacyXp } from '../config/progression';
 import { cropFitsPlot } from '../farming/farming';
 import { levelForXp } from '../progression/progression';
 import { BACKPACK_LEVELS, STRUCTURES, getStructure } from '../config/structures';
@@ -21,7 +21,7 @@ import type { PlacedStructure } from '../game/state';
 import { validatePlacement } from '../structures/placement';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export type SaveSlot = 'main' | 'backup';
 
@@ -93,6 +93,8 @@ export const MIGRATIONS: MigrationTable = {
       backpackLevel: 1,
     };
   },
+  /** v4 → v5 (Phase 5 balancing): XP moves to the steeper curve; level and progress are kept. */
+  4: (d) => ({ ...d, xp: typeof d.xp === 'number' && Number.isFinite(d.xp) && d.xp >= 0 ? convertLegacyXp(d.xp) : d.xp }),
 };
 
 /** FNV-1a 32-bit hash, used to detect damaged save payloads. */
@@ -537,5 +539,6 @@ export function sanitizeSettings(input: unknown): GameSettings {
     masterVolume: isFiniteNumber(input.masterVolume) ? Math.min(1, Math.max(0, input.masterVolume)) : DEFAULT_SETTINGS.masterVolume,
     ambienceVolume: isFiniteNumber(input.ambienceVolume) ? Math.min(1, Math.max(0, input.ambienceVolume)) : DEFAULT_SETTINGS.ambienceVolume,
     muted: typeof input.muted === 'boolean' ? input.muted : DEFAULT_SETTINGS.muted,
+    showStats: typeof input.showStats === 'boolean' ? input.showStats : DEFAULT_SETTINGS.showStats,
   };
 }

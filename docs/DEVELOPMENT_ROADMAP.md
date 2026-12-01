@@ -2,7 +2,47 @@
 
 Last updated: 2026-11-30.
 
-## Current phase: 4 — Advanced Gameplay
+## Current phase: 5 — Polishing & Deployment
+
+Started on the user’s instruction after Phase 4 passed all automated acceptance checks.
+
+### Implemented
+- PWA: manifest, icons, build-generated service worker, offline loading, update handling, install prompt.
+- Save recovery: export and import of save files with full checks; damaged saves can still be exported.
+- Performance: adaptive resolution, frozen static transforms, throttled sway, distance culling of outer-region plants, lighter terrain, on-screen stats.
+- Gameplay balancing with a tested model and report; steeper XP curve with save migration; animal prices.
+- Audio balancing: separate effects bus, documented levels.
+- Bug fixes found during this phase (see CHANGELOG).
+- GitHub preparation (CI, editor and git settings) and Vercel configuration with a deployment guide.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| The game works as a cohesive experience | Verified in automation | 24 end-to-end flows across every system on the production build |
+| Desktop and mobile browser testing pass | Verified in emulation | Desktop Chromium and Pixel 7 landscape emulation. Not yet on physical devices, Safari or Firefox |
+| No unresolved critical bugs | Verified as far as tested | No open critical bugs; full suites pass |
+| Production build succeeds | Verified | `npm run build`, also from a fresh unzip with `npm ci` |
+| Offline behavior is verified | Verified | E2E: after one visit, offline reload opens the game, starts a farm, farms and saves; update flow tested |
+| Documentation is updated | Verified | README, CHANGELOG, ARCHITECTURE, GAME_DESIGN, BALANCE, DEPLOYMENT, TESTING, TECHNICAL_DECISIONS, ASSET_CREDITS |
+| Deployment is functional | **Not done here** | Vercel and GitHub can’t be reached from the development sandbox. `vercel.json` and `docs/DEPLOYMENT.md` are ready; the owner runs `vercel --prod`. The production build was verified as Vercel would serve it (static `dist/`, HTTPS-equivalent localhost) |
+
+### Performance budget (measured with on-screen stats, desktop Chromium)
+
+| Quality | Draw calls | Triangles | Shadows |
+| --- | --- | --- | --- |
+| Low | 54 | 119k | off |
+| Balanced / High | 118 | 186k | on |
+
+These are scene costs, the same on any device. Frame rates were not measurable here (software rendering); on a phone, use Settings → Show performance stats.
+
+### Known limitations
+- No physical-device, Safari or Firefox testing yet.
+- Audio levels set by numbers, not tuned by ear.
+- Save export downloads don’t work inside the claude.ai preview link (sandboxed); they work in a normal deployment.
+- The preview link has no offline or install support by design (see DEPLOYMENT.md).
+
+## Phase 4 — Advanced Gameplay (complete)
 
 Started on the user’s instruction after Phase 3 passed all automated acceptance checks.
 
@@ -25,7 +65,7 @@ Started on the user’s instruction after Phase 3 passed all automated acceptanc
 | Offline animal production works | Verified | Integration test across save and reload, exactly once; E2E: feed, close the game, return four minutes later, collect two eggs |
 | Weather effects are consistent | Verified | Deterministic weather tests, plausible rain share per region, rain waters only before readiness, harvest bonus from rain |
 | Saving and loading preserve structures | Verified | Integration round trip; v3 → v4 migration test; E2E placed coop is in the save |
-| Tests pass | Verified | 245/245 unit and integration, 22/22 E2E |
+| Tests pass | Verified | 245/245 unit and integration, 22/22 E2E at the end of Phase 4 |
 
 ### Known limitations (accepted for Phase 4)
 - Fixed farm buildings can’t be moved; only placeables can.
@@ -159,10 +199,6 @@ Phase 2 started on the user’s instruction after Phase 1 passed all automated a
 - The JavaScript bundle is about 875 kB (239 kB gzipped), mostly Three.js. Code splitting is scheduled for Phase 5 with the PWA work.
 - Pinch-to-zoom is implemented but not covered by an automated test.
 
-## Next: Phase 5 — Polishing & Deployment
+## Next: Phase 6 — Android & iOS
 
-Visual and UI polish, performance profiling on real devices (now overdue), balancing, PWA and offline play, Vercel deployment. Starts on the user’s instruction.
-
-## Later phase
-
-6 Android and iOS. Details in the master brief and in [GAME_DESIGN.md](GAME_DESIGN.md).
+Native packaging (Capacitor or similar), device testing, store preparation. Starts on the user’s instruction; a real-device test of the Vercel deployment should come first. Details in the master brief and in [GAME_DESIGN.md](GAME_DESIGN.md).

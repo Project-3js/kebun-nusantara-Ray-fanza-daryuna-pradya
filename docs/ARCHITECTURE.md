@@ -44,6 +44,10 @@ The game is one cohesive application with strictly separated layers. React draws
 | `audio/AmbienceEngine.ts` | WebAudio graph: looping filtered noise for rain and wind, scheduled synthesized birdsong and crickets, effect tones. Starts on the first user gesture. |
 | `world/StructureRenderer.ts`, `world/structureModels.ts` | Placed structures, their animals, glow at night and the placement preview. |
 | `rendering/RainEffect.ts` | Instanced rain streaks around the camera. |
+| `pwa/registerServiceWorker.ts`, `pwa/sw-template.js`, `vite.config.ts` | The build writes `sw.js` with every built file and a content-hash version. Registration only in production over a secure context; update waits for the player; install prompt captured for the title screen. |
+| `persistence/transfer.ts` | Save files: export the stored record unchanged; import runs checksum, migration and validation like a normal load. |
+| `rendering/adaptiveResolution.ts` | Frame-rate driven render resolution for Auto quality; `freeze` for static transforms. |
+| `balance/analysis.ts` | Economy and pacing model for balance tests and the balance report. |
 | `game/worldView.ts` | Pure builders for the journal, gate, villager and worker hut panels. |
 | `persistence/*` | IndexedDB wrapper, `SaveManager` (main + backup slots, checksums, queueing, migrations), `schema.ts` (validation and sanitization). |
 | `tutorial/tutorial.ts` | Pure tutorial state machine driven by gameplay events. |
@@ -108,6 +112,7 @@ Time of day and weather are pure functions of the wall clock. Weather for an 8-m
 | --- | --- | --- |
 | 1 | 1 | Farm, backpack, plots, tutorial, stats |
 | 2 | 2 | Coins, barn, production buildings and queues, order board, job counter, economy stats. Migration from v1 keeps everything and adds defaults. |
+| 5 | 5 | XP converted to the steeper curve, keeping level and progress. |
 | 4 | 4 | Placed structures (with animal houses), stored structures, backpack level, per-job production duration. Migration from v3 gives queued jobs their base recipe time. |
 | 3 | 3 | XP, level rewards claimed, unlocked regions, quests, workers, exploration, 22 new plots and tree slots. Migration from v2 appends the new plots as wild ground and converts recorded work into XP. |
 

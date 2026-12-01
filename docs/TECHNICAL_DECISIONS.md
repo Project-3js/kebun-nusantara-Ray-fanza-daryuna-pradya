@@ -94,3 +94,18 @@ Animal houses are parallel slots: feeding sets `fedAt`, and when the time has pa
 
 ## TD-31 Procedural audio
 Ambience is synthesized with WebAudio (filtered noise loops, scheduled oscillator chirps). No audio files means no licensing and a tiny download. The mix is a pure function of time of day and weather, so its logic is unit-tested.
+
+## TD-32 Handwritten service worker generated at build time
+A small Vite plugin writes `sw.js` from `pwa/sw-template.js` with the exact list of built files and a version hashed from their content. No Workbox or PWA plugin dependency is needed for this one strategy (precache everything, cache-first for hashed assets, network-first for the page). The worker never activates itself; the page asks the player and saves first.
+
+## TD-33 Adaptive resolution only in Auto
+Lowering resolution is the cheapest lever on weak GPUs. It applies only when the player chose Auto, so a fixed choice is respected.
+
+## TD-34 Balance by model, with tests
+Balance is checked by an explicit model of an engaged player (handling time per plot, best crop per region, region purchases) rather than by feel. Tests pin the intended pacing range; the report documents the numbers.
+
+## TD-35 Curve changes migrate saves
+Because level is derived from XP, changing the curve would silently change players’ levels and break the `levelRewardsClaimed` invariant. Schema v5 converts XP so each player keeps the same level and share of progress.
+
+## TD-36 Deployment left to the owner’s accounts
+The sandbox used for development cannot reach GitHub or Vercel, and pushing code needs the owner’s accounts and decisions (repository visibility, licence). The repository, CI and `vercel.json` are ready; `docs/DEPLOYMENT.md` lists the steps.

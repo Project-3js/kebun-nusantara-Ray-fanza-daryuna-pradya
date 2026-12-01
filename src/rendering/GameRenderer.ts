@@ -217,6 +217,15 @@ export class GameRenderer {
     });
   }
 
+  /** Render resolution scale; the canvas keeps its size. */
+  setPixelRatio(ratio: number): void {
+    this.renderer.setPixelRatio(ratio);
+  }
+
+  get pixelRatio(): number {
+    return this.renderer.getPixelRatio();
+  }
+
   resize(width: number, height: number): void {
     this.renderer.setSize(width, height, false);
   }

@@ -255,6 +255,8 @@ interface Swaying {
 export interface VegetationSet {
   group: THREE.Group;
   colliders: Collider[];
+  /** Each outer region’s plants, so they can be skipped when the player is far away. */
+  regionGroups: Map<string, { group: THREE.Group; x: number; z: number }>;
   update(time: number): void;
 }
 
@@ -302,6 +304,7 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
     return spots;
   };
 
+  let parent: THREE.Group = group;
   const instanced = (key: string, build: () => THREE.BufferGeometry, spots: Spot[], opts: { scale: [number, number]; castShadow: boolean; colors?: string[]; collider?: number; sway?: number }): void => {
     if (spots.length === 0) return;
     const mesh = new THREE.InstancedMesh(cache.geometry(key, build), mat, spots.length);
@@ -328,7 +331,7 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
     if (opts.sway) swaying.push({ mesh, base, phase, amount: opts.sway });
-    group.add(mesh);
+    parent.add(mesh);
   };
 
   // Palms frame the farm and line the pond.
@@ -371,7 +374,13 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
   // ---- Outer regions: each has its own plants.
   const outer = REGION_AREAS.filter((r) => r.id !== 'tropical-lowland');
   const inRegion = (x: number, z: number): boolean => outer.some((r) => Math.hypot(x - r.cx, z - r.cz) < r.radius + 6);
+  const regionGroups = new Map<string, { group: THREE.Group; x: number; z: number }>();
   for (const r of outer) {
+    const regionGroup = new THREE.Group();
+    regionGroup.name = `vegetation:${r.id}`;
+    group.add(regionGroup);
+    regionGroups.set(r.id, { group: regionGroup, x: r.cx, z: r.cz });
+    parent = regionGroup;
     const around = { x: r.cx, z: r.cz, spread: r.radius - 1 };
     if (r.id === 'highland-plantation') {
       const rows: Spot[] = [];
@@ -393,6 +402,8 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
       instanced('veg:salak', salakClumpGeometry, scatter(Math.round(20 * density), 0, 0, 1.0, 0.5, around), { scale: [0.8, 1.2], castShadow: true });
     }
   }
+
+  parent = group;
 
   // ---- Hills between regions: sparse palms and big trees so the world never looks empty.
   const hillSpots = (count: number, radius: number): Spot[] => {
@@ -436,8 +447,10 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
   return {
     group,
     colliders,
+    regionGroups,
     update(time: number) {
       for (const s of swaying) {
+        if (!s.mesh.parent?.visible) continue;
         for (let i = 0; i < s.base.length; i++) {
           const angle = Math.sin(time * 0.9 + s.phase[i]!) * s.amount;
           rot.makeRotationZ(angle);

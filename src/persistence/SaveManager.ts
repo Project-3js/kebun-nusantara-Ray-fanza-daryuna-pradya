@@ -175,6 +175,11 @@ export class SaveManager {
     await done;
   }
 
+  /** The record to export: the main save, or the backup if there is no main save. */
+  async exportRecord(): Promise<SaveRecord | null> {
+    return (await this.readRecord('main')) ?? (await this.readRecord('backup')) ?? null;
+  }
+
   /** Test helper: raw access to a slot. */
   async readRecord(slot: 'main' | 'backup'): Promise<SaveRecord | undefined> {
     const db = await this.database();
