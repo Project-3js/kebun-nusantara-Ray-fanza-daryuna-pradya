@@ -66,6 +66,8 @@ test('livestock: feed the hens, close the game, and collect eggs on return', asy
   await dialog.getByRole('button', { name: 'Collect to backpack' }).click();
   await expect(page.locator('.toast').filter({ hasText: 'Collected 2.' })).toBeVisible();
   await page.keyboard.press('Escape');
+  // Gameplay keys work again only once the panel has closed.
+  await expect(dialog).toBeHidden();
   await page.keyboard.press('KeyB');
   await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: 'Egg' })).toContainText('2');
   expect(errors).toEqual([]);

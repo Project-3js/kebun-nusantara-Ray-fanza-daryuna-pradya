@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 import type { PanelView, QuestView } from '../app/uiStore';
 import { formatDuration } from '../farming/growth';
@@ -16,6 +16,46 @@ function Progress({ q }: { q: QuestView }): ReactElement {
   );
 }
 
+/**
+ * The claim control has three clearly different states: locked while unfinished, an active
+ * Claim button when finished, and a Claimed badge afterwards. The game re-checks completion
+ * on every claim; the lock here only stops one card sending repeated taps.
+ */
+function ClaimControl({ q, onClaim }: { q: QuestView; onClaim: () => void }): ReactElement {
+  const sent = useRef(false);
+  // A new state for this quest (claimed, or no longer claimable) re-arms the button.
+  useEffect(() => {
+    sent.current = false;
+  }, [q.id, q.claimable, q.claimed, q.current]);
+  if (q.claimed) {
+    return (
+      <span className="claimed-badge" role="status">
+        ✓ Claimed
+      </span>
+    );
+  }
+  if (!q.claimable) {
+    return (
+      <button className="btn btn--small btn--locked" disabled aria-label={`Claim ${q.title}: not finished yet, ${q.current} of ${q.target}`} title="Finish the task to claim">
+        Claim
+      </button>
+    );
+  }
+  return (
+    <button
+      className="btn btn--primary btn--small"
+      aria-label={`Claim ${q.title}`}
+      onClick={() => {
+        if (sent.current) return;
+        sent.current = true;
+        onClaim();
+      }}
+    >
+      Claim
+    </button>
+  );
+}
+
 function QuestCard({ q, onClaim, extra }: { q: QuestView; onClaim?: () => void; extra?: ReactElement }): ReactElement {
   return (
     <article className={`quest${q.claimable ? ' is-ready' : ''}${q.claimed ? ' is-claimed' : ''}`} aria-label={q.title}>
@@ -27,13 +67,7 @@ function QuestCard({ q, onClaim, extra }: { q: QuestView; onClaim?: () => void; 
       <Progress q={q} />
       <div className="quest__foot">
         <span className="quest__reward">Reward: {q.reward}</span>
-        {q.claimed ? (
-          <span className="hint">Claimed</span>
-        ) : onClaim ? (
-          <button className="btn btn--primary btn--small" disabled={!q.claimable} onClick={onClaim}>
-            Claim
-          </button>
-        ) : null}
+        {onClaim || q.claimed ? <ClaimControl q={q} onClaim={onClaim ?? (() => undefined)} /> : null}
       </div>
       {extra}
     </article>

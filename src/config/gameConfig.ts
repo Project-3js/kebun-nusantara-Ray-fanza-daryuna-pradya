@@ -2,7 +2,7 @@ import type { PlotType, RegionId } from './crops';
 import { FERTILIZER_ITEM_ID } from './items';
 
 export const GAME_TITLE = 'Kebun Nusantara';
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.5.1';
 
 /** The starting field: a grid of farm plots in the Tropical Lowland. */
 export const FIELD = {

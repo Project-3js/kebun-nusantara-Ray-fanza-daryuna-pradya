@@ -2,6 +2,19 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [0.5.1] — 2026-12-01 — Quest claim button fix (from mobile testing)
+
+### Fixed
+- **Claim buttons on unfinished quests looked active.** They were already disabled and the reward handler already refused unfinished or repeated claims, but a disabled primary button kept its turmeric fill at half opacity, which on a dark card read as tappable. Disabled primary buttons are now hollow, dashed and muted everywhere (also Deliver, Open the gate and others).
+- Quest cards now show three distinct states: a locked Claim while unfinished (with progress in its accessible label), an active Claim when finished, and a green ✓ Claimed badge afterwards.
+- One Claim button now sends at most one request per quest state, so rapid taps no longer produce “Already claimed” warnings. Rewards were never paid twice; the handler re-checks completion and the claimed flag on every attempt.
+
+### Tests
+- Unit: claims at 0/1 and 4/8 refused, completed claim paid once, second claim refused, 25 rapid attempts pay once, progress past the target can’t re-pay, main and side quests validate completion.
+- Integration: a claimed task stays claimed after save and reload and can’t be claimed again.
+- End-to-end (desktop and phone, dark mode): locked buttons disabled and visibly different, forced taps pay nothing, five instant taps pay once, claimed state and coins survive a reload.
+- Stabilized two existing end-to-end tests that pressed keys before play had resumed or before a panel had closed.
+
 ## [0.5.0] — 2026-12-01 — Phase 5: Polishing & Deployment
 
 ### Added

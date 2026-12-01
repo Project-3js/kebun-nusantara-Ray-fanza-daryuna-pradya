@@ -62,7 +62,10 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   await page.reload();
   await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.keyboard.press('KeyB');
+  // Wait until play has resumed, then open the backpack from the HUD (the B key is
+  // exercised above); this checks the harvest survived the reload.
+  await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
+  await page.getByRole('button', { name: /^Backpack/ }).click();
   await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: /^Corn\s*3$/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

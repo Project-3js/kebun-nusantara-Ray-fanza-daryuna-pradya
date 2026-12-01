@@ -2159,3 +2159,43 @@ input[type='range'] {
   pointer-events: none;
   z-index: 8;
 }
+
+/* ---------- Disabled and claim states (reported from mobile testing) ---------- */
+
+/*
+ * A disabled primary button used to keep its turmeric fill at half opacity, which on a
+ * dark card still read as active. Disabled now means outlined, unfilled and muted.
+ */
+.btn--primary:disabled,
+.btn--locked,
+.btn--locked:disabled {
+  background: transparent;
+  color: var(--ink-soft);
+  border: 1.5px dashed var(--ink-soft);
+  box-shadow: none;
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.claimed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--daun-soft);
+  color: var(--daun);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .claimed-badge {
+    color: #a9dc8a;
+  }
+}
+
+:root[data-theme='dark'] .claimed-badge {
+  color: #a9dc8a;
+}
