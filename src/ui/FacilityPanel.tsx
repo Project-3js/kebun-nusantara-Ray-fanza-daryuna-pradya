@@ -6,6 +6,7 @@ import { Dialog } from './Dialog';
 import { CoinIcon } from './icons';
 import { GatePanel, JournalPanel, NpcPanel, WorkersPanel } from './WorldPanels';
 import { BuildPanel, StructurePanel } from './BuildPanels';
+import { SleepPanel } from './SleepPanel';
 
 function Swatch({ item }: { item: ItemView }): ReactElement {
   return <span className={`item__swatch item__swatch--${item.kind}`} style={{ background: item.color }} aria-hidden="true" />;
@@ -332,7 +333,7 @@ function BuildingPanel({ view }: { view: Extract<PanelView, { kind: 'building' }
   );
 }
 
-const TITLES: Record<PanelView['kind'], string> = { barn: 'Barn', market: 'Market stall', orders: 'Order board', building: '', journal: 'Journal', gate: '', npc: '', workers: 'Worker hut', build: 'Build', structure: '' };
+const TITLES: Record<PanelView['kind'], string> = { barn: 'Barn', market: 'Market stall', orders: 'Order board', building: '', journal: 'Journal', gate: '', npc: '', workers: 'Worker hut', build: 'Build', structure: '', sleep: 'Sleep until morning?' };
 
 export function FacilityPanel(): ReactElement | null {
   const { store, commands } = useGame();
@@ -352,6 +353,7 @@ export function FacilityPanel(): ReactElement | null {
       {view.kind === 'workers' && <WorkersPanel view={view} />}
       {view.kind === 'build' && <BuildPanel view={view} />}
       {view.kind === 'structure' && <StructurePanel view={view} />}
+      {view.kind === 'sleep' && <SleepPanel view={view} />}
     </Dialog>
   );
 }

@@ -2,7 +2,7 @@
 
 A cozy, stylized low-poly 3D farming game set on an Indonesian tropical plantation. Built with React, Three.js and TypeScript on Vite, saving locally to IndexedDB, designed landscape-first for desktop and mobile browsers, and headed for Android and iOS packaging later.
 
-**Current phase: Phase 5 — Polishing & Deployment** (Phases 1–4 complete). Version 0.5.0. See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
+**Version 1.1.0 — “Nature Interaction & Daily Life”** on branch `feature/v1.1-nature-interaction`, built on the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
 
 ## What you can do today
 
@@ -18,7 +18,9 @@ The game is an installable, offline-first PWA: after one visit it starts with no
 
 A seed crate by the field gate gives free corn seeds whenever you run low, and a compost bin turns spare harvest into fertilizer, so you can never get stuck. A ten-step interactive tutorial teaches the basics and can be skipped or replayed.
 
-Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act, B for the backpack, J for the journal, R to rotate while building, 1–5 for tools (press 3 again to cycle seeds), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button.
+Nature and daily life (v1.1): chop sengon, teak and pine trees with the axe for wood (old banyans are protected), clear alang-alang and wild scrub with the sickle for fiber, build a log bench, wooden fence or scarecrow from them, and go to bed in the farmhouse from 18:00 to sleep until 06:00 while the farm keeps working.
+
+Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act, B for the backpack, J for the journal, R to rotate while building, 1–7 for tools (press 3 again to cycle seeds; 6 is the axe, 7 the sickle), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button.
 
 ## Requirements
 
@@ -66,6 +68,9 @@ src/
   environment/  Deterministic weather and the day–night cycle
   audio/        Synthesized ambience and effects (WebAudio)
   balance/      Economy and pacing model used by balance tests and docs/BALANCE.md
+  nature/       Tree cutting and weed clearing (v1.1)
+  sleep/        Wake time and bedtime rules (v1.1)
+  game/simulation.ts  The one catch-up step used by live play, returning and sleeping
   pwa/          Service worker registration, update and install handling
 pwa/sw-template.js              Service worker; the build fills in the file list and version
   inventory/    Atomic inventory containers and the multi-storage ledger

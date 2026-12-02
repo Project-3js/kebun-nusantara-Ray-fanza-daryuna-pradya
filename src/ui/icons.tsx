@@ -104,6 +104,10 @@ export function ToolIcon({ tool, size }: { tool: ToolId | null; size?: number })
       return <CanIcon {...props} />;
     case 'fertilizer':
       return <CompostIcon {...props} />;
+    case 'axe':
+      return <AxeIcon {...props} />;
+    case 'sickle':
+      return <SickleIcon {...props} />;
     case 'auto':
     case null:
       return <HandIcon {...props} />;
@@ -163,5 +167,19 @@ export const RotateArrowIcon = (p: IconProps): ReactElement => (
   <Svg {...p}>
     <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
     <path d="M19.5 4v4h-4" />
+  </Svg>
+);
+
+export const AxeIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M14.5 9.5L5 19" />
+    <path d="M13 4.5c3 0 6 2.2 6.5 6l-3 .8c-.5-1.8-1.8-3.2-3.8-3.8z" />
+  </Svg>
+);
+
+export const SickleIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M6 19l3.5-3.5" />
+    <path d="M9.5 15.5c-1.5-4 1-9.5 6.5-10.5 2 1.5 2.5 4 1.5 6-1.2-2.4-4.3-3-6.5-.5" />
   </Svg>
 );

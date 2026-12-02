@@ -108,6 +108,22 @@ export interface PlacedStructure {
   house?: AnimalHouseState;
 }
 
+/** A harvestable tree’s progress. Missing entries are standing trees with no chops yet. */
+export interface TreeState {
+  /** Chops so far on the standing tree. */
+  hits: number;
+  /** When it was felled; null while standing. */
+  felledAt: number | null;
+  /** Wood left at the stump because the backpack was full. */
+  logs: number;
+}
+
+export interface NatureState {
+  trees: Record<string, TreeState>;
+  /** Cleared weed patches (v1.1 module 2). */
+  weeds: Record<string, { clearedAt: number }>;
+}
+
 export interface ExplorationState {
   discovered: string[];
   /** Last time each forage spot was picked. */
@@ -140,6 +156,9 @@ export interface GameState {
   /** Put-away structures that can be placed again for free. */
   storedStructures: Record<string, number>;
   backpackLevel: number;
+  nature: NatureState;
+  /** How far this farm’s clock runs ahead of the device clock, from sleeping (v1.1). */
+  clockOffsetMs: number;
   selectedTool: ToolId;
   selectedSeedCropId: string | null;
   tutorial: TutorialState;
@@ -196,6 +215,8 @@ export function createNewGameState(now: number): GameState {
     structureSeq: 0,
     storedStructures: {},
     backpackLevel: 1,
+    nature: { trees: {}, weeds: {} },
+    clockOffsetMs: 0,
     selectedTool: 'auto',
     selectedSeedCropId: 'corn',
     tutorial: createTutorialState(),

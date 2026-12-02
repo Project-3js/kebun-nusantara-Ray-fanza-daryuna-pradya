@@ -5,7 +5,9 @@ import { NPCS } from '../config/npcs';
 import { getStructure, STRUCTURES, type StructureDefinition } from '../config/structures';
 import { REGION_AREAS, distanceToSegment, regionAt } from '../config/worldMap';
 import { createContainer } from '../inventory/inventory';
-import { applyToState, type EconomyResult } from '../economy/ledgerState';
+import { applyToState, ledgerOf, type EconomyResult } from '../economy/ledgerState';
+import { planTake, type LedgerOp } from '../inventory/ledger';
+import { getItem } from '../config/items';
 import type { GameState, PlacedStructure } from '../game/state';
 import { playerLevel } from '../progression/progression';
 import { COMPOST_BIN_POS, FACILITY_SITES, FENCE, HOUSE, POND, SEED_CRATE_POS, WELL } from '../world/layout';
@@ -155,7 +157,14 @@ export function placeStructure(state: GameState, kind: string, gx: number, gz: n
     if (rest[kind] === 0) delete rest[kind];
     next = { ...state, storedStructures: rest };
   } else {
-    const paid = applyToState(state, [], -def.cost);
+    // Coins and materials are paid together, or not at all.
+    const ops: LedgerOp[] = [];
+    for (const m of def.materials ?? []) {
+      const take = planTake(ledgerOf(state), m.itemId, m.quantity, ['backpack', 'warehouse']);
+      if (!take) return { ok: false, message: `You need ${m.quantity} ${getItem(m.itemId)?.name.toLowerCase() ?? m.itemId} (backpack or barn).` };
+      ops.push(...take);
+    }
+    const paid = applyToState(state, ops, -def.cost);
     if (!paid.ok) return { ok: false, message: `That costs ${def.cost} coins.` };
     next = paid.state;
   }

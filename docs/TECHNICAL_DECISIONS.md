@@ -109,3 +109,15 @@ Because level is derived from XP, changing the curve would silently change playe
 
 ## TD-36 Deployment left to the owner’s accounts
 The sandbox used for development cannot reach GitHub or Vercel, and pushing code needs the owner’s accounts and decisions (repository visibility, licence). The repository, CI and `vercel.json` are ready; `docs/DEPLOYMENT.md` lists the steps.
+
+## TD-37 Interactive nature as fixed, hand-placed data
+Harvestable trees and weed patches are listed in `config/nature.ts` with stable ids, separate from the seeded decorative vegetation. Saves store only what changed (chops, felling time, logs, clearing time), so v1.0 saves need nothing more than an empty record. Decorative plants near them are filtered out after placement, so the seeded layout of all other scenery is unchanged. Anything an older farm built on such a spot wins: the tree or patch is simply absent.
+
+## TD-38 Nothing harvested is ever lost
+Wood that doesn’t fit in the backpack waits by its stump; weeds aren’t cleared unless all their rewards fit. Both are decided inside the pure rules, so the interface can’t bypass them.
+
+## TD-39 Sleep moves the farm clock, not a separate timer
+Sleeping raises a saved, forward-only clock offset and then runs the same catch-up as Continue (`advanceSimulation`). Because every system already derives from timestamps, sleep needs no special cases, cannot run anything twice, and cannot move time backwards. Bed is limited to 18:00–06:00 so one sleep skips at most 12 game hours; otherwise sleeping repeatedly would be an unlimited fast-forward of the economy.
+
+## TD-40 Tests skip time through the game clock
+Shifting the browser’s clock made long end-to-end runs flaky. Tests now advance farm time through the same routine sleeping uses (behind a debug flag) or by raising the saved offset before Continue.

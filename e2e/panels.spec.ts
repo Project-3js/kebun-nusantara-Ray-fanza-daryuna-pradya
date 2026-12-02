@@ -173,12 +173,29 @@ test.describe('phone landscape: touch scrolling inside panels', () => {
     };
     await continueFromPreparedSave(page, { ...STAND.barn, coins: 60, data: { quests } });
     await page.getByRole('button', { name: /^Journal/ }).tap();
-    await page.getByRole('dialog', { name: 'Journal' }).getByRole('tab', { name: 'Daily' }).tap();
+    const journal = page.getByRole('dialog', { name: 'Journal' });
+    await expect(journal).toBeVisible();
+    await settle(journal);
+    await journal.getByRole('tab', { name: 'Daily' }).tap();
+    // When a tap is held up (on GitHub's runner the list was left 6 px down: exactly the tab's
+    // offset), Playwright retries it after scrolling the tab to the top of its list. This test
+    // is about scrolling by touch from the top, so it starts there.
+    await journal.locator('.dialog__body').evaluate((el) => {
+      el.scrollTop = 0;
+    });
     const { body, close, dialog } = await checkDialogTouchScroll(page, 'Journal');
     const last = body.locator('article[aria-label="Watering round"]');
     await expectFullyVisibleIn(body, last);
     await last.getByRole('button', { name: 'Claim Watering round' }).tap();
     await expect(last.getByText('✓ Claimed')).toBeVisible();
+    // The claim's toast stays readable on top, but taps there reach the panel, not the toast.
+    const toast = page.locator('.toast').last();
+    await expect(toast).toBeVisible();
+    const toastTakesTaps = await toast.evaluate((t) => {
+      const b = t.getBoundingClientRect();
+      return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.toast') != null;
+    });
+    expect(toastTakesTaps).toBe(false);
     await expect.poll(() => readSavedJson(page, 'coins')).toBe(80);
     await close.tap();
     await expect(dialog).toHaveCount(0);

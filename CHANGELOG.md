@@ -2,6 +2,51 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.1.0] — 2026-12-02 — v1.1 “Nature Interaction & Daily Life” (branch `feature/v1.1-nature-interaction`, not yet deployed)
+
+Baseline: tag `v1.0` (app 0.5.2, schema 5). Modules were added one at a time.
+
+### Module 1: Tree cutting
+- **Harvestable trees** with stable ids: a village woodlot south-west of the farm (sengon and teak), Sumatran pines in the highlands, and a few in the spice garden and orchard. Each species takes a set number of axe chops (sengon 3, pine 4, teak 5) and gives wood (3, 4, 6). Chop progress is kept.
+- **Protected trees:** old banyans (beringin) refuse the axe with an explanation. **Decorative trees** remain scenery and are never interactive.
+- **Axe** as tool 6 (key 6, toolbar, tool icon, model in the farmer’s hands, chop swing); like the hoe for tilling, chopping takes up the axe automatically.
+- **Stumps** regrow on a timer (15, 25 and 40 minutes) once their wood is collected. If the backpack is full, the wood waits by the stump; nothing is ever lost.
+- **Wood** (kayu) is a new material: backpack Materials group, barn (Store all includes materials), market (4 coins), and building: a log bench (4 wood) and a wooden fence (2 wood), paid with coins atomically from backpack then barn.
+- Nothing can be built on tree spots. Decorative plants near interactive trees are no longer drawn, without changing the seeded layout of anything else. A tree whose spot is covered by a building placed in v1.0 stays absent, so older farms are never disturbed.
+- XP: 1 per chop, 6 for felling.
+- Save schema 6 (nature state), with migration tested on a real save written by v1.0.
+
+### Module 2: Grass and weed clearing
+- **Clearable weed patches**: alang-alang (cogon grass: tall pale blades with fluffy white seed heads; gives 2 fiber) and semak liar (wild scrub with small yellow flowers; gives 1 fiber and 1 compost). Nine in a meadow just south and east of the farm, two in each outer region. Short decorative grass is scenery and never clearable.
+- **Sickle** as tool 7 (key 7, toolbar, model, low sweeping swing); clearing takes up the sickle automatically. One swing clears a patch.
+- Rewards are given all at once, or not at all if the backpack can’t hold them; a cleared patch can’t be cleared again until it grows back (45 or 60 minutes). Cleared ground stays cleared after a reload.
+- A standing patch blocks building on its spot; clearing it frees the ground (all other placement rules still apply).
+- **Fiber** (serat) is a new material (barn, market at 2 coins) and builds a **scarecrow** (orang-orangan sawah) with wood.
+- XP: 2 per patch cleared. Decorative plants near patches are no longer drawn, so patches read clearly (seeded layout of everything else unchanged).
+
+### Module 3: Sleeping
+- **Go to bed** at the farmhouse door (the bed is inside; the house has no walkable interior). A confirmation shows the time now, the wake time and how long you’ll sleep, with **Stay up** to cancel and **Sleep** to confirm.
+- Sleeping moves the farm’s clock forward to exactly 06:00 (configurable `WAKE_HOUR`) and runs the shared simulation step once: worker rounds, animal houses, production queues, order board and daily tasks. Crops, weather, rain watering and daylight follow because they are computed from the clock. The farm is then saved and a dawn wake-up screen summarises what finished overnight; tap (or wait) to continue.
+- Optional, no energy system, nothing is lost or harmed. Bed is available from 18:00 to 06:00 (configurable `BEDTIME_HOUR`), so one sleep skips at most 12 game hours, once per game night; this stops sleep from becoming an unlimited fast-forward of the economy. The rule is enforced by the sleep logic, not only the interface.
+- Note: game time runs at one game hour per real minute, so a night’s sleep moves the farm clock 8 to 12 real minutes; crops that take longer keep growing afterwards.
+- The catch-up used by live play, returning after time away and sleeping is now one pure function (`advanceSimulation`), tested to be idempotent and to give the same result in one jump as in small steps.
+
+### Module 4: Interface
+- Axe and sickle are quick tools in the toolbar (keys 6 and 7 on desktop); trees, stumps, weed patches and the farmhouse door each get their own prompt, with the reason shown when something can’t be done (protected tree, stump regrowing, too early for bed).
+- **Phone toolbar fit:** with seven tools the toolbar was 414 px wide and, on phones narrower than about 780 px in landscape (for example 667×375), slid under the joystick. On touch screens it now sits in the gap between the joystick and the action button, and the tool buttons shrink (to no less than 36 px) instead of overlapping. Where a button gets too narrow for its name (phones below about 720 px wide), it shows the icon only rather than a cut-off name like “C…”; the name stays available to screen readers and the action button still spells out each step. Where there is room, phone tools are 56 px so “Compost” is no longer cut off. The empty part of the strip passes touches through to the joystick area. Checked by a browser test at four phone sizes (overlap, sizes, and no cut-off names), which fails on the old layout.
+
+- **Toasts over open panels** (found by GitHub CI): up to three toasts can stack far enough down a 360 px-tall phone screen to cover a panel's tabs, and they took the tap. While a panel or the backpack is open, toasts now stay visible but let taps through to the panel. The journal scrolling test checks this (it fails without the fix) and now waits for the panel to finish opening before tapping a tab.
+
+### Module 5: Save compatibility
+- Schema 6 adds `nature` (trees and weed patches) and `clockOffsetMs`; schema 5 saves migrate with empty nature state and no offset. Verified on a save captured from the v1.0 build. App version 1.1.0.
+
+### Tests
+- Two end-to-end tests that expect a “Water” step (desktop farming loop, phone touch farming) silently assumed dry weather; since Phase 4 rain waters crops, so they failed whenever it rained at test time (about 16% of the time). They now move the farm to the next dry spell through the game clock first. Checked by starting a farm during rain.
+
+### Groundwork for Module 3 (sleeping)
+- Each farm’s clock can run ahead of the device clock by a saved, forward-only offset (`clockOffsetMs`, schema 6). Game time is the device clock plus the offset and still never goes backwards; switching farms re-bases the clock. A single routine moves farm time forward and runs the normal catch-up (workers, production, animals, orders, daily tasks); crops, weather and daylight follow from the clock.
+- End-to-end tests now skip time through the game’s own clock (in play, behind the debug flag; or in the save, for time passing while closed) instead of shifting the browser’s clock. Three tests that shifted the browser clock had failed intermittently late in long runs; with this change the full suite passes and runs about 25% faster. The workers test still uses a real device-clock jump.
+
 ## [0.5.2] — 2026-12-01 — Scrollable panels on phones (from mobile testing)
 
 ### Fixed

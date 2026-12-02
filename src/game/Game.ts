@@ -40,7 +40,7 @@ import {
 import { World } from '../world/World';
 import { FACILITY_SITES, facilityFront, type FacilityId } from '../world/layout';
 import { buyItem, sellItem } from '../economy/market';
-import { deliverOrder, discardOrder, refreshOrders } from '../economy/orders';
+import { deliverOrder, discardOrder } from '../economy/orders';
 import { advanceAll, buildFacility, collectProducts, queueRecipe, upgradeFacility } from '../economy/production';
 import type { EconomyResult } from '../economy/ledgerState';
 import { moveItems, storeHarvest, upgradeWarehouse } from '../economy/warehouse';
@@ -55,7 +55,7 @@ import { REGION_AREAS, regionAt } from '../config/worldMap';
 import type { WorkerKind } from '../config/workers';
 import { applyEvents, type GameEvent } from '../progression/events';
 import { addXp, levelProgress, unlocksAtLevel } from '../progression/progression';
-import { acceptSide, abandonSide, claimDaily, claimMain, claimSide, refreshDaily, type ClaimResult } from '../quests/quests';
+import { acceptSide, abandonSide, claimDaily, claimMain, claimSide, type ClaimResult } from '../quests/quests';
 import { unlockRegion } from '../regions/regions';
 import { discover, forage, forageReadyIn } from '../exploration/exploration';
 import { assignWorker, hireWorker, runWorkers, setWorkerOptions, upgradeWorker } from '../workers/workers';
@@ -63,7 +63,7 @@ import { totalItems } from '../inventory/inventory';
 import { exportSaveText, parseSaveText, type ImportResult } from '../persistence/transfer';
 import { AmbienceEngine } from '../audio/AmbienceEngine';
 import { ambienceMix, clockLabel, dayPhase, daylight, nextWeatherChange, timeOfDay, weatherAt } from '../environment/environment';
-import { advanceAllHouses, buyAnimal, collectAnimalProducts, feedAnimals, upgradeHouse } from '../livestock/animals';
+import { buyAnimal, collectAnimalProducts, feedAnimals, upgradeHouse } from '../livestock/animals';
 import { RainEffect } from '../rendering/RainEffect';
 import { AdaptiveResolution } from '../rendering/adaptiveResolution';
 import { getStructure } from '../config/structures';
@@ -72,6 +72,13 @@ import { StructureRenderer } from '../world/StructureRenderer';
 import { buildMenuView, structureView } from './buildView';
 import { upgradeBackpack } from '../economy/warehouse';
 import { wateredByRain } from '../farming/farming';
+import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES, getNatureTree, getWeedPatch } from '../config/nature';
+import { clearWeed, weedObstacles, weedStatus } from '../nature/weeds';
+import { advanceSimulation } from './simulation';
+import { canSleep, sleepPlan } from '../sleep/sleep';
+import { isReady as plotIsReady } from '../farming/farming';
+import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/trees';
+import { NatureRenderer } from '../world/NatureRenderer';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
 
 /** Commands the React UI may send. The UI never mutates game state directly. */
@@ -127,6 +134,8 @@ export interface GameCommands {
   storeStructure(structureId: string): void;
   upgradeBackpack(): void;
   saveNow(): Promise<void>;
+  sleep(): Promise<void>;
+  dismissWake(): void;
   /** The current save as a file’s text, or null if there is none. */
   exportSave(): Promise<string | null>;
   /** Checks a save file; nothing is written. */
@@ -135,7 +144,7 @@ export interface GameCommands {
   importSave(text: string): Promise<boolean>;
 }
 
-const TOOL_VISUAL: Record<ToolId, ToolVisual> = { auto: 'none', hoe: 'hoe', seeds: 'seeds', can: 'can', fertilizer: 'fertilizer' };
+const TOOL_VISUAL: Record<ToolId, ToolVisual> = { auto: 'none', hoe: 'hoe', seeds: 'seeds', can: 'can', fertilizer: 'fertilizer', axe: 'axe', sickle: 'sickle' };
 const ACTION_ANIMATION: Record<FarmAction, ActionAnimation> = { till: 'till', plant: 'plant', water: 'water', fertilize: 'fertilize', harvest: 'harvest' };
 const TUTORIAL_EVENT: Record<FarmAction, TutorialEvent | null> = { till: 'tilled', plant: 'planted', water: 'watered', fertilize: null, harvest: 'harvested' };
 const STAT_KEY: Record<FarmAction, keyof GameState['stats']> = { till: 'tilled', plant: 'planted', water: 'watered', fertilize: 'fertilized', harvest: 'harvested' };
@@ -169,6 +178,7 @@ export class Game implements GameCommands {
   private economyTimer = 0;
   private npcTargets: InteractionTarget[] = [];
   private structures!: StructureRenderer;
+  private nature!: NatureRenderer;
   private rain!: RainEffect;
   private audio: AmbienceEngine | null = null;
   private envTimer = 0;
@@ -176,7 +186,8 @@ export class Game implements GameCommands {
   private statsTimer = 0;
   private statsFrames = 0;
   private night = 0;
-  private structureKey = '';
+  /** Last synced structure layout; null forces the first sync (trees need it even with no structures). */
+  private structureKey: string | null = null;
   /** Placement mode: what is being placed (or moved) and where the preview is. */
   private placing: { kind: string; moveId: string | null; gx: number; gz: number; rot: Rotation; valid: boolean; reason: string } | null = null;
   /**
@@ -263,6 +274,8 @@ export class Game implements GameCommands {
       ...DISCOVERIES.map((d) => ({ id: `discovery:${d.id}`, kind: 'discovery' as const, x: d.x, z: d.z, reach: 2.8 })),
       ...FORAGE_SPOTS.map((f) => ({ id: `forage:${f.id}`, kind: 'forage' as const, x: f.x, z: f.z, reach: 2.1 })),
       ...NPCS.map((n) => ({ id: `npc:${n.id}`, kind: 'npc' as const, x: n.home.x, z: n.home.z, reach: 2.6 })),
+      // The farmhouse door, at the foot of its stairs; the bed is inside (v1.1).
+      { id: 'bed', kind: 'bed' as const, x: -13, z: -4.6, reach: 2.2 },
     ];
     for (const prop of this.world.props) prop.mesh.userData.targetId = prop.id;
     const facilityPickables = Object.values(this.world.facilities.visuals).map((v) => v.root);
@@ -277,6 +290,8 @@ export class Game implements GameCommands {
     this.adaptive = new AdaptiveResolution(Math.min(0.75, quality.pixelRatio), quality.pixelRatio);
     this.structures = new StructureRenderer(this.cache);
     this.renderer.scene.add(this.structures.group);
+    this.nature = new NatureRenderer(this.cache);
+    this.renderer.scene.add(this.nature.group);
     this.rain = new RainEffect(quality.name === 'low' ? 220 : quality.name === 'balanced' ? 400 : 650);
     this.renderer.scene.add(this.rain.mesh);
     if (typeof window !== 'undefined' && 'AudioContext' in window) {
@@ -384,10 +399,12 @@ export class Game implements GameCommands {
     if (this.envTimer <= 0) {
       this.envTimer = 0.5;
       this.updateEnvironment(now, dt);
+      if (this.state) this.syncNature(this.state, now);
     }
     this.rain.update(dt, this.camera.camera.position, this.envRaining);
     this.world.updateDetail(this.player.position.x, this.player.position.z);
     this.structures.update(dt, this.elapsed, this.night);
+    this.nature.update(dt, this.elapsed);
     this.world.npcs.update(dt, { x: this.player.position.x, z: this.player.position.z }, this.world.colliders, this.world.bounds, this.night > 0.6);
     for (const t of this.npcTargets) {
       const p = this.world.npcs.positionOf(t.id);
@@ -525,6 +542,13 @@ export class Game implements GameCommands {
     this.player.facing = Math.atan2(target.x - this.player.position.x, target.z - this.player.position.z);
     if (target.kind === 'plot') this.interactPlot(target.id);
     else if (target.kind === 'facility' || target.kind === 'gate' || target.kind === 'npc' || target.kind === 'structure') this.openPanel(target.id);
+    else if (target.kind === 'tree') this.interactTree(target.id.slice('tree:'.length));
+    else if (target.kind === 'weed') this.interactWeed(target.id.slice('weed:'.length));
+    else if (target.kind === 'bed') {
+      const check = canSleep(this.clock.now());
+      if (check.ok) this.openPanel('sleep');
+      else this.toast(check.reason, 'info');
+    }
     else if (target.kind === 'discovery') this.claimWith(discover(this.state, target.id.slice('discovery:'.length)), [{ type: 'discover', spotId: target.id }]);
     else if (target.kind === 'forage') {
       const id = target.id.slice('forage:'.length);
@@ -672,9 +696,10 @@ export class Game implements GameCommands {
   private tickEconomy(now: number, announce: boolean): void {
     const s = this.state;
     if (!s) return;
-    const worked = runWorkers(s, now);
-    const advanced = advanceAll(advanceAllHouses(worked.state, now).state, now);
-    const next = refreshDaily(refreshOrders(advanced.state, now), now);
+    const sim = advanceSimulation(s, now);
+    const worked = { report: sim.workers };
+    const advanced = { completed: sim.completed };
+    const next = sim.state;
     if (next !== s) {
       this.state = next;
       this.markDirty(true);
@@ -921,8 +946,26 @@ export class Game implements GameCommands {
 
 
   /**
-   * Read-only camera and farmer state for automated tests, enabled only with ?debug in the
-   * address or localStorage `kebun-debug` = "1". It can read but not change anything.
+   * Moves this farm’s time forward and processes everything due, through the same catch-up
+   * as returning to the game: workers, production, animals, orders, daily tasks. Crops,
+   * weather and daylight follow because they are derived from the clock. Used by sleeping.
+   */
+  private advanceGameTime(ms: number): number {
+    if (!this.state || !(ms > 0)) return this.clock.now();
+    const now = this.clock.advance(ms);
+    this.tickEconomy(now, false);
+    this.plots.sync(this.state.plots, now);
+    this.syncFacilities(this.state, now);
+    this.updateEnvironment(now, 0);
+    this.markDirty(true);
+    this.publishHud(now);
+    return now;
+  }
+
+  /**
+   * Camera and farmer state for automated tests, plus a time skip that uses the game’s own
+   * time advancement. Enabled only with ?debug in the address or localStorage
+   * `kebun-debug` = "1".
    */
   private exposeDiagnostics(): void {
     let enabled = false;
@@ -935,6 +978,7 @@ export class Game implements GameCommands {
     (window as unknown as { __kebunDebug?: unknown }).__kebunDebug = {
       camera: () => ({ yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom }),
       player: () => ({ x: this.player.position.x, z: this.player.position.z, facing: this.player.facing }),
+      advanceTime: (ms: number) => this.advanceGameTime(ms),
     };
   }
 
@@ -990,6 +1034,54 @@ export class Game implements GameCommands {
     return true;
   }
 
+  // ---------------------------------------------------------------- sleeping
+
+  private wakeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Sleeps until morning: moves the farm clock to the wake time and processes everything
+   * due through the shared simulation step, once; then saves and shows the wake-up screen.
+   * Only possible from the confirmation panel.
+   */
+  async sleep(): Promise<void> {
+    if (!this.state || this.mode !== 'playing' || this.panel !== 'sleep') return;
+    const start = this.clock.now();
+    // The sleep itself re-checks the rule; the interface is not trusted.
+    const check = canSleep(start);
+    if (!check.ok) {
+      this.closePanel();
+      this.toast(check.reason, 'info');
+      return;
+    }
+    const plan = sleepPlan(start);
+    const before = {
+      ready: this.state.plots.filter((p) => plotIsReady(p, start)).length,
+      products: this.state.buildings.reduce((n, b) => n + totalItems(b.storage), 0) + this.state.structures.reduce((n, x) => n + (x.house ? totalItems(x.house.storage) : 0), 0),
+    };
+    this.closePanel();
+    this.input.enabled = false;
+    const now = this.advanceGameTime(plan.durationMs);
+    await this.saveNow();
+    const s = this.state!;
+    const ready = s.plots.filter((p) => plotIsReady(p, now)).length;
+    const products = s.buildings.reduce((n, b) => n + totalItems(b.storage), 0) + s.structures.reduce((n, x) => n + (x.house ? totalItems(x.house.storage) : 0), 0);
+    const lines: string[] = [];
+    if (ready > before.ready) lines.push(`${ready - before.ready} ${ready - before.ready === 1 ? 'crop is' : 'crops are'} ready to harvest.`);
+    if (products > before.products) lines.push(`${products - before.products} ${products - before.products === 1 ? 'product is' : 'products are'} waiting to be collected.`);
+    if (lines.length === 0) lines.push('The farm rested with you.');
+    this.store.patch({ wake: { time: plan.wakeLabel, lines } });
+    if (this.wakeTimer) clearTimeout(this.wakeTimer);
+    this.wakeTimer = setTimeout(() => this.dismissWake(), 4000);
+  }
+
+  dismissWake(): void {
+    if (this.wakeTimer) clearTimeout(this.wakeTimer);
+    this.wakeTimer = null;
+    if (!this.store.get().wake) return;
+    this.store.patch({ wake: null });
+    if (this.mode === 'playing' && this.panel === null) this.input.enabled = true;
+  }
+
   // ---------------------------------------------------------------- environment
 
   private envRaining = false;
@@ -1021,16 +1113,85 @@ export class Game implements GameCommands {
   private syncStructures(state: GameState): void {
     this.structures.sync(state.structures);
     this.world.setExtraColliders(this.structures.colliders);
+    this.syncNature(state, this.clock.now());
     const key = state.structures.map((s) => `${s.id}:${s.gx}:${s.gz}:${s.rot}`).join('|');
     if (key === this.structureKey) return;
     this.structureKey = key;
+    this.rebuildTargets(state);
+  }
+
+  /** Placed structures, present trees and standing weed patches are interaction targets. */
+  private rebuildTargets(state: GameState): void {
+    const now = this.clock.now();
     const targets: InteractionTarget[] = state.structures.map((s) => {
       const def = getStructure(s.kind)!;
       const c = centreOf(footprint(def, s.gx, s.gz, s.rot));
       // Reach covers where the farmer stood to place it (1.6 m beyond the edge) with room to spare.
       return { id: `structure:${s.id}`, kind: 'structure' as const, x: c.x, z: c.z, reach: Math.max(def.w, def.d) / 2 + 2.3 };
     });
-    this.interaction.setDynamic(targets, this.structures.pickables);
+    // Trees are targets too, except any that an older building now stands on.
+    const trees = NATURE_TREES.filter((t) => !treeBlocked(state, t));
+    for (const t of trees) targets.push({ id: `tree:${t.id}`, kind: 'tree' as const, x: t.x, z: t.z, reach: t.species === 'beringin' ? 2.8 : 2.2 });
+    for (const w of WEED_PATCHES) if (weedStatus(state, w.id, now).kind === 'grown') targets.push({ id: `weed:${w.id}`, kind: 'weed' as const, x: w.x, z: w.z, reach: 1.9 });
+    this.interaction.setDynamic(targets, [...this.structures.pickables, ...this.nature.pickables]);
+  }
+
+  private syncNature(state: GameState, now: number): void {
+    if (!this.nature.sync(state, now)) return;
+    this.world.setExtraColliders(this.nature.colliders, 'nature');
+    // Patches that were cleared or grew back join or leave the interaction targets.
+    if (this.structureKey !== null) this.rebuildTargets(state);
+  }
+
+  /** Clears a weed patch with the sickle. The weed logic checks everything. */
+  private interactWeed(id: string): void {
+    if (!this.state) return;
+    this.syncTime();
+    const now = this.clock.now();
+    if (weedStatus(this.state, id, now).kind !== 'grown') return;
+    this.setTool('sickle');
+    this.player.playAction('clear');
+    const result = clearWeed(this.state, id, now);
+    if (!result.ok) {
+      this.toast(result.message, 'warning');
+      return;
+    }
+    this.state = result.state;
+    this.toast(result.message, 'success');
+    this.audio?.playEffect('harvest');
+    this.progress([{ type: 'clear', patchId: id }]);
+    this.markDirty(true);
+    this.syncNature(this.state, now);
+    this.publishHud(now);
+  }
+
+  /** Chops a tree or picks up wood left at its stump. The tree logic checks everything. */
+  private interactTree(id: string): void {
+    if (!this.state) return;
+    this.syncTime();
+    const now = this.clock.now();
+    const before = treeStatus(this.state, id, now);
+    if (before.kind === 'absent') return;
+    if (before.kind === 'standing') {
+      // Like the hoe for tilling, the axe is taken up for chopping.
+      this.setTool('axe');
+      this.player.playAction('chop');
+      this.nature.hit(id);
+    }
+    const result = chopTree(this.state, id, now);
+    if (!result.ok) {
+      this.toast(result.message, 'warning');
+      return;
+    }
+    this.state = result.state;
+    this.toast(result.message, result.felled || result.wood > 0 ? 'success' : 'info');
+    const events: GameEvent[] = before.kind === 'standing' ? [{ type: 'chop' }] : [];
+    if (result.felled) events.push({ type: 'fell', treeId: id });
+    this.audio?.playEffect(result.felled ? 'harvest' : 'place');
+    this.progress(events);
+    this.markDirty(true);
+    this.syncNature(this.state, now);
+    this.publishHud(now);
   }
 
   /** Puts the preview a few metres in front of the farmer, snapped to the grid. */
@@ -1047,7 +1208,7 @@ export class Game implements GameCommands {
     const gx = Math.round(cx - w / 2);
     const gz = Math.round(cz - d / 2);
     if (gx !== p.gx || gz !== p.gz || p.reason === '') {
-      const check = validatePlacement(this.state, p.kind, gx, gz, p.rot, { ...(p.moveId ? { ignoreId: p.moveId } : {}), extraCircles: this.world.treesNear(cx, cz, 8) });
+      const check = validatePlacement(this.state, p.kind, gx, gz, p.rot, { ...(p.moveId ? { ignoreId: p.moveId } : {}), extraCircles: [...this.world.treesNear(cx, cz, 8), ...treeObstacles(this.state), ...weedObstacles(this.state, this.clock.now())] });
       // The farmer must not end up inside what they place.
       const rect = footprint(def, gx, gz, p.rot);
       const onPlayer = !def.walkable && this.player.position.x > rect.minX - 0.4 && this.player.position.x < rect.maxX + 0.4 && this.player.position.z > rect.minZ - 0.4 && this.player.position.z < rect.maxZ + 0.4;
@@ -1092,7 +1253,7 @@ export class Game implements GameCommands {
       this.toast(p.reason, 'warning');
       return;
     }
-    const options = { extraCircles: this.world.treesNear(p.gx, p.gz, 10) };
+    const options = { extraCircles: [...this.world.treesNear(p.gx, p.gz, 10), ...treeObstacles(this.state), ...weedObstacles(this.state, this.clock.now())] };
     const result = p.moveId ? moveStructure(this.state, p.moveId, p.gx, p.gz, p.rot, options) : placeStructure(this.state, p.kind, p.gx, p.gz, p.rot, options);
     if (!result.ok) {
       this.toast(result.message, 'warning');
@@ -1185,6 +1346,20 @@ export class Game implements GameCommands {
       const region = getRegion(focus.id.slice(5) as RegionId);
       const open = s.regions.includes(focus.id.slice(5) as RegionId);
       prompt = { label: open ? `Road to the ${region?.name}` : `Gate to the ${region?.name}`, tool: null, enabled: true };
+    } else if (focus?.kind === 'tree') {
+      const tree = getNatureTree(focus.id.slice('tree:'.length));
+      const status = tree ? treeStatus(s, tree.id, now) : { kind: 'absent' as const };
+      const name = tree ? TREE_SPECIES[tree.species].name.toLowerCase() : 'tree';
+      if (status.kind === 'standing') prompt = { label: `Chop ${name} (${status.hits}/${status.total})`, tool: 'axe', enabled: true };
+      else if (status.kind === 'stump' && status.logs > 0) prompt = { label: `Pick up ${status.logs} wood`, tool: null, enabled: true };
+      else if (status.kind === 'stump') prompt = { label: `${name[0]!.toUpperCase()}${name.slice(1)} stump`, tool: null, enabled: false, reason: `Grows back in ${formatDuration(status.regrowInMs)}.` };
+      else if (status.kind === 'protected') prompt = { label: `${tree ? TREE_SPECIES[tree.species].name : 'Tree'} (protected)`, tool: null, enabled: false, reason: status.note };
+    } else if (focus?.kind === 'bed') {
+      const check = canSleep(now);
+      prompt = check.ok ? { label: 'Go to bed (inside the farmhouse)', tool: null, enabled: true } : { label: 'Farmhouse door', tool: null, enabled: false, reason: `${check.reason} (in ${formatDuration(check.availableInMs)})` };
+    } else if (focus?.kind === 'weed') {
+      const patch = getWeedPatch(focus.id.slice('weed:'.length));
+      if (patch) prompt = { label: `Clear ${WEED_SPECIES[patch.species].localName.toLowerCase()}`, tool: 'sickle', enabled: true };
     } else if (focus?.kind === 'structure') {
       const placed = s.structures.find((x) => `structure:${x.id}` === focus.id);
       const def = placed ? getStructure(placed.kind) : undefined;
@@ -1249,6 +1424,10 @@ export class Game implements GameCommands {
   }
 
   private panelView(s: GameState, panel: string, now: number) {
+    if (panel === 'sleep') {
+      const plan = sleepPlan(now);
+      return { kind: 'sleep' as const, nowLabel: plan.nowLabel, wakeLabel: plan.wakeLabel, hours: plan.gameHours, minutes: plan.gameMinutes };
+    }
     if (panel === 'build') return buildMenuView(s);
     if (panel.startsWith('structure:')) return structureView(s, panel.slice('structure:'.length), now);
     if (panel === 'journal') return journalView(s, now);
@@ -1323,6 +1502,7 @@ export class Game implements GameCommands {
     const now = this.clock.now();
     this.lastSaveAttempt = now;
     this.state.lastSeenAt = this.clock.lastSeenAt;
+    this.state.clockOffsetMs = this.clock.offsetMs;
     const snapshot = structuredClone(this.state);
     this.dirty = false;
     this.store.patch({ saving: 'saving' });
@@ -1342,7 +1522,7 @@ export class Game implements GameCommands {
   // ---------------------------------------------------------------- commands
 
   private enterPlaying(state: GameState): void {
-    this.clock.restore(state.lastSeenAt);
+    this.clock.useFarm(state.clockOffsetMs, state.lastSeenAt);
     this.state = state;
     this.panel = null;
     const settled = addXp(this.state, 0);
@@ -1365,6 +1545,8 @@ export class Game implements GameCommands {
 
   async newGame(): Promise<void> {
     if (this.mode !== 'menu') return;
+    // A new farm starts on the device clock, whatever the previous farm’s time was.
+    this.clock.useFarm(0, 0);
     const state = createNewGameState(this.clock.now());
     this.enterPlaying(state);
     await this.saveNow();
@@ -1374,6 +1556,8 @@ export class Game implements GameCommands {
     if (this.mode !== 'menu' || !this.loadedState) return;
     const { state, recovered } = this.loadedState;
     const resumed = structuredClone(state);
+    // This farm’s own time (device clock plus any time slept) decides what happened while away.
+    this.clock.useFarm(resumed.clockOffsetMs, resumed.lastSeenAt);
     const now = this.clock.now();
     const before = resumed.plots.filter((p) => isReady(p, resumed.lastSeenAt)).length;
     const after = resumed.plots.filter((p) => isReady(p, Math.max(now, resumed.lastSeenAt))).length;
@@ -1428,6 +1612,7 @@ export class Game implements GameCommands {
     this.panel = null;
     this.placing = null;
     this.structures.setGhost(null);
+    this.structureKey = null;
     this.mode = 'menu';
     this.plots.setFocus(null);
     this.plots.setGuide(null);

@@ -128,6 +128,8 @@ export interface BuildOption {
   unlockLevel: number;
   locked: boolean;
   affordable: boolean;
+  /** Materials needed, e.g. "4 wood" (v1.1). */
+  materials?: string;
 }
 
 export interface AnimalView {
@@ -207,6 +209,7 @@ export type PanelView =
       active: QuestView[];
     }
   | { kind: 'build'; options: BuildOption[] }
+  | { kind: 'sleep'; nowLabel: string; wakeLabel: string; hours: number; minutes: number }
   | {
       kind: 'structure';
       id: string;
@@ -288,6 +291,8 @@ export interface UiSnapshot {
   placing: { name: string; valid: boolean; reason: string; moving: boolean } | null;
   pwa: PwaState;
   stats: { fps: number; calls: number; triangles: number; scale: number } | null;
+  /** The wake-up screen after sleeping. */
+  wake: { time: string; lines: string[] } | null;
   panel: PanelView | null;
   tutorial: TutorialView | null;
   toasts: ToastMessage[];
@@ -325,6 +330,7 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   placing: null,
   pwa: { offlineReady: false, updateReady: false, canInstall: false },
   stats: null,
+  wake: null,
   panel: null,
   tutorial: null,
   toasts: [],

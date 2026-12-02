@@ -11,6 +11,11 @@ export type TimeSource = () => number;
 export class GameClock {
   private lastSeen: number;
   private readonly source: TimeSource;
+  /**
+   * How far this farm’s time runs ahead of the device clock (v1.1). It only ever grows,
+   * when the player sleeps, and is saved with the farm.
+   */
+  private offset = 0;
 
   constructor(source: TimeSource = () => Date.now(), lastSeenAt = 0) {
     this.source = source;
@@ -18,7 +23,7 @@ export class GameClock {
   }
 
   now(): number {
-    const t = this.source();
+    const t = this.source() + this.offset;
     if (Number.isFinite(t) && t > this.lastSeen) this.lastSeen = t;
     return this.lastSeen;
   }
@@ -32,8 +37,28 @@ export class GameClock {
     if (Number.isFinite(lastSeenAt) && lastSeenAt > this.lastSeen) this.lastSeen = lastSeenAt;
   }
 
+  get offsetMs(): number {
+    return this.offset;
+  }
+
+  /**
+   * Starts timing a farm: its saved offset, and never earlier than the moment it was last
+   * seen. Each farm has its own time; switching farms re-bases the clock.
+   */
+  useFarm(offsetMs: number, lastSeenAt: number): void {
+    this.offset = Number.isFinite(offsetMs) && offsetMs > 0 ? offsetMs : 0;
+    this.lastSeen = 0;
+    this.restore(lastSeenAt);
+  }
+
+  /** Moves game time forward, for example when sleeping. Never backwards. Returns the new time. */
+  advance(ms: number): number {
+    if (Number.isFinite(ms) && ms > 0) this.offset += ms;
+    return this.now();
+  }
+
   /** True when the device clock reads earlier than time the game has already seen. */
   isDeviceClockBehind(toleranceMs = 60_000): boolean {
-    return this.source() < this.lastSeen - toleranceMs;
+    return this.source() + this.offset < this.lastSeen - toleranceMs;
   }
 }

@@ -33,6 +33,7 @@ export function BuildPanel({ view }: { view: Extract<PanelView, { kind: 'build' 
               </span>
               <span className="build__meta">
                 {o.size}
+                {o.materials ? `, needs ${o.materials}` : ''}
                 {o.stored > 0 ? `, ${o.stored} stored` : ''}
               </span>
               {o.locked ? (

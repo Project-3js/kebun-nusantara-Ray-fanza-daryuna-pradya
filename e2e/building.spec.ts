@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { STAND, continueFromPreparedSave, readSavedJson, watchErrors } from './helpers';
+import { STAND, advanceSavedClock, continueFromPreparedSave, readSavedJson, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop building flows');
 
@@ -56,8 +56,8 @@ test('livestock: feed the hens, close the game, and collect eggs on return', asy
 
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.setSystemTime(new Date(now + 4 * 60_000));
+  // Four minutes pass while the game is closed (the save’s farm clock moves ahead).
+  await advanceSavedClock(page, 4 * 60_000);
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.prompt')).toContainText('Open the chicken coop');

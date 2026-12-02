@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { STAND, continueFromPreparedSave, readSaved, watchErrors } from './helpers';
+import { STAND, advanceSavedClock, continueFromPreparedSave, readSaved, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop economy flows');
 
@@ -39,8 +39,8 @@ test('corn mill: production continues while the game is closed, then collect', a
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.setSystemTime(new Date(now + 180_000));
+  // Three minutes pass while the game is closed (the save’s farm clock moves ahead).
+  await advanceSavedClock(page, 180_000);
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.toast')).toContainText('While you were away, the corn mill finished 2 batches.');

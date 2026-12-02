@@ -20,6 +20,8 @@ export interface StructureDefinition {
   light?: boolean;
   /** Paths can be walked over; everything else blocks. */
   walkable?: boolean;
+  /** Materials used to build it (v1.1), taken from the backpack first, then the barn. */
+  materials?: ReadonlyArray<{ itemId: string; quantity: number }>;
 }
 
 export const STRUCTURES: readonly StructureDefinition[] = [
@@ -34,6 +36,10 @@ export const STRUCTURES: readonly StructureDefinition[] = [
   { id: 'saung', name: 'Saung', localName: 'Saung bambu', category: 'decoration', cost: 150, unlockLevel: 3, w: 3, d: 3 },
   { id: 'stone-path', name: 'Stone path', localName: 'Jalan batu', category: 'path', cost: 5, unlockLevel: 1, w: 1, d: 1, walkable: true },
   { id: 'bamboo-fence', name: 'Bamboo fence', localName: 'Pagar bambu', category: 'path', cost: 8, unlockLevel: 1, w: 2, d: 1 },
+  // v1.1: built with wood from the woodlot.
+  { id: 'log-bench', name: 'Log bench', localName: 'Bangku kayu', category: 'decoration', cost: 10, unlockLevel: 1, w: 2, d: 1, materials: [{ itemId: 'wood', quantity: 4 }] },
+  { id: 'wood-fence', name: 'Wooden fence', localName: 'Pagar kayu', category: 'path', cost: 2, unlockLevel: 1, w: 2, d: 1, materials: [{ itemId: 'wood', quantity: 2 }] },
+  { id: 'scarecrow', name: 'Scarecrow', localName: 'Orang-orangan sawah', category: 'decoration', cost: 5, unlockLevel: 1, w: 1, d: 1, materials: [{ itemId: 'fiber', quantity: 3 }, { itemId: 'wood', quantity: 1 }] },
 ];
 
 export function getStructure(id: string): StructureDefinition | undefined {

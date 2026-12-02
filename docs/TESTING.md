@@ -36,6 +36,9 @@ npm run test:e2e      # Playwright, against the production build
 | environment.test.ts | Deterministic weather, rain share per region, next change, rain waters crops only before readiness, day phase and labels, ambience mix |
 | upgrades.test.ts | Backpack upgrade keeps contents; faster production for jobs queued after an upgrade |
 | questClaims.test.ts | Daily claims refused at 0/1 and 4/8, paid once when complete, refused twice, 25 rapid attempts pay once, no re-pay past the target; main and side quests validate completion |
+| trees.test.ts | Harvestable vs protected trees, chop progress, felling and wood per species, wood kept at the stump when the backpack is full (partial pickup), regrowth only after collection, no extra wood from extra chops, trees under older buildings absent, wood to the barn, no building on tree spots, wooden structures paid atomically, save validation of tree states |
+| weeds.test.ts | Clearing gives materials, non-patches refused, one reward per patch even on rapid repeats, all-or-nothing against backpack space, regrowth, standing patches block building and cleared ground frees it, scarecrow from fiber and wood, save validation of weed records |
+| sleep.test.ts | Exact 06:00 wake from any time, never zero or negative, configurable wake hour, confirmation text; crops, production, animals, workers, weather and daylight after a night; exactly once (second run no change; one jump equals many steps); no rewards by itself and claimed tasks stay claimed; rain during the night waters crops; bedtime 18:00–06:00 and at most 12 game hours per sleep |
 | transfer.test.ts | Save files round trip; reject non-saves, edited and damaged files, invalid data; upgrade older versions; refuse newer ones |
 | adaptive.test.ts | Resolution steps down when slow, up after sustained smooth frames, ignores pauses |
 | balance.test.ts | Every crop, recipe and animal profitable; pacing within targets; regions affordable at their level; old-curve XP keeps its level (and writes docs/BALANCE.md on request) |
@@ -48,6 +51,8 @@ npm run test:e2e      # Playwright, against the production build
 | farmingFlow.test.ts | Full loop with inventory checks, ten-cycle sustainability, offline growth across a save/load, clock rollback after load |
 | structuresPersistence.test.ts | A real Phase 3 save migrated to v4 (queued jobs keep durations); structures and animals round trip; offline eggs exactly once across reloads |
 | questClaimPersistence.test.ts | A claimed daily task stays claimed after save and reload and can’t be claimed again |
+| v11Migration.test.ts | A real save written by the v1.0 build (tests/fixtures/v1.0-save.json) loads with every field unchanged plus empty nature state; tree progress, stumps and cleared weeds survive save and reload |
+| sleepPersistence.test.ts | After sleeping and saving, a reload keeps the farm’s later time and processes nothing twice |
 | v5Migration.test.ts | A Phase 4 save mid-level 7 keeps level 7 and its claimed rewards on the new curve |
 | progressionPersistence.test.ts | A real Phase 2 save migrated to v3 with retroactive XP and once-only level rewards; exact round trip of quests, regions, workers and exploration; offline worker rounds happen once across saves and reloads |
 | economyPersistence.test.ts | A real Phase 1 (v1) save migrated to v2 without loss; exact round trip of coins, barn, buildings, queues and orders; production while closed completes once and never again after reload |
@@ -78,11 +83,19 @@ npm run test:e2e      # Playwright, against the production build
 | desktop | Feed hens, close the game, return four minutes later, collect two eggs |
 | mobile-landscape | Build menu and placement bar by tap; action button hidden while placing |
 | desktop and mobile-landscape (dark mode) | Journal: unfinished tasks locked and visibly distinct, forced taps pay nothing, five instant taps on a finished task pay once, Claimed and coins persist after reload |
-| mobile-landscape | Panels scroll with real one-finger drags (raw touch events): Backpack, Journal, Market Stall, Corn Mill, Order Board; headers fixed and on screen; buttons at the bottom work; camera and farmer unchanged |
+| mobile-landscape | Panels scroll with real one-finger drags (raw touch events): Backpack, Journal, Market Stall, Corn Mill, Order Board; headers fixed and on screen; buttons at the bottom work; camera and farmer unchanged; a toast over an open panel doesn’t take its taps (v1.1) |
 | desktop | Mouse wheel scrolls a long panel without zooming the camera; a fitting panel has no scrollbar |
 | desktop | Keyboard focus stays put in a live-updating panel; gameplay keys work right after closing a panel (five rounds) |
 | desktop | Offline: after one visit, offline reload opens the game, starts a farm, tills and saves |
 | desktop | Update: a changed service worker is offered; Update now saves and switches; the farm is intact |
+| desktop (v1.1) | Chop a sengon with the axe: chop progress, wood in the backpack and the save; the stump is still there after reload |
+| desktop (v1.1) | A protected banyan can’t be cut and nothing changes |
+| mobile-landscape (v1.1) | Pick the axe from the toolbar and chop with the action button; the camera stays still |
+| desktop (v1.1) | Clear alang-alang with the sickle: fiber in the backpack; the patch stays cleared after reload |
+| mobile-landscape (v1.1) | Pick the sickle and clear with the action button; the camera stays still |
+| desktop (v1.1) | Go to bed in the evening, Stay up cancels, Sleep wakes at 06:00 with a summary; control returns; “Too early for bed” afterwards; the morning is kept after reload |
+| mobile-landscape (v1.1) | Tap the farmhouse door, confirm Sleep, tap through the morning screen |
+| mobile-landscape (v1.1) | All seven tools fit between the joystick and the action button at 640×360, 667×375, 844×390 and 932×430 (no overlap, each tool at least 36 px wide, names shown in full or not at all) |
 
 Economy E2E tests start from a prepared save: a new game is started through the UI, then the save is edited in IndexedDB (with the checksum recomputed in the page) to put the farmer at a facility with known items, and continued.
 
@@ -92,6 +105,14 @@ Every E2E test that plays fails on any console error or uncaught exception.
 
 Under software rendering, Playwright’s `page.screenshot` sometimes waits indefinitely for a stable frame. End-to-end tests therefore assert on the DOM and on saved data, not on images. For manual visual review, frames are captured through the Chrome DevTools Protocol (`Page.captureScreenshot`). Running more than one software-rendered browser at a time slows everything dramatically; run end-to-end tests with one worker.
 
+## Skipping time in tests
+
+Tests move a farm’s time forward through the game’s own clock: `advanceGameTime` (in play, via the debug-only `advanceTime`, the same routine sleeping uses) and `advanceSavedClock` (raising the saved farm clock offset before Continue, for time passing while the game is closed). Shifting the browser’s clock with `page.clock.setSystemTime` made long runs flaky: late in a run, pages stopped producing frames after the jump. One test (workers) keeps a real device-clock jump so genuine wall-clock catch-up stays covered.
+
+## Linting
+
+This project pins oxlint 1.93.0. In some environments it picks a terse output format when not attached to a terminal and prints nothing when clean; use `npx oxlint --format default` to always get the “Found N warnings and N errors” summary.
+
 ## Touch scrolling in tests
 
 `Input.synthesizeScrollGesture` with a touch source does not scroll anything in headless Chromium (checked on a plain page). Raw `Input.dispatchTouchEvent` touchStart / touchMove / touchEnd sequences are scrolled natively by the browser, like a finger, so `e2e/panels.spec.ts` uses those. It also waits for panels’ opening animations before measuring positions.
@@ -100,17 +121,24 @@ Under software rendering, Playwright’s `page.screenshot` sometimes waits indef
 
 Under software rendering frames are slow, so a test must wait for the state it needs before acting: for play to resume after Continue (the toolbar is visible), and for a panel to close before pressing gameplay keys. On a phone viewport, dialogs scroll; bring an element into view before a forced click. Three tests were tightened this way in 0.5.1 after intermittent failures; the game itself was verified to accept keys immediately after resuming.
 
-## Latest results (2026-12-01, Phase 5)
+Wait for a panel’s opening animation to finish before tapping inside it. If a tap is held up (for example by something covering the target), Playwright retries after scrolling the target into view, which can leave a scrolling list a few pixels down; in v1.1 this failed the journal scrolling test once on GitHub’s runner (list 6 px down, exactly the Daily tab’s offset), and never locally.
+
+## Latest results (2026-12-02, v1.1.0 on `feature/v1.1-nature-interaction`)
 
 | Check | Result |
 | --- | --- |
 | Type check (`tsc -b`) | Pass |
-| Lint (oxlint) | 0 warnings, 0 errors |
-| Unit + integration | 268 passed, 0 failed (31 files) |
-| Production build | Pass |
-| End-to-end | 34 passed, 0 failed (the skips are each project skipping the other device’s tests) |
+| Lint (`oxlint --format default`) | 0 warnings, 0 errors |
+| Unit + integration | 309 passed, 0 failed (36 files) |
+| Production build (`npm run build`, with service worker) | Pass |
+| End-to-end | 42 passed, 0 failed: 41 distinct flows, the journal flow on both desktop and phone (the 40 skips are each project skipping the other device’s tests) |
 
-Environment: Node 22, headless Chromium 157 with SwiftShader software WebGL.
+The new phone toolbar test was also run against the previous layout to confirm it fails there (toolbar over the joystick at 640×360; cut-off names when labels are forced on).
+
+Environment: Node 22.23, headless Chrome for Testing 158 with SwiftShader software WebGL.
+
+### Phase 5 results (2026-12-01, for reference)
+Type check pass; lint 0/0; unit + integration 268 passed (31 files); build pass; end-to-end 34 passed.
 
 ## Not yet covered
 - Physical devices, hardware GPUs, Safari and Firefox (see the roadmap).

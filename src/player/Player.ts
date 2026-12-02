@@ -6,7 +6,7 @@ import { resolveCollisions, type Collider, type Point2 } from '../world/collider
 import type { NpcLook } from '../config/npcs';
 import { buildCharacter, type CharacterRig, type ToolVisual } from './characterModel';
 
-export type ActionAnimation = 'till' | 'plant' | 'water' | 'fertilize' | 'harvest' | 'use';
+export type ActionAnimation = 'till' | 'plant' | 'water' | 'fertilize' | 'harvest' | 'use' | 'chop' | 'clear';
 
 const ACTION_DURATION: Record<ActionAnimation, number> = {
   till: 0.75,
@@ -15,6 +15,8 @@ const ACTION_DURATION: Record<ActionAnimation, number> = {
   fertilize: 0.6,
   harvest: 0.65,
   use: 0.5,
+  chop: 0.7,
+  clear: 0.6,
 };
 
 /** Third-person farmer: movement, collision and procedural animation. */
@@ -121,6 +123,7 @@ export class Player {
       legL = legR = 0;
       armL = 0;
       switch (this.action.kind) {
+        case 'chop':
         case 'till': {
           const raise = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55;
           armR = -2.6 * raise + 0.4 * (1 - raise);
@@ -134,6 +137,15 @@ export class Player {
           lean = 0.12 * arc;
           headTilt = 0.25 * arc;
           r.toolSocket.rotation.x = 0.8 * arc;
+          break;
+        case 'clear':
+          // A low sweep with the sickle.
+          bodyY = -0.18 * arc;
+          armR = -1.3 * arc;
+          armL = -0.4 * arc;
+          lean = 0.3 * arc;
+          legL = legR = -0.35 * arc;
+          r.toolSocket.rotation.x = -0.6 + 1.4 * p;
           break;
         default:
           bodyY = -0.22 * arc;

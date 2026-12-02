@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { STAND, continueFromPreparedSave, startNewGame, watchErrors } from './helpers';
+import { STAND, continueFromPreparedSave, enableDiagnostics, moveToDryWeather, startNewGame, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => !isMobile, 'mobile-only flow');
 
 test('touch layout: joystick, action button and touch farming', async ({ page }) => {
   const errors = watchErrors(page);
+  await enableDiagnostics(page);
   await startNewGame(page);
+  // Rain would water the crop for us and skip the Water step; make sure it is dry.
+  await moveToDryWeather(page);
   const zone = page.getByLabel('Movement area: press and drag to walk');
   await expect(zone).toBeVisible();
   const action = page.locator('.action-button');
@@ -68,4 +71,51 @@ test('touch layout: the build menu and placement controls work by tap', async ({
   await bar.getByRole('button', { name: 'Cancel' }).tap();
   await expect(bar).toHaveCount(0);
   await expect(page.locator('.action-button')).toBeVisible();
+});
+
+test('touch layout: all seven tools fit between the joystick and the action button on small and large phones', async ({ page }) => {
+  await startNewGame(page);
+  await page.evaluate(() => document.fonts.ready);
+  type Box = { x: number; y: number; width: number; height: number };
+  const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  // 640×360 small Android, 667×375 iPhone SE, 844×390 iPhone 14, 932×430 large phones.
+  for (const size of [
+    { width: 640, height: 360 },
+    { width: 667, height: 375 },
+    { width: 844, height: 390 },
+    { width: 932, height: 430 },
+  ]) {
+    await page.setViewportSize(size);
+    const tools = page.getByRole('toolbar', { name: 'Tools' }).getByRole('button');
+    await expect(tools).toHaveCount(7);
+    const bar = (await page.getByRole('toolbar', { name: 'Tools' }).boundingBox())!;
+    const stick = (await page.locator('.joystick').boundingBox())!;
+    const action = (await page.locator('.action-touch').boundingBox())!;
+    expect(overlaps(bar, stick), `toolbar over joystick at ${size.width}×${size.height}`).toBe(false);
+    expect(overlaps(bar, action), `toolbar over action button at ${size.width}×${size.height}`).toBe(false);
+    expect(bar.x).toBeGreaterThanOrEqual(0);
+    expect(bar.x + bar.width).toBeLessThanOrEqual(size.width);
+    for (let i = 0; i < 7; i += 1) {
+      const b = (await tools.nth(i).boundingBox())!;
+      expect(b.width, `tool ${i + 1} width at ${size.width}`).toBeGreaterThanOrEqual(36);
+      expect(b.x).toBeGreaterThanOrEqual(bar.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(bar.x + bar.width + 0.5);
+    }
+    // A tool name is either shown in full or hidden (icon only), never cut to "C…".
+    // The seeds tool is left out: it shows the crop name, which may be long by design.
+    const cut = await page.locator('.tool__label').evaluateAll((labels) =>
+      labels
+        .filter((l, i) => {
+          if (i === 2 || (l as HTMLElement).offsetParent === null) return false;
+          const text = document.createRange();
+          text.selectNodeContents(l);
+          return text.getBoundingClientRect().width > l.getBoundingClientRect().width + 0.25;
+        })
+        .map((l) => l.textContent),
+    );
+    expect(cut, `cut tool names at ${size.width}×${size.height}`).toEqual([]);
+  }
+  // The tools still work after the resize: picking the axe selects it.
+  await page.getByRole('button', { name: 'Axe', exact: true }).tap();
+  await expect(page.getByRole('button', { name: 'Axe', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

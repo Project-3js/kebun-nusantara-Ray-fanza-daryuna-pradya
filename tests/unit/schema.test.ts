@@ -68,6 +68,8 @@ describe('save validation', () => {
     ['a forged backpack size', (s) => ({ ...s, backpack: { ...s.backpack, capacity: 40 } })],
     ['negative stored structures', (s) => ({ ...s, storedStructures: { torch: -2 } })],
     ['a job faster than its recipe allows', (s) => ({ ...s, jobSeq: 1, buildings: s.buildings.map((b, i) => (i === 0 ? { ...b, queue: [{ id: 'job-1', recipeId: 'corn-flour', startedAt: T0, blockedAt: null, durationMs: 1 }] } : b)) })],
+    ['a negative farm clock offset', (s) => ({ ...s, clockOffsetMs: -1 })],
+    ['a fractional farm clock offset', (s) => ({ ...s, clockOffsetMs: 1.5 })],
     ['a tree planted in a field plot', (s) => ({ ...s, plots: s.plots.map((p, i) => (i === 0 ? { ...p, state: { kind: 'planted', cropId: 'banana', plantedAt: T0, wateredAt: null, fertilized: false } } : p)) })],
   ];
   for (const [name, mutate] of broken) {

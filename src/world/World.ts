@@ -33,7 +33,7 @@ export class World {
   private active: Collider[];
   private unlockedKey = '';
   private gateColliders: Collider[] = [];
-  private extra: readonly Collider[] = [];
+  private readonly dynamic = new Map<string, readonly Collider[]>();
 
   constructor(cache: AssetCache, foliageDensity: number) {
     this.root.name = 'world';
@@ -76,14 +76,18 @@ export class World {
     this.unlockedKey = key;
     this.regionProps.setUnlocked(regions);
     this.gateColliders = [...this.regionProps.gateColliders].filter(([id]) => !regions.includes(id)).map(([, c]) => c);
-    this.active = [...this.staticColliders, ...this.gateColliders, ...this.extra];
+    this.rebuildColliders();
   }
 
-  /** Colliders from placed structures. */
-  setExtraColliders(colliders: readonly Collider[]): void {
-    if (colliders === this.extra) return;
-    this.extra = colliders;
-    this.active = [...this.staticColliders, ...this.gateColliders, ...colliders];
+  private rebuildColliders(): void {
+    this.active = [...this.staticColliders, ...this.gateColliders, ...[...this.dynamic.values()].flat()];
+  }
+
+  /** Colliders that change with the game: placed structures, trees and so on. */
+  setExtraColliders(colliders: readonly Collider[], group = 'structures'): void {
+    if (this.dynamic.get(group) === colliders) return;
+    this.dynamic.set(group, colliders);
+    this.rebuildColliders();
   }
 
   /** Round obstacles (trees, rocks) near a point, so nothing is built on top of them. */

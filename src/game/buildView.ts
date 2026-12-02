@@ -25,7 +25,10 @@ export function buildMenuView(state: GameState): PanelView {
       stored: state.storedStructures[s.id] ?? 0,
       unlockLevel: s.unlockLevel,
       locked: s.unlockLevel > level,
-      affordable: (state.storedStructures[s.id] ?? 0) > 0 || state.coins >= s.cost,
+      affordable:
+        (state.storedStructures[s.id] ?? 0) > 0 ||
+        (state.coins >= s.cost && (s.materials ?? []).every((m) => countAcross(ledgerOf(state), m.itemId, ['backpack', 'warehouse']) >= m.quantity)),
+      ...(s.materials ? { materials: s.materials.map((m) => `${m.quantity} ${getItem(m.itemId)?.name.toLowerCase() ?? m.itemId}`).join(', ') } : {}),
     })),
   };
 }

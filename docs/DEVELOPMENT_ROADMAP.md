@@ -1,8 +1,37 @@
 # Development Roadmap and Status
 
-Last updated: 2026-11-30.
+Last updated: 2026-12-02.
 
-## Current phase: 5 — Polishing & Deployment
+## Current: v1.1 — Nature Interaction & Daily Life (branch `feature/v1.1-nature-interaction`)
+
+Built on the user’s instruction on a separate branch from the tagged v1.0 baseline (`v1.0`, app 0.5.2, schema 5). Production (v1.0 on Vercel) is not touched; v1.1 is deployed by the owner only after QA.
+
+### Implemented, one module at a time
+1. **Tree cutting:** harvestable trees (sengon, Sumatran pine, teak) with saved chop progress, wood, stumps that regrow, protected banyans, decorative trees untouched; axe tool; wood waits by the stump when the backpack is full.
+2. **Grass and weed clearing:** alang-alang and wild scrub patches with fiber (and compost) rewards, all-or-nothing when the backpack is full, regrowth timers, cleared ground persists and frees building space; decorative grass is never clearable; sickle tool.
+3. **Sleeping:** bed at the farmhouse door (18:00–06:00), confirmation with times, wake at 06:00 through the farm’s own forward-only clock and the shared simulation step (no separate sleep timer), saved before the wake-up screen.
+4. **UI:** axe and sickle in the toolbar (keys 6 and 7), contextual prompts for trees, stumps, weeds and the bed, sleep panel and wake-up screen. On phones the seven tools shrink to fit between the joystick and the action button instead of overlapping them.
+5. **Save compatibility:** schema 6 with a migration from schema 5; tested on a real save written by the v1.0 build; tampered nature state and clock offsets are rejected.
+6. **Tests:** unit, integration and end-to-end tests for each module, desktop and phone.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| v1.0 features preserved | Verified in automation | All v1.0 end-to-end flows and unit/integration tests still pass (see TESTING.md) |
+| v1.0 saves load in v1.1 | Verified | `tests/integration/v11Migration.test.ts` loads a save captured from the v1.0 build, migrates it to schema 6 and plays it |
+| Trees, weeds and sleep persist across reloads | Verified | Unit and integration tests; browser tests reload the page and check the stump, the cleared patch and the morning |
+| Sleep advances time exactly once, never backwards | Verified | `tests/unit/sleep.test.ts`, `tests/unit/clock.test.ts`, `tests/integration/sleepPersistence.test.ts` |
+| No item duplication; full backpack is safe | Verified | Unit tests for chopping, stump pickup and clearing with a full backpack |
+| Phone layout: no overlapping controls | Verified in emulation | Browser test measures toolbar, joystick and action button at 640×360, 667×375, 844×390 and 932×430 |
+| Typecheck, lint, unit, integration, E2E, production build | Verified | Type check and build pass; lint 0/0; 309 unit and integration tests; 42 end-to-end runs (desktop and Pixel 7 landscape), 0 failures (TESTING.md) |
+
+### Known limitations
+- Same as v1.0: no physical-device, Safari or Firefox testing from here.
+- The farmhouse has no walkable interior, so the bed is used from the door.
+- Game time runs at one game hour per real minute; a night’s sleep is 8–12 real minutes of farm time, so long crops keep growing after waking.
+
+## Phase 5 — Polishing & Deployment (complete; tagged `v1.0`)
 
 Started on the user’s instruction after Phase 4 passed all automated acceptance checks.
 

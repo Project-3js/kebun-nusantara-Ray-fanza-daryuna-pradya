@@ -101,7 +101,7 @@ export class InputManager {
     if (e.code === 'KeyB' || e.code === 'KeyI') this.toggleBackpack = true;
     if (e.code === 'KeyJ') this.toggleJournal = true;
     if (e.code === 'KeyR') this.rotate = true;
-    const digit = /^Digit([1-5])$/.exec(e.code);
+    const digit = /^Digit([1-7])$/.exec(e.code);
     if (digit) this.toolSlot = Number(digit[1]);
     if (e.code.startsWith('Arrow')) e.preventDefault();
   }

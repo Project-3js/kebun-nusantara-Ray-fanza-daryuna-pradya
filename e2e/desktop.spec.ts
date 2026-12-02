@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openMenuOnLowQuality, startNewGame, watchErrors } from './helpers';
+import { advanceGameTime, enableDiagnostics, moveToDryWeather, openMenuOnLowQuality, startNewGame, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop-only flow');
 
@@ -30,7 +30,10 @@ test('title screen: Continue is disabled when there is no save', async ({ page }
 
 test('farming loop: till, plant, water, grow while time passes, harvest, and keep it after reload', async ({ page }) => {
   const errors = watchErrors(page);
+  await enableDiagnostics(page);
   await startNewGame(page);
+  // Rain would water the crop for us and skip the Water step; make sure it is dry.
+  await moveToDryWeather(page);
   const prompt = page.locator('.prompt');
 
   await expect(prompt).toContainText('Till soil');
@@ -43,10 +46,9 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   await expect(page.getByLabel('Plot details')).toContainText('Watered');
   await expect(page.getByRole('button', { name: 'Seeds: Corn' })).toContainText('5');
 
-  // Corn needs 90 seconds of real time. Move the page's wall clock two minutes ahead,
-  // exactly as if the player had waited (or closed the game and come back).
-  const pageNow = await page.evaluate(() => Date.now());
-  await page.clock.setSystemTime(new Date(pageNow + 120_000));
+  // Corn needs 90 seconds. Move the farm’s time two minutes ahead through the game’s own
+  // time advancement (the routine sleeping uses), as if the player had waited.
+  await advanceGameTime(page, 120_000);
   await expect(prompt).toContainText('Harvest corn');
   await page.keyboard.press('KeyE');
   await expect(page.locator('.toast')).toContainText('Good harvest! +3 corn, +1 seed');
