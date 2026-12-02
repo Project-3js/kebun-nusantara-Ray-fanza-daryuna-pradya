@@ -2,9 +2,9 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
-## [Unreleased] — v1.1 “Nature Interaction & Daily Life” (branch `feature/v1.1-nature-interaction`)
+## [1.1.0] — 2026-12-02 — v1.1 “Nature Interaction & Daily Life” (branch `feature/v1.1-nature-interaction`, not yet deployed)
 
-Baseline: tag `v1.0` (app 0.5.2, schema 5). Modules are added one at a time.
+Baseline: tag `v1.0` (app 0.5.2, schema 5). Modules were added one at a time.
 
 ### Module 1: Tree cutting
 - **Harvestable trees** with stable ids: a village woodlot south-west of the farm (sengon and teak), Sumatran pines in the highlands, and a few in the spice garden and orchard. Each species takes a set number of axe chops (sengon 3, pine 4, teak 5) and gives wood (3, 4, 6). Chop progress is kept.
@@ -30,6 +30,13 @@ Baseline: tag `v1.0` (app 0.5.2, schema 5). Modules are added one at a time.
 - Optional, no energy system, nothing is lost or harmed. Bed is available from 18:00 to 06:00 (configurable `BEDTIME_HOUR`), so one sleep skips at most 12 game hours, once per game night; this stops sleep from becoming an unlimited fast-forward of the economy. The rule is enforced by the sleep logic, not only the interface.
 - Note: game time runs at one game hour per real minute, so a night’s sleep moves the farm clock 8 to 12 real minutes; crops that take longer keep growing afterwards.
 - The catch-up used by live play, returning after time away and sleeping is now one pure function (`advanceSimulation`), tested to be idempotent and to give the same result in one jump as in small steps.
+
+### Module 4: Interface
+- Axe and sickle are quick tools in the toolbar (keys 6 and 7 on desktop); trees, stumps, weed patches and the farmhouse door each get their own prompt, with the reason shown when something can’t be done (protected tree, stump regrowing, too early for bed).
+- **Phone toolbar fit:** with seven tools the toolbar was 414 px wide and, on phones narrower than about 780 px in landscape (for example 667×375), slid under the joystick. On touch screens it now sits in the gap between the joystick and the action button, and the tool buttons shrink (to no less than 36 px) instead of overlapping. Where a button gets too narrow for its name (phones below about 720 px wide), it shows the icon only rather than a cut-off name like “C…”; the name stays available to screen readers and the action button still spells out each step. Where there is room, phone tools are 56 px so “Compost” is no longer cut off. The empty part of the strip passes touches through to the joystick area. Checked by a browser test at four phone sizes (overlap, sizes, and no cut-off names), which fails on the old layout.
+
+### Module 5: Save compatibility
+- Schema 6 adds `nature` (trees and weed patches) and `clockOffsetMs`; schema 5 saves migrate with empty nature state and no offset. Verified on a save captured from the v1.0 build. App version 1.1.0.
 
 ### Tests
 - Two end-to-end tests that expect a “Water” step (desktop farming loop, phone touch farming) silently assumed dry weather; since Phase 4 rain waters crops, so they failed whenever it rained at test time (about 16% of the time). They now move the farm to the next dry spell through the game clock first. Checked by starting a farm during rain.

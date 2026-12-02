@@ -88,6 +88,14 @@ npm run test:e2e      # Playwright, against the production build
 | desktop | Keyboard focus stays put in a live-updating panel; gameplay keys work right after closing a panel (five rounds) |
 | desktop | Offline: after one visit, offline reload opens the game, starts a farm, tills and saves |
 | desktop | Update: a changed service worker is offered; Update now saves and switches; the farm is intact |
+| desktop (v1.1) | Chop a sengon with the axe: chop progress, wood in the backpack and the save; the stump is still there after reload |
+| desktop (v1.1) | A protected banyan can’t be cut and nothing changes |
+| mobile-landscape (v1.1) | Pick the axe from the toolbar and chop with the action button; the camera stays still |
+| desktop (v1.1) | Clear alang-alang with the sickle: fiber in the backpack; the patch stays cleared after reload |
+| mobile-landscape (v1.1) | Pick the sickle and clear with the action button; the camera stays still |
+| desktop (v1.1) | Go to bed in the evening, Stay up cancels, Sleep wakes at 06:00 with a summary; control returns; “Too early for bed” afterwards; the morning is kept after reload |
+| mobile-landscape (v1.1) | Tap the farmhouse door, confirm Sleep, tap through the morning screen |
+| mobile-landscape (v1.1) | All seven tools fit between the joystick and the action button at 640×360, 667×375, 844×390 and 932×430 (no overlap, each tool at least 36 px wide, names shown in full or not at all) |
 
 Economy E2E tests start from a prepared save: a new game is started through the UI, then the save is edited in IndexedDB (with the checksum recomputed in the page) to put the farmer at a facility with known items, and continued.
 

@@ -970,17 +970,49 @@ input[type='range'] {
   justify-self: end;
 }
 
+/* On touch screens the toolbar lives in the gap between the joystick (left) and the
+   action button (right). Seven tools no longer fit a 667 px phone at full size, so the
+   buttons shrink instead of sliding under the joystick. The empty part of the strip
+   lets touches through to the joystick area. */
 .hud--touch .hud__bottom {
-  left: calc(50% - 30px);
+  left: calc(var(--pad-x) + 150px);
+  right: calc(var(--pad-r) + 150px);
+  transform: none;
+}
+
+.hud--touch .hud__bottom,
+.hud--touch .toolbar-wrap {
+  pointer-events: none;
+}
+
+.hud--touch .toolbar,
+.hud--touch .seed-picker {
+  pointer-events: auto;
+}
+
+.hud--touch .toolbar {
+  max-width: 100%;
 }
 
 .hud--touch .tool {
+  flex: 0 1 58px;
   width: 58px;
+  min-width: 36px;
   height: 56px;
+  padding: 0;
+  container-type: inline-size;
 }
 
 .hud--touch .tool__label {
-  max-width: 54px;
+  max-width: 100%;
+}
+
+/* Too narrow for a readable name (small phones): show the icon only. The button keeps
+   its accessible name, and the action button below spells out what will happen. */
+@container (max-width: 45px) {
+  .tool__label {
+    display: none;
+  }
 }
 
 /* joystick */
@@ -1197,7 +1229,8 @@ input[type='range'] {
     font-size: 13px;
   }
   .hud--touch .tool {
-    width: 52px;
+    flex-basis: 56px;
+    width: 56px;
     height: 50px;
   }
   .hud--touch .tool__label {
