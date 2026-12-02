@@ -936,6 +936,73 @@ input[type='range'] {
   touch-action: manipulation;
 }
 
+/* Hold-to-chop: a ring around the action button and a bar under the desktop prompt. */
+.action-ring-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.action-button {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.chop-ring {
+  position: absolute;
+  inset: -8px;
+  width: calc(100% + 16px);
+  height: calc(100% + 16px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.chop-ring__track {
+  fill: none;
+  stroke: rgba(43, 33, 24, 0.45);
+  stroke-width: 6;
+}
+
+.chop-ring__fill {
+  fill: none;
+  stroke: #fff7e3;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.prompt--hold {
+  padding-bottom: 14px;
+}
+
+.prompt__progress {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 5px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  overflow: hidden;
+}
+
+.prompt__progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--kunyit);
+}
+
+.prompt__press {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
 .action-button.is-ready {
   background: var(--kunyit);
   color: #2b1d08;

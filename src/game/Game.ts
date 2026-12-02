@@ -78,6 +78,7 @@ import { advanceSimulation } from './simulation';
 import { canSleep, sleepPlan } from '../sleep/sleep';
 import { isReady as plotIsReady } from '../farming/farming';
 import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/trees';
+import { IMPACT_SECONDS, startHold, stepHold, type ChopHold } from '../nature/chopHold';
 import { NatureRenderer } from '../world/NatureRenderer';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
 
@@ -136,6 +137,8 @@ export interface GameCommands {
   saveNow(): Promise<void>;
   sleep(): Promise<void>;
   dismissWake(): void;
+  /** An on-screen control (action button, prompt) is pressed or released, for hold actions. */
+  holdInteract(control: string, held: boolean): void;
   /** The current save as a file’s text, or null if there is none. */
   exportSave(): Promise<string | null>;
   /** Checks a save file; nothing is written. */
@@ -210,6 +213,10 @@ export class Game implements GameCommands {
   private lastHintAt = 0;
   /** An interaction pressed during an animation runs as soon as the animation ends. */
   private queuedInteract = false;
+  /** Chopping in progress while the interact control is held, or null. */
+  private chop: ChopHold | null = null;
+  private chopSwingSeq = 0;
+  private lastChopHintAt = -Infinity;
   private disposed = false;
   private readonly cleanup: Array<() => void> = [];
   private readonly menuCenter = new THREE.Vector3(0, 0, 1);
@@ -519,6 +526,7 @@ export class Game implements GameCommands {
       this.queuedInteract = false;
       this.interact();
     }
+    this.updateChop(dt, input.interactHeld, manual);
     this.updateTutorialGuide(now);
   }
 
@@ -542,7 +550,12 @@ export class Game implements GameCommands {
     this.player.facing = Math.atan2(target.x - this.player.position.x, target.z - this.player.position.z);
     if (target.kind === 'plot') this.interactPlot(target.id);
     else if (target.kind === 'facility' || target.kind === 'gate' || target.kind === 'npc' || target.kind === 'structure') this.openPanel(target.id);
-    else if (target.kind === 'tree') this.interactTree(target.id.slice('tree:'.length));
+    else if (target.kind === 'tree') {
+      const id = target.id.slice('tree:'.length);
+      // A standing tree is chopped by holding the control; stumps and protected trees answer a press.
+      if (treeStatus(this.state, id, this.clock.now()).kind === 'standing') this.beginChop(id);
+      else this.interactTree(id);
+    }
     else if (target.kind === 'weed') this.interactWeed(target.id.slice('weed:'.length));
     else if (target.kind === 'bed') {
       const check = canSleep(this.clock.now());
@@ -1158,40 +1171,119 @@ export class Game implements GameCommands {
     }
     this.state = result.state;
     this.toast(result.message, 'success');
-    this.audio?.playEffect('harvest');
+    this.audio?.playEffect('swish');
     this.progress([{ type: 'clear', patchId: id }]);
     this.markDirty(true);
     this.syncNature(this.state, now);
     this.publishHud(now);
   }
 
-  /** Chops a tree or picks up wood left at its stump. The tree logic checks everything. */
+  /**
+   * A press on a tree that isn't being chopped: picks up wood left at a stump, or explains
+   * why it can't be cut (protected). Standing trees are chopped by holding (`beginChop`).
+   * The tree logic checks everything.
+   */
   private interactTree(id: string): void {
     if (!this.state) return;
     this.syncTime();
     const now = this.clock.now();
-    const before = treeStatus(this.state, id, now);
-    if (before.kind === 'absent') return;
-    if (before.kind === 'standing') {
-      // Like the hoe for tilling, the axe is taken up for chopping.
-      this.setTool('axe');
-      this.player.playAction('chop');
-      this.nature.hit(id);
-    }
+    if (treeStatus(this.state, id, now).kind === 'absent') return;
     const result = chopTree(this.state, id, now);
     if (!result.ok) {
       this.toast(result.message, 'warning');
       return;
     }
     this.state = result.state;
-    this.toast(result.message, result.felled || result.wood > 0 ? 'success' : 'info');
-    const events: GameEvent[] = before.kind === 'standing' ? [{ type: 'chop' }] : [];
-    if (result.felled) events.push({ type: 'fell', treeId: id });
-    this.audio?.playEffect(result.felled ? 'harvest' : 'place');
+    this.toast(result.message, result.wood > 0 ? 'success' : 'info');
+    this.audio?.playEffect('place');
+    this.markDirty(true);
+    this.syncNature(this.state, now);
+    this.publishHud(now);
+  }
+
+  /** Starts chopping a standing tree; it goes on for as long as the control is held. */
+  private beginChop(id: string): void {
+    if (this.chop?.treeId === id) return;
+    this.chop = startHold(id);
+    this.queuedInteract = false;
+    this.setTool('axe');
+  }
+
+  /**
+   * Runs the hold: a swing starts, lands one hit at its impact moment, and the next follows
+   * while the control stays held. Releasing, walking, opening a panel, moving out of reach
+   * or the tree falling stops it at once; a swing that hasn't landed does nothing.
+   */
+  private updateChop(dt: number, held: boolean, manual: boolean): void {
+    if (!this.chop || !this.state) return;
+    const id = this.chop.treeId;
+    const now = this.clock.now();
+    const target = this.interaction.get(`tree:${id}`);
+    const px = this.player.position.x;
+    const pz = this.player.position.z;
+    const eligible =
+      !manual &&
+      !this.placing &&
+      this.panel === null &&
+      !this.backpackOpen &&
+      this.input.enabled &&
+      this.interaction.goal === null &&
+      target !== undefined &&
+      Math.hypot(target.x - px, target.z - pz) <= target.reach + 0.3 &&
+      treeStatus(this.state, id, now).kind === 'standing';
+    const hitsBefore = this.chop.hits;
+    const step = stepHold(this.chop, dt, held, eligible);
+    this.chop = step.hold;
+    if (step.swingStarted && target) {
+      this.setTool('axe');
+      this.player.facing = Math.atan2(target.x - px, target.z - pz);
+      this.player.playAction('chop');
+      const status = treeStatus(this.state, id, now);
+      if (status.kind === 'standing') this.store.patch({ chopSwing: { id: ++this.chopSwingSeq, to: (status.hits + 1) / status.total, ms: Math.round(IMPACT_SECONDS * 1000) } });
+    }
+    if (step.impact) this.landChop(id);
+    if (step.stopped) {
+      if (step.interrupted) this.player.cancelAction();
+      this.store.patch({ chopSwing: null });
+      // A press too short to land a hit does nothing by design; say how chopping works.
+      if (step.stopped === 'released' && hitsBefore === 0 && performance.now() - this.lastChopHintAt > 4000) {
+        this.lastChopHintAt = performance.now();
+        this.toast(this.input.device === 'touch' ? 'Press and hold the button to chop.' : 'Hold E (or hold the prompt) to chop.', 'info');
+      }
+    }
+  }
+
+  /** One axe hit lands: the tree logic applies it (and fells the tree on the last one). */
+  private landChop(id: string): void {
+    if (!this.state) return;
+    this.syncTime();
+    const now = this.clock.now();
+    this.nature.hit(id);
+    const result = chopTree(this.state, id, now);
+    this.store.patch({ chopSwing: null });
+    if (!result.ok) {
+      this.chop = null;
+      this.toast(result.message, 'warning');
+      return;
+    }
+    this.state = result.state;
+    this.audio?.playEffect('chop');
+    const events: GameEvent[] = [{ type: 'chop' }];
+    if (result.felled) {
+      // Harvested exactly once: the hold ends with the tree.
+      this.chop = null;
+      events.push({ type: 'fell', treeId: id });
+      this.toast(result.message, 'success');
+      this.audio?.playEffect('harvest');
+    }
     this.progress(events);
     this.markDirty(true);
     this.syncNature(this.state, now);
     this.publishHud(now);
+  }
+
+  holdInteract(control: string, held: boolean): void {
+    this.input.setInteractHeld(control, held);
   }
 
   /** Puts the preview a few metres in front of the farmer, snapped to the grid. */
@@ -1350,7 +1442,7 @@ export class Game implements GameCommands {
       const tree = getNatureTree(focus.id.slice('tree:'.length));
       const status = tree ? treeStatus(s, tree.id, now) : { kind: 'absent' as const };
       const name = tree ? TREE_SPECIES[tree.species].name.toLowerCase() : 'tree';
-      if (status.kind === 'standing') prompt = { label: `Chop ${name} (${status.hits}/${status.total})`, tool: 'axe', enabled: true };
+      if (status.kind === 'standing') prompt = { label: `Hold to chop ${name} (${status.hits}/${status.total})`, tool: 'axe', enabled: true, hold: { done: status.hits, total: status.total } };
       else if (status.kind === 'stump' && status.logs > 0) prompt = { label: `Pick up ${status.logs} wood`, tool: null, enabled: true };
       else if (status.kind === 'stump') prompt = { label: `${name[0]!.toUpperCase()}${name.slice(1)} stump`, tool: null, enabled: false, reason: `Grows back in ${formatDuration(status.regrowInMs)}.` };
       else if (status.kind === 'protected') prompt = { label: `${tree ? TREE_SPECIES[tree.species].name : 'Tree'} (protected)`, tool: null, enabled: false, reason: status.note };
@@ -1532,6 +1624,8 @@ export class Game implements GameCommands {
     this.camera.snapBehind(this.player.position, state.player.facing);
     this.interaction.cancelAutoMove(true);
     this.plots.sync(state.plots, this.clock.now());
+    this.chop = null;
+    this.store.patch({ chopSwing: null });
     this.backpackOpen = false;
     this.movedDistance = 0;
     this.lookAmount = 0;

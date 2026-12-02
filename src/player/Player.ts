@@ -1,12 +1,16 @@
 import * as THREE from 'three';
 import type { AssetCache } from '../assets/AssetCache';
 import { PLAYER } from '../config/gameConfig';
+import { SWING_SECONDS } from '../nature/chopHold';
 import { clamp, damp, lerpAngle } from '../core/math';
 import { resolveCollisions, type Collider, type Point2 } from '../world/colliders';
 import type { NpcLook } from '../config/npcs';
 import { buildCharacter, type CharacterRig, type ToolVisual } from './characterModel';
 
 export type ActionAnimation = 'till' | 'plant' | 'water' | 'fertilize' | 'harvest' | 'use' | 'chop' | 'clear';
+
+/** Fraction of a chop or till swing at which the tool is raised highest. */
+const CHOP_PEAK = 0.45;
 
 const ACTION_DURATION: Record<ActionAnimation, number> = {
   till: 0.75,
@@ -15,7 +19,7 @@ const ACTION_DURATION: Record<ActionAnimation, number> = {
   fertilize: 0.6,
   harvest: 0.65,
   use: 0.5,
-  chop: 0.7,
+  chop: SWING_SECONDS,
   clear: 0.6,
 };
 
@@ -26,7 +30,7 @@ export class Player {
   facing = 0;
   private velocity = new THREE.Vector2();
   private walkPhase = 0;
-  private action: { kind: ActionAnimation; t: number; duration: number } | null = null;
+  private action: { kind: ActionAnimation; t: number; duration: number; rate: number } | null = null;
   private tool: ToolVisual = 'none';
 
   constructor(cache: AssetCache, look?: NpcLook, key?: string) {
@@ -59,8 +63,21 @@ export class Player {
   }
 
   playAction(kind: ActionAnimation): void {
-    this.action = { kind, t: 0, duration: ACTION_DURATION[kind] };
+    this.action = { kind, t: 0, duration: ACTION_DURATION[kind], rate: 1 };
     this.velocity.set(0, 0);
+  }
+
+  /**
+   * Stops a chop swing that hasn't landed: the axe comes back down from wherever it is,
+   * quickly and without a jump, and the swing does nothing.
+   */
+  cancelAction(): void {
+    const a = this.action;
+    if (!a || a.kind !== 'chop') return;
+    const p = clamp(a.t / a.duration, 0, 1);
+    // On the way up, continue from the matching point on the way down.
+    if (p < CHOP_PEAK) a.t = (CHOP_PEAK + (1 - CHOP_PEAK) * (1 - p / CHOP_PEAK)) * a.duration;
+    a.rate = 3;
   }
 
   faceTowards(x: number, z: number, dt: number, rate = 12): void {
@@ -117,7 +134,7 @@ export class Player {
     let headTilt = 0;
 
     if (this.action) {
-      this.action.t += dt;
+      this.action.t += dt * this.action.rate;
       const p = clamp(this.action.t / this.action.duration, 0, 1);
       const arc = Math.sin(p * Math.PI);
       legL = legR = 0;
@@ -125,7 +142,7 @@ export class Player {
       switch (this.action.kind) {
         case 'chop':
         case 'till': {
-          const raise = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55;
+          const raise = p < CHOP_PEAK ? p / CHOP_PEAK : 1 - (p - CHOP_PEAK) / (1 - CHOP_PEAK);
           armR = -2.6 * raise + 0.4 * (1 - raise);
           armL = armR * 0.85;
           lean = 0.25 * (1 - raise);
