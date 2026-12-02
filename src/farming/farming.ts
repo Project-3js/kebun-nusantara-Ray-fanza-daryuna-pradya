@@ -4,6 +4,7 @@ import { FERTILIZER_ITEM_ID } from '../config/items';
 import { applyDeltas, countItem, type Container } from '../inventory/inventory';
 import { growthProgress, harvestOutcome, type HarvestOutcome } from './growth';
 import { rainedOn } from '../environment/environment';
+import { CAN_EMPTY_MESSAGE } from './wateringCan';
 
 /**
  * Pure farming rules. Each action validates the plot and the backpack, then returns new
@@ -50,7 +51,8 @@ export type FarmError =
   | 'not-ready'
   | 'crop-ready'
   | 'wrong-plot'
-  | 'backpack-full';
+  | 'backpack-full'
+  | 'can-empty';
 
 export type FarmResult =
   | { ok: true; plot: Plot; backpack: Container; harvest?: HarvestOutcome }
@@ -146,6 +148,8 @@ export interface ActionContext {
   now: number;
   backpack: Container;
   selectedSeedCropId: string | null;
+  /** Waterings left in the farmer's watering can (see wateringCan.ts). */
+  canWater: number;
 }
 
 export function performAction(action: FarmAction, plot: Plot, ctx: ActionContext): FarmResult {
@@ -158,6 +162,8 @@ export function performAction(action: FarmAction, plot: Plot, ctx: ActionContext
       return plantPlot(plot, ctx.backpack, seed.id, ctx.now);
     }
     case 'water':
+      // The farmer waters from the can; workers and rain water without it (waterPlot itself).
+      if (ctx.canWater <= 0) return { ok: false, error: 'can-empty' };
       return waterPlot(plot, ctx.backpack, ctx.now);
     case 'fertilize':
       return fertilizePlot(plot, ctx.backpack, ctx.now);
@@ -226,7 +232,7 @@ function planFor(action: FarmAction, plot: Plot, ctx: ActionContext): ActionPlan
       return { action, tool, label: `Plant ${seed.displayName.toLowerCase()}`, enabled: true };
     }
     case 'water':
-      return { action, tool, label: 'Water', enabled: true };
+      return ctx.canWater > 0 ? { action, tool, label: 'Water', enabled: true } : { action, tool, label: 'Water', enabled: false, reason: CAN_EMPTY_MESSAGE };
     case 'fertilize': {
       const has = countItem(ctx.backpack, FERTILIZER_ITEM_ID) > 0;
       return has
@@ -247,8 +253,13 @@ export function recommendAction(plot: Plot, ctx: ActionContext): ActionPlan {
   if (s.kind === 'wild') return planFor('till', plot, ctx);
   if (s.kind === 'tilled') return planFor('plant', plot, ctx);
   if (isReady(plot, ctx.now)) return planFor('harvest', plot, ctx);
-  if (!isWatered(plot, ctx.now)) return planFor('water', plot, ctx);
-  if (!s.fertilized && countItem(ctx.backpack, FERTILIZER_ITEM_ID) > 0) return planFor('fertilize', plot, ctx);
+  const canCompost = !s.fertilized && countItem(ctx.backpack, FERTILIZER_ITEM_ID) > 0;
+  if (!isWatered(plot, ctx.now)) {
+    // With an empty can, compost (if any) comes first; then it asks for water again.
+    if (ctx.canWater <= 0 && canCompost) return planFor('fertilize', plot, ctx);
+    return planFor('water', plot, ctx);
+  }
+  if (canCompost) return planFor('fertilize', plot, ctx);
   return { action: null, tool: null, label: 'Growing', enabled: false };
 }
 
@@ -273,4 +284,5 @@ export const FARM_ERROR_MESSAGES: Record<FarmError, string> = {
   'crop-ready': 'This crop is ready. Harvest it instead.',
   'wrong-plot': 'That doesn’t grow here. Trees need tree slots, and each crop has its own region.',
   'backpack-full': 'Your backpack is full. Make compost from spare harvest to free up space.',
+  'can-empty': CAN_EMPTY_MESSAGE,
 };

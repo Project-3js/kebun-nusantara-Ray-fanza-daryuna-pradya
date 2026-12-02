@@ -152,7 +152,7 @@ export class AmbienceEngine {
   }
 
   /** Small feedback sounds. */
-  playEffect(kind: 'harvest' | 'coin' | 'place' | 'chop' | 'swish'): void {
+  playEffect(kind: 'harvest' | 'coin' | 'place' | 'chop' | 'swish' | 'fill'): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !this.master) return;
     const t = ctx.currentTime;
@@ -164,6 +164,16 @@ export class AmbienceEngine {
     } else if (kind === 'swish') {
       // A sickle through grass: a soft, falling hiss.
       this.burst(t, 'bandpass', 5200, 1500, 0.9, 0.26, 0.1);
+    } else if (kind === 'fill') {
+      // The bucket drops into the water with a plop and a splash, then the can fills: a low
+      // gurgle rising as it gets full, with a few bubbles.
+      this.tone(t + 0.55, 320, 110, 0.12, 0.16, 'sine', fx);
+      this.burst(t + 0.55, 'lowpass', 2600, 500, 0.7, 0.22, 0.14);
+      this.burst(t + 0.85, 'bandpass', 380, 900, 3, 0.5, 0.12);
+      for (let i = 0; i < 4; i++) {
+        const f = 520 + i * 90 + Math.random() * 60;
+        this.tone(t + 0.88 + i * 0.1, f, f * 1.6, 0.05, 0.05, 'sine', fx);
+      }
     } else if (kind === 'harvest') this.tone(t, 420, 760, 0.16, 0.12, 'sine', fx);
     else if (kind === 'coin') {
       this.tone(t, 1320, 1320, 0.09, 0.07, 'triangle', fx);

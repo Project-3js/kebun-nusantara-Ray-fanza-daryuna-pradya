@@ -99,11 +99,11 @@ describe('plots by region and type', () => {
     const treeSlot = { id: 'lowland-tree-0', state: { kind: 'tilled' as const } };
     expect(plantPlot(treeSlot, r.container, 'corn', T0)).toEqual({ ok: false, error: 'wrong-plot' });
     expect(plantPlot(treeSlot, r.container, 'banana', T0).ok).toBe(true);
-    const plan = recommendAction(treeSlot, { now: T0, backpack: r.container, selectedSeedCropId: 'corn' });
+    const plan = recommendAction(treeSlot, { now: T0, backpack: r.container, selectedSeedCropId: 'corn', canWater: 10 });
     expect(plan).toMatchObject({ action: 'plant', label: 'Plant banana', enabled: true });
     const none = applyDeltas(createContainer(12), [{ itemId: 'seed-corn', delta: 3 }]);
     if (!none.ok) throw new Error(none.error);
-    expect(recommendAction(treeSlot, { now: T0, backpack: none.container, selectedSeedCropId: 'corn' })).toMatchObject({ enabled: false });
+    expect(recommendAction(treeSlot, { now: T0, backpack: none.container, selectedSeedCropId: 'corn', canWater: 10 })).toMatchObject({ enabled: false });
   });
 });
 

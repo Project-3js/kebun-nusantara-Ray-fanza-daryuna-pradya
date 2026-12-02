@@ -832,6 +832,34 @@ input[type='range'] {
   text-shadow: none;
 }
 
+.tool__badge--water {
+  background: #3d8fc4;
+  color: #fff;
+  text-shadow: none;
+}
+
+.tool__badge--water.is-empty {
+  background: var(--cabai);
+}
+
+.tool__level {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(61 143 196 / 0.22);
+  overflow: hidden;
+}
+
+.tool__level > span {
+  display: block;
+  height: 100%;
+  background: #3d8fc4;
+  transition: width 240ms ease-out;
+}
+
 .seed-picker {
   position: absolute;
   bottom: calc(100% + 8px);

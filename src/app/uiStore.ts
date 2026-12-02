@@ -293,6 +293,9 @@ export interface UiSnapshot {
   seedOptions: SeedOption[];
   selectedSeedCropId: string | null;
   fertilizerCount: number;
+  /** Waterings left in the watering can, and how many it holds. */
+  canWater: number;
+  canCapacity: number;
   prompt: PromptView | null;
   plotCard: PlotCardView | null;
   backpack: ItemView[];
@@ -337,6 +340,8 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   seedOptions: [],
   selectedSeedCropId: null,
   fertilizerCount: 0,
+  canWater: 0,
+  canCapacity: 0,
   prompt: null,
   plotCard: null,
   backpack: [],

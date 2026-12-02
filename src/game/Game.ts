@@ -81,6 +81,7 @@ import { canSleep, sleepPlan } from '../sleep/sleep';
 import { bedCentre, bedLyingPose, bedSideSpot, farmhouseFloorAt, isOnFarmhouse } from '../world/farmhouse';
 import { overlaps } from '../world/colliders';
 import { isReady as plotIsReady } from '../farming/farming';
+import { CAN_CAPACITY, fillCan, pourWater } from '../farming/wateringCan';
 import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/trees';
 import { IMPACT_SECONDS, startHold, stepHold, type ChopHold } from '../nature/chopHold';
 import { NatureRenderer } from '../world/NatureRenderer';
@@ -616,12 +617,13 @@ export class Game implements GameCommands {
       if (r.ok) this.player.playAction('harvest');
       this.claimWith(r, [{ type: 'forage', spotId: id }]);
     } else if (target.kind === 'seed-crate' || target.kind === 'compost-bin') this.interactProp(target.kind);
+    else if (target.kind === 'well') this.interactWell();
     this.publishHud(this.clock.now());
   }
 
   private actionContext(now: number): ActionContext {
     const s = this.state!;
-    return { now, backpack: s.backpack, selectedSeedCropId: s.selectedSeedCropId };
+    return { now, backpack: s.backpack, selectedSeedCropId: s.selectedSeedCropId, canWater: s.wateringCan.water };
   }
 
   private interactPlot(plotId: string): void {
@@ -651,6 +653,12 @@ export class Game implements GameCommands {
     }
     s.plots = s.plots.map((p, i) => (i === index ? result.plot : p));
     s.backpack = result.backpack;
+    if (plan.action === 'water') {
+      // performAction refused an empty can above, so there is water to pour.
+      const poured = pourWater(s.wateringCan);
+      if (poured.ok) s.wateringCan = poured.can;
+      if (s.wateringCan.water === 0) this.toast('That was the last of the water. Fill the can at the well near the farmhouse.', 'info');
+    }
     s.stats[STAT_KEY[plan.action]] += 1;
     this.player.setTool(TOOL_VISUAL[plan.tool ?? 'auto']);
     this.player.playAction(ACTION_ANIMATION[plan.action]);
@@ -685,6 +693,25 @@ export class Game implements GameCommands {
     this.player.playAction('use');
     this.toast(result.message, 'success');
     if (kind === 'compost-bin') this.progress([{ type: 'compost' }]);
+    this.markDirty(true);
+  }
+
+  /** Fills the watering can at the well: the bucket goes down, the farmer holds out the can. */
+  private interactWell(): void {
+    const s = this.state!;
+    // One bucket at a time.
+    if (this.world.wellBucket.busy) return;
+    const result = fillCan(s.wateringCan);
+    if (!result.ok) {
+      this.toast(result.message, 'info');
+      return;
+    }
+    s.wateringCan = result.can;
+    this.player.setTool('can');
+    this.player.playAction('fill');
+    this.world.wellBucket.draw();
+    this.audio?.playEffect('fill');
+    this.toast(result.message, 'success');
     this.markDirty(true);
   }
 
@@ -1067,6 +1094,12 @@ export class Game implements GameCommands {
         const r = this.renderer.canvas.getBoundingClientRect();
         return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
       },
+      /** Turns the camera (not the farmer) to look from the farmer towards a point, so it is on screen. */
+      lookToward: (x: number, z: number) => {
+        this.camera.yaw = Math.atan2(-(x - this.player.position.x), -(z - this.player.position.z));
+      },
+      /** The watering can and the well's bucket. */
+      well: () => ({ water: this.state?.wateringCan.water ?? null, busy: this.world.wellBucket.busy, depth: this.world.wellBucket.depth, full: this.world.wellBucket.full, pose: this.player.visualPose() }),
       /** The real torch lights: which flame each one is on and how bright it is now. */
       lights: () => ({ budget: this.structures.lights.budget, sources: this.structures.lightSources.map((s) => s.id), lights: this.structures.lights.state() }),
     };
@@ -1724,6 +1757,12 @@ export class Game implements GameCommands {
       const f = FORAGE_SPOTS.find((x) => `forage:${x.id}` === focus.id);
       const wait = f ? forageReadyIn(s, f.id, now) : 0;
       prompt = wait > 0 ? { label: f?.name ?? 'Forage', tool: null, enabled: false, reason: `Ripe again in ${formatDuration(wait)}.` } : { label: `Forage ${f?.name.toLowerCase() ?? ''}`, tool: null, enabled: true };
+    } else if (focus?.kind === 'well') {
+      const water = s.wateringCan.water;
+      prompt =
+        water < CAN_CAPACITY
+          ? { label: `Fill the watering can (${water}/${CAN_CAPACITY})`, tool: 'can', enabled: true }
+          : { label: 'Well', tool: null, enabled: false, reason: `Your watering can is full (${water}/${CAN_CAPACITY}).` };
     } else if (focus?.kind === 'compost-bin') {
       const c = compostCandidate(s.backpack);
       prompt = c
@@ -1744,6 +1783,8 @@ export class Game implements GameCommands {
       selectedSeedCropId: s.selectedSeedCropId,
       seedOptions,
       fertilizerCount: countItem(s.backpack, FERTILIZER_ITEM_ID),
+      canWater: s.wateringCan.water,
+      canCapacity: CAN_CAPACITY,
       prompt,
       plotCard,
       backpack,
