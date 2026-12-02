@@ -36,6 +36,9 @@ npm run test:e2e      # Playwright, against the production build
 | environment.test.ts | Deterministic weather, rain share per region, next change, rain waters crops only before readiness, day phase and labels, ambience mix |
 | upgrades.test.ts | Backpack upgrade keeps contents; faster production for jobs queued after an upgrade |
 | questClaims.test.ts | Daily claims refused at 0/1 and 4/8, paid once when complete, refused twice, 25 rapid attempts pay once, no re-pay past the target; main and side quests validate completion |
+| trees.test.ts | Harvestable vs protected trees, chop progress, felling and wood per species, wood kept at the stump when the backpack is full (partial pickup), regrowth only after collection, no extra wood from extra chops, trees under older buildings absent, wood to the barn, no building on tree spots, wooden structures paid atomically, save validation of tree states |
+| weeds.test.ts | Clearing gives materials, non-patches refused, one reward per patch even on rapid repeats, all-or-nothing against backpack space, regrowth, standing patches block building and cleared ground frees it, scarecrow from fiber and wood, save validation of weed records |
+| sleep.test.ts | Exact 06:00 wake from any time, never zero or negative, configurable wake hour, confirmation text; crops, production, animals, workers, weather and daylight after a night; exactly once (second run no change; one jump equals many steps); no rewards by itself and claimed tasks stay claimed; rain during the night waters crops; bedtime 18:00–06:00 and at most 12 game hours per sleep |
 | transfer.test.ts | Save files round trip; reject non-saves, edited and damaged files, invalid data; upgrade older versions; refuse newer ones |
 | adaptive.test.ts | Resolution steps down when slow, up after sustained smooth frames, ignores pauses |
 | balance.test.ts | Every crop, recipe and animal profitable; pacing within targets; regions affordable at their level; old-curve XP keeps its level (and writes docs/BALANCE.md on request) |
@@ -48,6 +51,8 @@ npm run test:e2e      # Playwright, against the production build
 | farmingFlow.test.ts | Full loop with inventory checks, ten-cycle sustainability, offline growth across a save/load, clock rollback after load |
 | structuresPersistence.test.ts | A real Phase 3 save migrated to v4 (queued jobs keep durations); structures and animals round trip; offline eggs exactly once across reloads |
 | questClaimPersistence.test.ts | A claimed daily task stays claimed after save and reload and can’t be claimed again |
+| v11Migration.test.ts | A real save written by the v1.0 build (tests/fixtures/v1.0-save.json) loads with every field unchanged plus empty nature state; tree progress, stumps and cleared weeds survive save and reload |
+| sleepPersistence.test.ts | After sleeping and saving, a reload keeps the farm’s later time and processes nothing twice |
 | v5Migration.test.ts | A Phase 4 save mid-level 7 keeps level 7 and its claimed rewards on the new curve |
 | progressionPersistence.test.ts | A real Phase 2 save migrated to v3 with retroactive XP and once-only level rewards; exact round trip of quests, regions, workers and exploration; offline worker rounds happen once across saves and reloads |
 | economyPersistence.test.ts | A real Phase 1 (v1) save migrated to v2 without loss; exact round trip of coins, barn, buildings, queues and orders; production while closed completes once and never again after reload |

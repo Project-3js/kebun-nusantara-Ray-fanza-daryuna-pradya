@@ -193,3 +193,20 @@ export async function advanceSavedClock(page: Page, ms: number): Promise<void> {
     db.close();
   }, ms);
 }
+
+/**
+ * Rain waters crops, and the weather follows the clock, so a test that expects a “Water”
+ * step needs dry weather. This moves the farm’s time (through the game clock; needs
+ * enableDiagnostics) to the next stretch with no rain in the lowland for `dryMs`.
+ */
+export async function moveToDryWeather(page: Page, dryMs = 12 * 60_000): Promise<void> {
+  const { rainedOn } = await import('../src/environment/environment');
+  const { WEATHER_SLOT_MS } = await import('../src/config/environment');
+  const now = await page.evaluate(() => Date.now());
+  // The game clock may already run slightly ahead of this reading; allow a margin.
+  const margin = 5_000;
+  if (!rainedOn('tropical-lowland', now, now + margin + dryMs)) return;
+  let t = (Math.floor(now / WEATHER_SLOT_MS) + 1) * WEATHER_SLOT_MS;
+  while (rainedOn('tropical-lowland', t, t + margin + dryMs)) t += WEATHER_SLOT_MS;
+  await advanceGameTime(page, t + 1_000 - now);
+}

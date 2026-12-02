@@ -40,7 +40,7 @@ import {
 import { World } from '../world/World';
 import { FACILITY_SITES, facilityFront, type FacilityId } from '../world/layout';
 import { buyItem, sellItem } from '../economy/market';
-import { deliverOrder, discardOrder, refreshOrders } from '../economy/orders';
+import { deliverOrder, discardOrder } from '../economy/orders';
 import { advanceAll, buildFacility, collectProducts, queueRecipe, upgradeFacility } from '../economy/production';
 import type { EconomyResult } from '../economy/ledgerState';
 import { moveItems, storeHarvest, upgradeWarehouse } from '../economy/warehouse';
@@ -55,7 +55,7 @@ import { REGION_AREAS, regionAt } from '../config/worldMap';
 import type { WorkerKind } from '../config/workers';
 import { applyEvents, type GameEvent } from '../progression/events';
 import { addXp, levelProgress, unlocksAtLevel } from '../progression/progression';
-import { acceptSide, abandonSide, claimDaily, claimMain, claimSide, refreshDaily, type ClaimResult } from '../quests/quests';
+import { acceptSide, abandonSide, claimDaily, claimMain, claimSide, type ClaimResult } from '../quests/quests';
 import { unlockRegion } from '../regions/regions';
 import { discover, forage, forageReadyIn } from '../exploration/exploration';
 import { assignWorker, hireWorker, runWorkers, setWorkerOptions, upgradeWorker } from '../workers/workers';
@@ -63,7 +63,7 @@ import { totalItems } from '../inventory/inventory';
 import { exportSaveText, parseSaveText, type ImportResult } from '../persistence/transfer';
 import { AmbienceEngine } from '../audio/AmbienceEngine';
 import { ambienceMix, clockLabel, dayPhase, daylight, nextWeatherChange, timeOfDay, weatherAt } from '../environment/environment';
-import { advanceAllHouses, buyAnimal, collectAnimalProducts, feedAnimals, upgradeHouse } from '../livestock/animals';
+import { buyAnimal, collectAnimalProducts, feedAnimals, upgradeHouse } from '../livestock/animals';
 import { RainEffect } from '../rendering/RainEffect';
 import { AdaptiveResolution } from '../rendering/adaptiveResolution';
 import { getStructure } from '../config/structures';
@@ -74,6 +74,9 @@ import { upgradeBackpack } from '../economy/warehouse';
 import { wateredByRain } from '../farming/farming';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES, getNatureTree, getWeedPatch } from '../config/nature';
 import { clearWeed, weedObstacles, weedStatus } from '../nature/weeds';
+import { advanceSimulation } from './simulation';
+import { canSleep, sleepPlan } from '../sleep/sleep';
+import { isReady as plotIsReady } from '../farming/farming';
 import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/trees';
 import { NatureRenderer } from '../world/NatureRenderer';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
@@ -131,6 +134,8 @@ export interface GameCommands {
   storeStructure(structureId: string): void;
   upgradeBackpack(): void;
   saveNow(): Promise<void>;
+  sleep(): Promise<void>;
+  dismissWake(): void;
   /** The current save as a file’s text, or null if there is none. */
   exportSave(): Promise<string | null>;
   /** Checks a save file; nothing is written. */
@@ -269,6 +274,8 @@ export class Game implements GameCommands {
       ...DISCOVERIES.map((d) => ({ id: `discovery:${d.id}`, kind: 'discovery' as const, x: d.x, z: d.z, reach: 2.8 })),
       ...FORAGE_SPOTS.map((f) => ({ id: `forage:${f.id}`, kind: 'forage' as const, x: f.x, z: f.z, reach: 2.1 })),
       ...NPCS.map((n) => ({ id: `npc:${n.id}`, kind: 'npc' as const, x: n.home.x, z: n.home.z, reach: 2.6 })),
+      // The farmhouse door, at the foot of its stairs; the bed is inside (v1.1).
+      { id: 'bed', kind: 'bed' as const, x: -13, z: -4.6, reach: 2.2 },
     ];
     for (const prop of this.world.props) prop.mesh.userData.targetId = prop.id;
     const facilityPickables = Object.values(this.world.facilities.visuals).map((v) => v.root);
@@ -537,6 +544,11 @@ export class Game implements GameCommands {
     else if (target.kind === 'facility' || target.kind === 'gate' || target.kind === 'npc' || target.kind === 'structure') this.openPanel(target.id);
     else if (target.kind === 'tree') this.interactTree(target.id.slice('tree:'.length));
     else if (target.kind === 'weed') this.interactWeed(target.id.slice('weed:'.length));
+    else if (target.kind === 'bed') {
+      const check = canSleep(this.clock.now());
+      if (check.ok) this.openPanel('sleep');
+      else this.toast(check.reason, 'info');
+    }
     else if (target.kind === 'discovery') this.claimWith(discover(this.state, target.id.slice('discovery:'.length)), [{ type: 'discover', spotId: target.id }]);
     else if (target.kind === 'forage') {
       const id = target.id.slice('forage:'.length);
@@ -684,9 +696,10 @@ export class Game implements GameCommands {
   private tickEconomy(now: number, announce: boolean): void {
     const s = this.state;
     if (!s) return;
-    const worked = runWorkers(s, now);
-    const advanced = advanceAll(advanceAllHouses(worked.state, now).state, now);
-    const next = refreshDaily(refreshOrders(advanced.state, now), now);
+    const sim = advanceSimulation(s, now);
+    const worked = { report: sim.workers };
+    const advanced = { completed: sim.completed };
+    const next = sim.state;
     if (next !== s) {
       this.state = next;
       this.markDirty(true);
@@ -1021,6 +1034,54 @@ export class Game implements GameCommands {
     return true;
   }
 
+  // ---------------------------------------------------------------- sleeping
+
+  private wakeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Sleeps until morning: moves the farm clock to the wake time and processes everything
+   * due through the shared simulation step, once; then saves and shows the wake-up screen.
+   * Only possible from the confirmation panel.
+   */
+  async sleep(): Promise<void> {
+    if (!this.state || this.mode !== 'playing' || this.panel !== 'sleep') return;
+    const start = this.clock.now();
+    // The sleep itself re-checks the rule; the interface is not trusted.
+    const check = canSleep(start);
+    if (!check.ok) {
+      this.closePanel();
+      this.toast(check.reason, 'info');
+      return;
+    }
+    const plan = sleepPlan(start);
+    const before = {
+      ready: this.state.plots.filter((p) => plotIsReady(p, start)).length,
+      products: this.state.buildings.reduce((n, b) => n + totalItems(b.storage), 0) + this.state.structures.reduce((n, x) => n + (x.house ? totalItems(x.house.storage) : 0), 0),
+    };
+    this.closePanel();
+    this.input.enabled = false;
+    const now = this.advanceGameTime(plan.durationMs);
+    await this.saveNow();
+    const s = this.state!;
+    const ready = s.plots.filter((p) => plotIsReady(p, now)).length;
+    const products = s.buildings.reduce((n, b) => n + totalItems(b.storage), 0) + s.structures.reduce((n, x) => n + (x.house ? totalItems(x.house.storage) : 0), 0);
+    const lines: string[] = [];
+    if (ready > before.ready) lines.push(`${ready - before.ready} ${ready - before.ready === 1 ? 'crop is' : 'crops are'} ready to harvest.`);
+    if (products > before.products) lines.push(`${products - before.products} ${products - before.products === 1 ? 'product is' : 'products are'} waiting to be collected.`);
+    if (lines.length === 0) lines.push('The farm rested with you.');
+    this.store.patch({ wake: { time: plan.wakeLabel, lines } });
+    if (this.wakeTimer) clearTimeout(this.wakeTimer);
+    this.wakeTimer = setTimeout(() => this.dismissWake(), 4000);
+  }
+
+  dismissWake(): void {
+    if (this.wakeTimer) clearTimeout(this.wakeTimer);
+    this.wakeTimer = null;
+    if (!this.store.get().wake) return;
+    this.store.patch({ wake: null });
+    if (this.mode === 'playing' && this.panel === null) this.input.enabled = true;
+  }
+
   // ---------------------------------------------------------------- environment
 
   private envRaining = false;
@@ -1293,6 +1354,9 @@ export class Game implements GameCommands {
       else if (status.kind === 'stump' && status.logs > 0) prompt = { label: `Pick up ${status.logs} wood`, tool: null, enabled: true };
       else if (status.kind === 'stump') prompt = { label: `${name[0]!.toUpperCase()}${name.slice(1)} stump`, tool: null, enabled: false, reason: `Grows back in ${formatDuration(status.regrowInMs)}.` };
       else if (status.kind === 'protected') prompt = { label: `${tree ? TREE_SPECIES[tree.species].name : 'Tree'} (protected)`, tool: null, enabled: false, reason: status.note };
+    } else if (focus?.kind === 'bed') {
+      const check = canSleep(now);
+      prompt = check.ok ? { label: 'Go to bed (inside the farmhouse)', tool: null, enabled: true } : { label: 'Farmhouse door', tool: null, enabled: false, reason: `${check.reason} (in ${formatDuration(check.availableInMs)})` };
     } else if (focus?.kind === 'weed') {
       const patch = getWeedPatch(focus.id.slice('weed:'.length));
       if (patch) prompt = { label: `Clear ${WEED_SPECIES[patch.species].localName.toLowerCase()}`, tool: 'sickle', enabled: true };
@@ -1360,6 +1424,10 @@ export class Game implements GameCommands {
   }
 
   private panelView(s: GameState, panel: string, now: number) {
+    if (panel === 'sleep') {
+      const plan = sleepPlan(now);
+      return { kind: 'sleep' as const, nowLabel: plan.nowLabel, wakeLabel: plan.wakeLabel, hours: plan.gameHours, minutes: plan.gameMinutes };
+    }
     if (panel === 'build') return buildMenuView(s);
     if (panel.startsWith('structure:')) return structureView(s, panel.slice('structure:'.length), now);
     if (panel === 'journal') return journalView(s, now);

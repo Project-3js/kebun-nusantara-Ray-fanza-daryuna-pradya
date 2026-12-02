@@ -48,6 +48,9 @@ The game is one cohesive application with strictly separated layers. React draws
 | `persistence/transfer.ts` | Save files: export the stored record unchanged; import runs checksum, migration and validation like a normal load. |
 | `rendering/adaptiveResolution.ts` | Frame-rate driven render resolution for Auto quality; `freeze` for static transforms. |
 | `balance/analysis.ts` | Economy and pacing model for balance tests and the balance report. |
+| `config/nature.ts`, `nature/trees.ts`, `nature/weeds.ts` | v1.1 trees and weed patches as data with stable ids; pure rules for chopping, felling, wood kept at stumps, regrowth, clearing with all-or-nothing rewards, and the spots kept clear of building. |
+| `world/NatureRenderer.ts` | Interactive trees (standing, stump, waiting logs) and weed patches; their colliders and interaction meshes. |
+| `sleep/sleep.ts`, `game/simulation.ts` | Wake-time and bedtime rules; the single catch-up step shared by live play, Continue and sleeping. |
 | `game/worldView.ts` | Pure builders for the journal, gate, villager and worker hut panels. |
 | `persistence/*` | IndexedDB wrapper, `SaveManager` (main + backup slots, checksums, queueing, migrations), `schema.ts` (validation and sanitization). |
 | `tutorial/tutorial.ts` | Pure tutorial state machine driven by gameplay events. |
@@ -74,6 +77,8 @@ Each `requestAnimationFrame`:
 ## Time and offline progression
 
 Nothing gameplay-relevant depends on running timers. A crop stores `plantedAt`; its progress is `(now − plantedAt) / duration`, clamped to [0, 1]. `GameClock` never goes backwards: it holds at the latest time seen (persisted as `lastSeenAt`), so a device clock set back pauses growth rather than reversing it. On Continue the same functions run with the current time, which is the offline progression.
+
+Since v1.1 each farm’s clock may run ahead of the device clock by a saved, forward-only offset (`clockOffsetMs`), raised only by sleeping. `GameClock.useFarm` starts timing a farm from its offset and last-seen time; `GameClock.advance` raises the offset. Every catch-up (each frame tick, Continue, and sleeping) goes through one pure function, `advanceSimulation` in `game/simulation.ts`: worker rounds in time order, animal houses, production queues, order board, daily tasks. Crops, weather, rain watering and daylight need no step because they are computed from the clock. The function is idempotent and gives identical results in one jump or many small steps (tested).
 
 ## Economy and atomic transactions
 
@@ -112,6 +117,7 @@ Time of day and weather are pure functions of the wall clock. Weather for an 8-m
 | --- | --- | --- |
 | 1 | 1 | Farm, backpack, plots, tutorial, stats |
 | 2 | 2 | Coins, barn, production buildings and queues, order board, job counter, economy stats. Migration from v1 keeps everything and adds defaults. |
+| 6 | v1.1 | Nature state (tree chops, felled trees, wood waiting at stumps, cleared weed patches) and the farm clock offset. Migration from v5 starts with every tree standing, nothing cleared and no offset; tested on a real save written by v1.0. |
 | 5 | 5 | XP converted to the steeper curve, keeping level and progress. |
 | 4 | 4 | Placed structures (with animal houses), stored structures, backpack level, per-job production duration. Migration from v3 gives queued jobs their base recipe time. |
 | 3 | 3 | XP, level rewards claimed, unlocked regions, quests, workers, exploration, 22 new plots and tree slots. Migration from v2 appends the new plots as wild ground and converts recorded work into XP. |

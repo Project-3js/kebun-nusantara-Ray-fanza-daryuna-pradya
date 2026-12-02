@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { advanceGameTime, enableDiagnostics, openMenuOnLowQuality, startNewGame, watchErrors } from './helpers';
+import { advanceGameTime, enableDiagnostics, moveToDryWeather, openMenuOnLowQuality, startNewGame, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop-only flow');
 
@@ -32,6 +32,8 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await startNewGame(page);
+  // Rain would water the crop for us and skip the Water step; make sure it is dry.
+  await moveToDryWeather(page);
   const prompt = page.locator('.prompt');
 
   await expect(prompt).toContainText('Till soil');

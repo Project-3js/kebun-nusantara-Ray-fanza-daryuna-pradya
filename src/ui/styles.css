@@ -2257,3 +2257,65 @@ input[type='range'] {
 .backpack__body > .hint:last-child {
   margin-top: 12px;
 }
+
+/* ---------- Sleeping (v1.1) ---------- */
+
+.sleep__times {
+  font-size: 16px;
+}
+
+.sleep__actions {
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.wake {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px;
+  border: 0;
+  background: radial-gradient(ellipse at 50% 80%, rgba(255, 214, 140, 0.92), rgba(250, 236, 205, 0.96) 55%, rgba(246, 240, 226, 0.97));
+  color: #3a2a12;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  animation: dawn 900ms ease-out;
+}
+
+.wake__time {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #8a5a12;
+}
+
+.wake__title {
+  font-size: clamp(26px, 6vh, 40px);
+  font-weight: 800;
+}
+
+.wake__line {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+@keyframes dawn {
+  from {
+    background-color: #15203a;
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wake {
+    animation: none;
+  }
+}

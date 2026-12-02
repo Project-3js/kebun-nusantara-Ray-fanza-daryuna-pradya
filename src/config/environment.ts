@@ -17,3 +17,13 @@ export const WEATHER_ODDS: Readonly<Record<RegionId, { rain: number; cloudy: num
   'spice-garden': { rain: 0.22, cloudy: 0.3 },
   'fruit-orchard': { rain: 0.14, cloudy: 0.24 },
 };
+
+/** When sleeping ends, in game hours (default 06:00). */
+export const WAKE_HOUR = 6;
+
+/**
+ * Bed is available from this game hour until the wake hour (18:00 to 06:00 by default). It
+ * keeps sleep a way to end the evening rather than an unlimited fast-forward: one sleep skips
+ * at most 12 game hours, once per game night.
+ */
+export const BEDTIME_HOUR = 18;

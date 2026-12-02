@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { STAND, continueFromPreparedSave, startNewGame, watchErrors } from './helpers';
+import { STAND, continueFromPreparedSave, enableDiagnostics, moveToDryWeather, startNewGame, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => !isMobile, 'mobile-only flow');
 
 test('touch layout: joystick, action button and touch farming', async ({ page }) => {
   const errors = watchErrors(page);
+  await enableDiagnostics(page);
   await startNewGame(page);
+  // Rain would water the crop for us and skip the Water step; make sure it is dry.
+  await moveToDryWeather(page);
   const zone = page.getByLabel('Movement area: press and drag to walk');
   await expect(zone).toBeVisible();
   const action = page.locator('.action-button');

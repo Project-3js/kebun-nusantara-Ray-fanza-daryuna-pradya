@@ -142,6 +142,34 @@ Mix (peak gain before the master volume): rain 0.22 (band-limited, so perceived 
 ### Upgrades
 Backpack 12/16/20/24 slots (150, 400, 800 coins). Production buildings: level 2 is 15% faster, level 3 30% faster, for jobs queued after the upgrade. Animal houses: more animals and storage.
 
+## Nature and daily life (v1.1)
+
+### Trees
+| Tree | Where | Chops | Wood | Regrows |
+| --- | --- | --- | --- | --- |
+| Sengon | Village woodlot south-west of the farm; spice garden; orchard | 3 | 3 | 15 min |
+| Teak (jati) | Woodlot; spice garden; orchard | 5 | 6 | 40 min |
+| Sumatran pine (tusam) | Highland Plantation | 4 | 4 | 25 min |
+| Banyan (beringin) | Village; spice garden | Protected: never cut | — | — |
+
+Every other tree is decorative scenery and not interactive. Each chop is one swing of the axe; the last fells the tree and leaves a stump. Wood goes to the backpack; whatever doesn’t fit waits by the stump until collected. A stump grows back once its wood is collected and the time has passed. Tree spots can’t be built on.
+
+### Weeds
+| Weed | Gives | Regrows |
+| --- | --- | --- |
+| Alang-alang (cogon grass: tall pale blades, fluffy white seed heads) | 2 fiber | 45 min |
+| Semak liar (wild scrub with yellow flowers) | 1 fiber, 1 compost | 60 min |
+
+Nine patches grow in a meadow just south and east of the farm and two in each outer region. Short lawn grass and flowers are scenery and never clearable. One sickle swing clears a patch; rewards are all or nothing against backpack space. A standing patch blocks building on its spot; cleared ground is free to build on until it grows back.
+
+### Materials and building
+Wood (kayu) and fiber (serat) are materials: they appear under Materials in the backpack, go to the barn with Store all, and sell at the market (4 and 2 coins). New buildables use them: log bench (4 wood, 10 coins), wooden fence (2 wood, 2 coins) and scarecrow (3 fiber and 1 wood, 5 coins). Materials are taken from the backpack first, then the barn, together with the coins or not at all.
+
+### Sleeping
+At the farmhouse door, from 18:00 to 06:00, “Go to bed” opens a confirmation showing the time now, the wake time and how long you’ll sleep, with Stay up and Sleep. Sleeping moves the farm’s time to 06:00 and everything time-based catches up once: crops grow, rain still waters them, workers work, animals and buildings finish their jobs, the order board and daily tasks refresh. A dawn screen sums up what finished. Sleep is optional, there is no energy system, nothing is lost or harmed, and one sleep skips at most 12 game hours.
+
+XP: 1 per chop, 6 per tree felled, 2 per weed patch cleared.
+
 ## Plant catalog (Built as data)
 
 24 plants, each with id, name, category, seed requirement, growth duration, stage thresholds, base yield, seed return, base price, care bonuses, regions, indoor/outdoor suitability, plot type (field or orchard), unlock level and visual description.
@@ -173,7 +201,7 @@ Growth times range from 90 seconds (corn) to 90 minutes (durian). Rare varieties
 | Act | E, or click the focused target again | Round action button, or tap the focused target again |
 | Close a panel | Escape or the close button | Close button |
 | Select / walk to | Click a plot or prop | Tap a plot or prop |
-| Tools | 1–5; 3 again cycles seeds | Tap the toolbar; tap Seeds again to choose |
+| Tools | 1–7 (6 axe, 7 sickle); 3 again cycles seeds | Tap the toolbar; tap Seeds again to choose |
 | Backpack / journal / pause | B / J / Escape | Buttons in the top-right corner |
 
 Manual movement always cancels auto-walk. There are no permanent on-screen action buttons beyond the single contextual one.

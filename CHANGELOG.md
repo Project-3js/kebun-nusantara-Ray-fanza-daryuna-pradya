@@ -24,6 +24,16 @@ Baseline: tag `v1.0` (app 0.5.2, schema 5). Modules are added one at a time.
 - **Fiber** (serat) is a new material (barn, market at 2 coins) and builds a **scarecrow** (orang-orangan sawah) with wood.
 - XP: 2 per patch cleared. Decorative plants near patches are no longer drawn, so patches read clearly (seeded layout of everything else unchanged).
 
+### Module 3: Sleeping
+- **Go to bed** at the farmhouse door (the bed is inside; the house has no walkable interior). A confirmation shows the time now, the wake time and how long you’ll sleep, with **Stay up** to cancel and **Sleep** to confirm.
+- Sleeping moves the farm’s clock forward to exactly 06:00 (configurable `WAKE_HOUR`) and runs the shared simulation step once: worker rounds, animal houses, production queues, order board and daily tasks. Crops, weather, rain watering and daylight follow because they are computed from the clock. The farm is then saved and a dawn wake-up screen summarises what finished overnight; tap (or wait) to continue.
+- Optional, no energy system, nothing is lost or harmed. Bed is available from 18:00 to 06:00 (configurable `BEDTIME_HOUR`), so one sleep skips at most 12 game hours, once per game night; this stops sleep from becoming an unlimited fast-forward of the economy. The rule is enforced by the sleep logic, not only the interface.
+- Note: game time runs at one game hour per real minute, so a night’s sleep moves the farm clock 8 to 12 real minutes; crops that take longer keep growing afterwards.
+- The catch-up used by live play, returning after time away and sleeping is now one pure function (`advanceSimulation`), tested to be idempotent and to give the same result in one jump as in small steps.
+
+### Tests
+- Two end-to-end tests that expect a “Water” step (desktop farming loop, phone touch farming) silently assumed dry weather; since Phase 4 rain waters crops, so they failed whenever it rained at test time (about 16% of the time). They now move the farm to the next dry spell through the game clock first. Checked by starting a farm during rain.
+
 ### Groundwork for Module 3 (sleeping)
 - Each farm’s clock can run ahead of the device clock by a saved, forward-only offset (`clockOffsetMs`, schema 6). Game time is the device clock plus the offset and still never goes backwards; switching farms re-bases the clock. A single routine moves farm time forward and runs the normal catch-up (workers, production, animals, orders, daily tasks); crops, weather and daylight follow from the clock.
 - End-to-end tests now skip time through the game’s own clock (in play, behind the debug flag; or in the save, for time passing while closed) instead of shifting the browser’s clock. Three tests that shifted the browser clock had failed intermittently late in long runs; with this change the full suite passes and runs about 25% faster. The workers test still uses a real device-clock jump.
