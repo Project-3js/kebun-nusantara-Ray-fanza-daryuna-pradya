@@ -12,6 +12,8 @@ export interface InputFrame {
   look: { x: number; y: number };
   zoom: number;
   interact: boolean;
+  /** The interact control is being held down (E key, the action button or the prompt). */
+  interactHeld: boolean;
   /** A short tap or click on the game view, in normalized device coordinates. */
   tap: { x: number; y: number } | null;
   toolSlot: number | null;
@@ -48,6 +50,8 @@ export class InputManager {
   private toggleJournal = false;
   private rotate = false;
   private stick = { x: 0, y: 0 };
+  /** On-screen controls currently held down for interacting (action button, prompt). */
+  private readonly heldControls = new Set<string>();
   private pinchDistance: number | null = null;
   private readonly cleanup: Array<() => void> = [];
   device: InputDevice;
@@ -175,11 +179,18 @@ export class InputManager {
     if (this.enabled) this.interact = true;
   }
 
+  /** On-screen controls report press and release for hold actions such as chopping. */
+  setInteractHeld(control: string, held: boolean): void {
+    if (held) this.heldControls.add(control);
+    else this.heldControls.delete(control);
+  }
+
   reset(): void {
     this.keys.clear();
     this.pointers.clear();
     this.pinchDistance = null;
     this.stick = { x: 0, y: 0 };
+    this.heldControls.clear();
     this.look = { x: 0, y: 0 };
     this.zoom = 0;
     this.interact = false;
@@ -213,6 +224,7 @@ export class InputManager {
       look: this.look,
       zoom: this.zoom,
       interact: this.interact,
+      interactHeld: this.enabled && (this.keys.has('KeyE') || this.heldControls.size > 0),
       tap: this.tap,
       toolSlot: this.toolSlot,
       togglePause: this.togglePause,

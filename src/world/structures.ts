@@ -3,56 +3,13 @@ import type { AssetCache } from '../assets/AssetCache';
 import { mergeParts, paint } from '../rendering/geometry';
 import { createRng } from '../core/rng';
 import type { Collider } from './colliders';
-import { COMPOST_BIN_POS, FENCE, GATE_SIGN, HOUSE, SEED_CRATE_POS, WELL } from './layout';
+import { COMPOST_BIN_POS, FENCE, GATE_SIGN, SEED_CRATE_POS, WELL } from './layout';
 
 const WOOD = '#8a5a34';
 const WOOD_DARK = '#5e3b22';
 const BAMBOO = '#c9ad6a';
-const BAMBOO_WALL = '#e6cf98';
 const THATCH = '#8c5a30';
-const THATCH_LIGHT = '#a8703c';
 const STONE = '#a09a8c';
-
-/** Rumah panggung: a stilt house with a tiered thatched roof. */
-function houseGeometry(): THREE.BufferGeometry {
-  const rng = createRng(11);
-  const parts: THREE.BufferGeometry[] = [];
-  const w = HOUSE.width;
-  const d = HOUSE.depth;
-  for (const sx of [-1, 0, 1]) {
-    for (const sz of [-1, 1]) {
-      parts.push(paint(new THREE.CylinderGeometry(0.13, 0.15, 1.1, 6), WOOD_DARK, { position: [sx * (w / 2 - 0.3), 0.55, sz * (d / 2 - 0.3)] }));
-    }
-  }
-  parts.push(paint(new THREE.BoxGeometry(w + 0.6, 0.22, d + 1.4), WOOD, { position: [0, 1.15, 0.4] }, 0.05, rng));
-  parts.push(paint(new THREE.BoxGeometry(w - 0.4, 2.0, d - 0.6), BAMBOO_WALL, { position: [0, 2.25, -0.1] }, 0.04, rng));
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      parts.push(paint(new THREE.BoxGeometry(0.22, 2.1, 0.22), WOOD_DARK, { position: [sx * (w / 2 - 0.2), 2.25, sz * (d / 2 - 0.4) - 0.1] }));
-    }
-  }
-  // Door and windows on the front (+z) face.
-  parts.push(paint(new THREE.BoxGeometry(0.95, 1.55, 0.08), WOOD_DARK, { position: [0, 2.0, d / 2 - 0.37] }));
-  for (const sx of [-1, 1]) {
-    parts.push(paint(new THREE.BoxGeometry(0.85, 0.7, 0.08), '#3a2a1c', { position: [sx * 1.55, 2.45, d / 2 - 0.37] }));
-    parts.push(paint(new THREE.BoxGeometry(0.4, 0.78, 0.06), WOOD, { position: [sx * 1.55 - 0.66, 2.45, d / 2 - 0.33], rotation: [0, sx * 0.5, 0] }));
-  }
-  // Veranda railing.
-  parts.push(paint(new THREE.BoxGeometry(w + 0.5, 0.08, 0.08), WOOD_DARK, { position: [0, 1.75, d / 2 + 1.0] }));
-  for (let i = -3; i <= 3; i++) {
-    if (Math.abs(i) < 1) continue;
-    parts.push(paint(new THREE.BoxGeometry(0.08, 0.55, 0.08), WOOD_DARK, { position: [i * 0.85, 1.5, d / 2 + 1.0] }));
-  }
-  // Steps down to the path.
-  for (let s = 0; s < 4; s++) {
-    parts.push(paint(new THREE.BoxGeometry(1.2, 0.12, 0.38), WOOD, { position: [0, 0.98 - s * 0.26, d / 2 + 1.35 + s * 0.36] }));
-  }
-  // Two-tier roof in the spirit of a joglo.
-  parts.push(paint(new THREE.ConeGeometry(4.6, 1.5, 4, 1), THATCH, { position: [0, 3.95, -0.05], rotation: [0, Math.PI / 4, 0], scale: [1.08, 1, 0.92] }, 0.06, rng));
-  parts.push(paint(new THREE.ConeGeometry(2.5, 2.0, 4, 1), THATCH_LIGHT, { position: [0, 5.2, -0.05], rotation: [0, Math.PI / 4, 0], scale: [1.1, 1, 0.9] }, 0.06, rng));
-  parts.push(paint(new THREE.BoxGeometry(0.12, 0.6, 0.12), WOOD_DARK, { position: [0, 6.35, -0.05] }));
-  return mergeParts(parts);
-}
 
 function wellGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
@@ -170,7 +127,6 @@ export function buildStructures(cache: AssetCache): StructureSet {
     return mesh;
   };
 
-  const house = place('prop:house', houseGeometry, HOUSE.x, HOUSE.z);
   place('prop:well', wellGeometry, WELL.x, WELL.z, 0.4);
   const seedCrate = place('prop:seed-crate', seedCrateGeometry, SEED_CRATE_POS.x, SEED_CRATE_POS.z, 0.25);
   const compostBin = place('prop:compost-bin', compostBinGeometry, COMPOST_BIN_POS.x, COMPOST_BIN_POS.z, -0.1);
@@ -182,7 +138,6 @@ export function buildStructures(cache: AssetCache): StructureSet {
   group.add(fenceMesh);
 
   const colliders: Collider[] = [
-    { kind: 'box', minX: HOUSE.x - HOUSE.width / 2 - 0.3, maxX: HOUSE.x + HOUSE.width / 2 + 0.3, minZ: HOUSE.z - HOUSE.depth / 2 - 0.2, maxZ: HOUSE.z + HOUSE.depth / 2 + 1.0 },
     { kind: 'circle', x: WELL.x, z: WELL.z, r: 1.15 },
     { kind: 'circle', x: SEED_CRATE_POS.x, z: SEED_CRATE_POS.z, r: 0.7 },
     { kind: 'box', minX: COMPOST_BIN_POS.x - 0.68, maxX: COMPOST_BIN_POS.x + 0.68, minZ: COMPOST_BIN_POS.z - 0.68, maxZ: COMPOST_BIN_POS.z + 0.68 },
@@ -190,5 +145,6 @@ export function buildStructures(cache: AssetCache): StructureSet {
     ...fence.colliders,
   ];
 
-  return { group, colliders, cameraOccluders: [house], seedCrate, compostBin };
+  // The farmhouse is built separately (farmhouse.ts): it can be walked into.
+  return { group, colliders, cameraOccluders: [], seedCrate, compostBin };
 }

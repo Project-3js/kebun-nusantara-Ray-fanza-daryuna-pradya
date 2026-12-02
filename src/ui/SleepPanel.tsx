@@ -24,20 +24,36 @@ export function SleepPanel({ view }: { view: Extract<PanelView, { kind: 'sleep' 
   );
 }
 
-/** A soft dawn screen after sleeping, with what changed overnight. Tap to continue. */
+/** Night falls over the screen while the farmer sleeps (always rendered, so it can fade). */
+export function SleepVeil(): ReactElement {
+  const { store } = useGame();
+  const asleep = useUi(store, (s) => s.sleeping === 'asleep');
+  return (
+    <div className={`sleep-veil${asleep ? ' is-on' : ''}`} aria-hidden={!asleep} role="status">
+      {asleep && <span className="sleep-veil__text">Sleeping…</span>}
+    </div>
+  );
+}
+
+/**
+ * A soft dawn after sleeping, with what changed overnight, see-through enough to show the
+ * farmer still in bed. Tap (or wait) to get up.
+ */
 export function WakeOverlay(): ReactElement | null {
   const { store, commands } = useGame();
   const wake = useUi(store, (s) => s.wake);
   if (!wake) return null;
   return (
     <button className="wake" onClick={() => commands.dismissWake()} aria-label="Good morning. Tap to continue.">
-      <span className="wake__time">{wake.time}</span>
-      <span className="wake__title">Good morning!</span>
-      {wake.lines.map((l) => (
-        <span key={l} className="wake__line">
-          {l}
-        </span>
-      ))}
+      <span className="wake__card">
+        <span className="wake__time">{wake.time}</span>
+        <span className="wake__title">Good morning!</span>
+        {wake.lines.map((l) => (
+          <span key={l} className="wake__line">
+            {l}
+          </span>
+        ))}
+      </span>
     </button>
   );
 }

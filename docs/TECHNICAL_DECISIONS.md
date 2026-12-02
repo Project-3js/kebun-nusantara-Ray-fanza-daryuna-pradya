@@ -121,3 +121,12 @@ Sleeping raises a saved, forward-only clock offset and then runs the same catch-
 
 ## TD-40 Tests skip time through the game clock
 Shifting the browser’s clock made long end-to-end runs flaky. Tests now advance farm time through the same routine sleeping uses (behind a debug flag) or by raising the saved offset before Continue.
+
+## TD-41 Hold-to-chop keeps whole hits as its progress
+Chop progress is stored as landed hits (`hits`, as since schema 6), not as a fraction of a hold. Each swing lands its hit at the impact moment, so releasing keeps every hit that landed and loses only a swing still in the air, which the farmer lowers without effect. This needed no save change, keeps `chopTree` the single authority over felling and wood, and makes "harvested exactly once" a property of the existing rules. The fill during a swing is drawn by the browser (a CSS transition timed to the impact), so React updates only at the start and end of each swing.
+
+## TD-42 A walk-in farmhouse instead of a full interior system
+The bed had to be inside the farmhouse, but enterable interiors are planned for v1.2. Only the farmhouse was opened up: its floor and steps are height surfaces in the same world, walls and the platform rim are ordinary 2D colliders, and the roof and upper walls fade while the farmer is up on the house. There is no scene switch, no second world, and nothing to load. Interaction targets got a level (ground or house) so the bed can't be used through the floor from outside and ground targets don't react from the veranda.
+
+## TD-43 Lying in bed is visual only
+The lying pose is drawn on top of the farmer's logical position, which stays on the spot beside the bed. Saves, collisions and the camera only ever see a farmer standing beside the bed, so a reload or a crash mid-sleep can't leave the farmer stuck in bed or inside its collider, and the wake-up spot is guaranteed clear. The bed's centre, side spot and lying pose are derived from the bed's transform in house-local coordinates, not written as world coordinates.

@@ -38,6 +38,8 @@ npm run test:e2e      # Playwright, against the production build
 | questClaims.test.ts | Daily claims refused at 0/1 and 4/8, paid once when complete, refused twice, 25 rapid attempts pay once, no re-pay past the target; main and side quests validate completion |
 | trees.test.ts | Harvestable vs protected trees, chop progress, felling and wood per species, wood kept at the stump when the backpack is full (partial pickup), regrowth only after collection, no extra wood from extra chops, trees under older buildings absent, wood to the barn, no building on tree spots, wooden structures paid atomically, save validation of tree states |
 | weeds.test.ts | Clearing gives materials, non-patches refused, one reward per patch even on rapid repeats, all-or-nothing against backpack space, regrowth, standing patches block building and cleared ground frees it, scarecrow from fiber and wood, save validation of weed records |
+| chopHold.test.ts | Hold-to-chop timing: a press released at once does nothing; holding swings repeatedly with one hit per swing at the impact moment; release before impact interrupts without a hit, after it keeps the hit; stops when chopping becomes impossible; a long frame never lands two hits; with the real tree rules a sengon falls exactly once with its wood once, progress is kept between holds and a teak resumes from it, holding on a felled tree does nothing |
+| farmhouse.test.ts | Floor and steps heights (smooth ramp), house and room tests, walking in up the steps and through the door, solid sides and back from the ground, walls and the veranda edge hold, the bed inside the room, the side spot clear of every collider and reachable from the door, the lying pose on the mattress along the bed |
 | sleep.test.ts | Exact 06:00 wake from any time, never zero or negative, configurable wake hour, confirmation text; crops, production, animals, workers, weather and daylight after a night; exactly once (second run no change; one jump equals many steps); no rewards by itself and claimed tasks stay claimed; rain during the night waters crops; bedtime 18:00–06:00 and at most 12 game hours per sleep |
 | transfer.test.ts | Save files round trip; reject non-saves, edited and damaged files, invalid data; upgrade older versions; refuse newer ones |
 | adaptive.test.ts | Resolution steps down when slow, up after sustained smooth frames, ignores pauses |
@@ -88,13 +90,16 @@ npm run test:e2e      # Playwright, against the production build
 | desktop | Keyboard focus stays put in a live-updating panel; gameplay keys work right after closing a panel (five rounds) |
 | desktop | Offline: after one visit, offline reload opens the game, starts a farm, tills and saves |
 | desktop | Update: a changed service worker is offered; Update now saves and switches; the farm is intact |
-| desktop (v1.1) | Chop a sengon with the axe: chop progress, wood in the backpack and the save; the stump is still there after reload |
+| desktop (v1.1) | Hold E to chop a sengon: a quick press only explains; release keeps the landed hits and nothing more happens; holding again resumes and fells it once (one Timber, 3 wood); the stump is still there after reload |
+| desktop (v1.1) | Hold the prompt with the mouse to chop; walking away stops chopping with the button still down |
 | desktop (v1.1) | A protected banyan can’t be cut and nothing changes |
-| mobile-landscape (v1.1) | Pick the axe from the toolbar and chop with the action button; the camera stays still |
+| mobile-landscape (v1.1) | Press and hold the action button (raw touch events) to chop, lift to stop, hold again until it falls; progress ring shown; the camera stays still |
 | desktop (v1.1) | Clear alang-alang with the sickle: fiber in the backpack; the patch stays cleared after reload |
 | mobile-landscape (v1.1) | Pick the sickle and clear with the action button; the camera stays still |
-| desktop (v1.1) | Go to bed in the evening, Stay up cancels, Sleep wakes at 06:00 with a summary; control returns; “Too early for bed” afterwards; the morning is kept after reload |
-| mobile-landscape (v1.1) | Tap the farmhouse door, confirm Sleep, tap through the morning screen |
+| desktop (v1.1) | Walk up the farmhouse steps and through the door: floor height, roof open, house level; back down: ground and roof closed |
+| desktop (v1.1) | West of the house, near the bed as the crow flies: no bed prompt from outside |
+| desktop (v1.1) | Bed by day says when bedtime starts; Stay up cancels; Sleep: controls inert, farmer lies on the mattress (pose checked) through the night, wakes at 06:00 with the save holding the spot beside the bed; gets up beside the bed clear of it; control returns; “Too early for bed”; after reload still morning, farmer standing beside the bed |
+| mobile-landscape (v1.1) | Tap the bed’s action, confirm Sleep, the farmer lies down, tap through the morning, the farmer gets up |
 | mobile-landscape (v1.1) | All seven tools fit between the joystick and the action button at 640×360, 667×375, 844×390 and 932×430 (no overlap, each tool at least 36 px wide, names shown in full or not at all) |
 
 Economy E2E tests start from a prepared save: a new game is started through the UI, then the save is edited in IndexedDB (with the checksum recomputed in the page) to put the farmer at a facility with known items, and continued.
@@ -123,17 +128,19 @@ Under software rendering frames are slow, so a test must wait for the state it n
 
 Wait for a panel’s opening animation to finish before tapping inside it. If a tap is held up (for example by something covering the target), Playwright retries after scrolling the target into view, which can leave a scrolling list a few pixels down; in v1.1 this failed the journal scrolling test once on GitHub’s runner (list 6 px down, exactly the Daily tab’s offset), and never locally.
 
-## Latest results (2026-12-02, v1.1.0 on `feature/v1.1-nature-interaction`)
+## Latest results (2026-12-02, v1.1.0 second round on `feature/v1.1-nature-interaction`)
 
 | Check | Result |
 | --- | --- |
 | Type check (`tsc -b`) | Pass |
 | Lint (`oxlint --format default`) | 0 warnings, 0 errors |
-| Unit + integration | 309 passed, 0 failed (36 files) |
+| Unit + integration | 330 passed, 0 failed (38 files) |
 | Production build (`npm run build`, with service worker) | Pass |
-| End-to-end | 42 passed, 0 failed: 41 distinct flows, the journal flow on both desktop and phone (the 40 skips are each project skipping the other device’s tests) |
+| End-to-end | 45 passed, 0 failed: 44 distinct flows, the journal flow on both desktop and phone (the 43 skips are each project skipping the other device’s tests) |
+| Visual checks (screenshots, desktop and phone emulation) | Farmhouse from the front and inside with the roof faded; the bed prompt; walking to the bed; lying down (normal and close range: head on the pillow, blanket on the mattress, no floating or clipping seen); night veil; see-through dawn with the farmer still in bed; getting up beside the bed with the hat back on; chop bar and chop ring mid-hold; phone toolbar at 667 and 844 px |
+| Physical devices | Not done (no phone or Safari/Firefox here) |
 
-The new phone toolbar test was also run against the previous layout to confirm it fails there (toolbar over the joystick at 640×360; cut-off names when labels are forced on).
+Earlier v1.1 first-round results (same day): unit + integration 309 passed (36 files); end-to-end 42 passed.
 
 Environment: Node 22.23, headless Chrome for Testing 158 with SwiftShader software WebGL.
 

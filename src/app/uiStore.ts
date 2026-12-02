@@ -23,6 +23,15 @@ export interface PromptView {
   tool: ToolId | null;
   enabled: boolean;
   reason?: string;
+  /** A press-and-hold action (chopping), with its saved progress so far. */
+  hold?: { done: number; total: number };
+}
+
+/** The axe swing in progress while chopping is held: progress grows to `to` over `ms`. */
+export interface ChopSwingView {
+  id: number;
+  to: number;
+  ms: number;
 }
 
 export interface PlotCardView {
@@ -293,6 +302,10 @@ export interface UiSnapshot {
   stats: { fps: number; calls: number; triangles: number; scale: number } | null;
   /** The wake-up screen after sleeping. */
   wake: { time: string; lines: string[] } | null;
+  /** Set only while a chop swing is under way; cleared when it lands or stops. */
+  chopSwing: ChopSwingView | null;
+  /** Going to bed or getting up ('settling': controls inert) or asleep (night falls). */
+  sleeping: 'none' | 'settling' | 'asleep';
   panel: PanelView | null;
   tutorial: TutorialView | null;
   toasts: ToastMessage[];
@@ -331,6 +344,8 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   pwa: { offlineReady: false, updateReady: false, canInstall: false },
   stats: null,
   wake: null,
+  chopSwing: null,
+  sleeping: 'none',
   panel: null,
   tutorial: null,
   toasts: [],

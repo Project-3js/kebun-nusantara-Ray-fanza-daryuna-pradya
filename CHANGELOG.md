@@ -6,6 +6,14 @@ All notable changes are recorded here. Dates are in UTC.
 
 Baseline: tag `v1.0` (app 0.5.2, schema 5). Modules were added one at a time.
 
+### Second round (from the v1.1 improvement brief)
+- **Hold to chop:** standing trees are chopped by holding E, the action button (touch) or the prompt (mouse). The farmer swings again and again; each swing lands one hit at its impact moment through the existing tree rules. Releasing, walking, opening a panel or the backpack, placing, auto-walking or leaving reach stops at once; a swing that hasn’t landed is lowered smoothly and does nothing. Landed hits are the saved progress, so holding again resumes. Felling happens exactly once and ends the hold. A ring around the action button and a bar under the prompt fill toward the next hit in time with the swing. A press too short to land a hit explains how to chop. Stump wood is still picked up with a press. No save change.
+- **Sounds:** a synthesized woody knock for each axe hit and a swish for the sickle (clearing used the harvest chime before).
+- **Walk-in farmhouse:** the stilt house now has walkable steps and veranda, a taller doorway and one room with a bed, pillow, batik blanket, chest, low table with an oil lamp and a water jug, and a woven mat. The roof and upper walls fade while the farmer is up on the house so the room can be seen. Floor heights, solid walls, a platform rim open only at the steps, and furniture colliders. Nobody walks under the house.
+- **Sleeping in the bed** (replaces sleeping from the doorway): the bed’s prompt appears at the bed and only from inside the house. After confirming, the farmer walks to the bed’s side, sets the caping on the chest, lies down on the mattress under the blanket, night falls over the screen, the farm clock moves to 06:00 once through the shared step and the farm is saved, a see-through dawn screen shows the farmer still in bed, and then the farmer gets up beside the bed and control returns. Controls are inert throughout. The lying pose is visual only; the saved position is the spot beside the bed, so a reload never restores a farmer in bed. The 18:00–06:00 rule is re-checked when the night starts.
+- **Interaction levels:** targets are either on the ground or up in the farmhouse; only those on the farmer’s level react, so the bed can’t be used through the floor and ground targets don’t react from the veranda.
+- **Investigations** of torch lighting, camera pitch, floating objects, the well, region gates, building names, phone placement and the sky are recorded with root causes and proposals in `docs/DEVELOPMENT_ROADMAP.md`; none of those are changed in this release.
+
 ### Module 1: Tree cutting
 - **Harvestable trees** with stable ids: a village woodlot south-west of the farm (sengon and teak), Sumatran pines in the highlands, and a few in the spice garden and orchard. Each species takes a set number of axe chops (sengon 3, pine 4, teak 5) and gives wood (3, 4, 6). Chop progress is kept.
 - **Protected trees:** old banyans (beringin) refuse the axe with an explanation. **Decorative trees** remain scenery and are never interactive.
@@ -24,8 +32,8 @@ Baseline: tag `v1.0` (app 0.5.2, schema 5). Modules were added one at a time.
 - **Fiber** (serat) is a new material (barn, market at 2 coins) and builds a **scarecrow** (orang-orangan sawah) with wood.
 - XP: 2 per patch cleared. Decorative plants near patches are no longer drawn, so patches read clearly (seeded layout of everything else unchanged).
 
-### Module 3: Sleeping
-- **Go to bed** at the farmhouse door (the bed is inside; the house has no walkable interior). A confirmation shows the time now, the wake time and how long you’ll sleep, with **Stay up** to cancel and **Sleep** to confirm.
+### Module 3: Sleeping (first round; the bed moved inside the house in the second round above)
+- **Go to bed** at the farmhouse door (the bed was inside a house without a walkable interior at the time). A confirmation shows the time now, the wake time and how long you’ll sleep, with **Stay up** to cancel and **Sleep** to confirm.
 - Sleeping moves the farm’s clock forward to exactly 06:00 (configurable `WAKE_HOUR`) and runs the shared simulation step once: worker rounds, animal houses, production queues, order board and daily tasks. Crops, weather, rain watering and daylight follow because they are computed from the clock. The farm is then saved and a dawn wake-up screen summarises what finished overnight; tap (or wait) to continue.
 - Optional, no energy system, nothing is lost or harmed. Bed is available from 18:00 to 06:00 (configurable `BEDTIME_HOUR`), so one sleep skips at most 12 game hours, once per game night; this stops sleep from becoming an unlimited fast-forward of the economy. The rule is enforced by the sleep logic, not only the interface.
 - Note: game time runs at one game hour per real minute, so a night’s sleep moves the farm clock 8 to 12 real minutes; crops that take longer keep growing afterwards.

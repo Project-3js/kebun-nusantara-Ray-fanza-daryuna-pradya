@@ -1,12 +1,20 @@
 import * as THREE from 'three';
 import type { AssetCache } from '../assets/AssetCache';
 import { PLAYER } from '../config/gameConfig';
+import { SWING_SECONDS } from '../nature/chopHold';
 import { clamp, damp, lerpAngle } from '../core/math';
 import { resolveCollisions, type Collider, type Point2 } from '../world/colliders';
 import type { NpcLook } from '../config/npcs';
 import { buildCharacter, type CharacterRig, type ToolVisual } from './characterModel';
 
 export type ActionAnimation = 'till' | 'plant' | 'water' | 'fertilize' | 'harvest' | 'use' | 'chop' | 'clear';
+
+function smooth(t: number): number {
+  return t * t * (3 - 2 * t);
+}
+
+/** Fraction of a chop or till swing at which the tool is raised highest. */
+const CHOP_PEAK = 0.45;
 
 const ACTION_DURATION: Record<ActionAnimation, number> = {
   till: 0.75,
@@ -15,7 +23,7 @@ const ACTION_DURATION: Record<ActionAnimation, number> = {
   fertilize: 0.6,
   harvest: 0.65,
   use: 0.5,
-  chop: 0.7,
+  chop: SWING_SECONDS,
   clear: 0.6,
 };
 
@@ -26,8 +34,14 @@ export class Player {
   facing = 0;
   private velocity = new THREE.Vector2();
   private walkPhase = 0;
-  private action: { kind: ActionAnimation; t: number; duration: number } | null = null;
+  private action: { kind: ActionAnimation; t: number; duration: number; rate: number } | null = null;
   private tool: ToolVisual = 'none';
+  /**
+   * Lying in bed: a visual pose on top of the logical position, which stays where the farmer
+   * stands beside the bed (so the camera, saves and collisions never see a farmer in a bed).
+   * `t` runs 0→1 lying down and 1→0 getting up.
+   */
+  private bed: { pose: { x: number; y: number; z: number; yaw: number }; t: number; dir: 1 | -1; seconds: number } | null = null;
 
   constructor(cache: AssetCache, look?: NpcLook, key?: string) {
     this.rig = buildCharacter(cache, look, key);
@@ -39,6 +53,49 @@ export class Player {
 
   get isBusy(): boolean {
     return this.action !== null;
+  }
+
+  /** In bed or on the way in or out of it. */
+  get inBed(): boolean {
+    return this.bed !== null;
+  }
+
+  /** Fully lying down (the lie-down transition has finished). */
+  get isLying(): boolean {
+    return this.bed !== null && this.bed.dir === 1 && this.bed.t >= 1;
+  }
+
+  /** True while lying down or getting up is still under way. */
+  get bedTransition(): boolean {
+    return this.bed !== null && (this.bed.dir === 1 ? this.bed.t < 1 : this.bed.t > 0);
+  }
+
+  /** Lies down onto `pose` (feet position on the mattress and facing) over `seconds`. */
+  lieDown(pose: { x: number; y: number; z: number; yaw: number }, seconds = 1.1): void {
+    this.action = null;
+    this.velocity.set(0, 0);
+    this.bed = { pose, t: 0, dir: 1, seconds };
+  }
+
+  /** Gets up from bed back onto the logical position, facing `yaw`. */
+  getUp(yaw: number, seconds = 0.9): void {
+    if (!this.bed) return;
+    this.facing = yaw;
+    this.bed.dir = -1;
+    this.bed.seconds = seconds;
+  }
+
+  /** Leaves bed at once (used when the game is left or reloaded mid-sleep). */
+  clearBed(): void {
+    this.bed = null;
+    this.rig.root.rotation.x = 0;
+    this.syncTransform();
+  }
+
+  /** Where the root actually is (differs from `position` while in bed). Diagnostics only. */
+  visualPose(): { x: number; y: number; z: number; pitch: number; lying: boolean } {
+    const r = this.rig.root;
+    return { x: r.position.x, y: r.position.y, z: r.position.z, pitch: r.rotation.x, lying: this.isLying };
   }
 
   get speed(): number {
@@ -59,8 +116,21 @@ export class Player {
   }
 
   playAction(kind: ActionAnimation): void {
-    this.action = { kind, t: 0, duration: ACTION_DURATION[kind] };
+    this.action = { kind, t: 0, duration: ACTION_DURATION[kind], rate: 1 };
     this.velocity.set(0, 0);
+  }
+
+  /**
+   * Stops a chop swing that hasn't landed: the axe comes back down from wherever it is,
+   * quickly and without a jump, and the swing does nothing.
+   */
+  cancelAction(): void {
+    const a = this.action;
+    if (!a || a.kind !== 'chop') return;
+    const p = clamp(a.t / a.duration, 0, 1);
+    // On the way up, continue from the matching point on the way down.
+    if (p < CHOP_PEAK) a.t = (CHOP_PEAK + (1 - CHOP_PEAK) * (1 - p / CHOP_PEAK)) * a.duration;
+    a.rate = 3;
   }
 
   faceTowards(x: number, z: number, dt: number, rate = 12): void {
@@ -73,7 +143,7 @@ export class Player {
    * desired fraction of top speed.
    */
   update(dt: number, move: { x: number; z: number }, run: boolean, colliders: readonly Collider[], bounds: number | ((p: Point2) => Point2), heightAt: (x: number, z: number) => number): void {
-    const busy = this.action !== null;
+    const busy = this.action !== null || this.bed !== null;
     const magnitude = busy ? 0 : clamp(Math.hypot(move.x, move.z), 0, 1);
     const topSpeed = run ? PLAYER.runSpeed : PLAYER.walkSpeed;
     const tx = magnitude > 0 ? (move.x / Math.hypot(move.x, move.z)) * magnitude * topSpeed : 0;
@@ -96,12 +166,49 @@ export class Player {
   }
 
   private syncTransform(): void {
-    this.rig.root.position.copy(this.position);
-    this.rig.root.rotation.y = this.facing;
+    const root = this.rig.root;
+    if (!this.bed) {
+      root.position.copy(this.position);
+      root.rotation.set(0, this.facing, 0);
+      return;
+    }
+    // Smoothly from standing at the logical spot to lying on the mattress, lifting a little
+    // on the way so the body passes over the bed's edge instead of through it.
+    const k = smooth(this.bed.t);
+    const p = this.bed.pose;
+    root.position.set(
+      this.position.x + (p.x - this.position.x) * k,
+      this.position.y + (p.y - this.position.y) * k + Math.sin(Math.PI * k) * 0.35,
+      this.position.z + (p.z - this.position.z) * k,
+    );
+    root.rotation.order = 'YXZ';
+    root.rotation.set(-Math.PI / 2 * k, lerpAngle(this.facing, p.yaw, k), 0);
+  }
+
+  /** Advances getting into or out of bed; drops the pose once fully up again. */
+  private stepBed(dt: number): void {
+    const b = this.bed;
+    if (!b) return;
+    b.t = clamp(b.t + (dt / b.seconds) * b.dir, 0, 1);
+    if (b.dir === -1 && b.t <= 0) {
+      this.bed = null;
+      this.rig.root.rotation.x = 0;
+    }
   }
 
   private animate(dt: number): void {
     const r = this.rig;
+    if (this.bed) {
+      // Still and straight in bed, breathing slowly.
+      this.stepBed(dt);
+      r.legL.rotation.x = r.legR.rotation.x = 0;
+      r.armL.rotation.x = r.armR.rotation.x = 0;
+      r.body.position.y = 0;
+      r.body.rotation.x = 0;
+      r.head.rotation.x = this.isLying ? Math.sin(performance.now() / 1400) * 0.03 : 0;
+      r.toolSocket.rotation.x = 0;
+      return;
+    }
     const speed = this.velocity.length();
     const moving = clamp(speed / PLAYER.walkSpeed, 0, 1.6);
     this.walkPhase += dt * (4 + speed * 2.1) * (moving > 0.05 ? 1 : 0);
@@ -117,7 +224,7 @@ export class Player {
     let headTilt = 0;
 
     if (this.action) {
-      this.action.t += dt;
+      this.action.t += dt * this.action.rate;
       const p = clamp(this.action.t / this.action.duration, 0, 1);
       const arc = Math.sin(p * Math.PI);
       legL = legR = 0;
@@ -125,7 +232,7 @@ export class Player {
       switch (this.action.kind) {
         case 'chop':
         case 'till': {
-          const raise = p < 0.45 ? p / 0.45 : 1 - (p - 0.45) / 0.55;
+          const raise = p < CHOP_PEAK ? p / CHOP_PEAK : 1 - (p - CHOP_PEAK) / (1 - CHOP_PEAK);
           armR = -2.6 * raise + 0.4 * (1 - raise);
           armL = armR * 0.85;
           lean = 0.25 * (1 - raise);

@@ -13,6 +13,7 @@ export class AmbienceEngine {
   private effects: GainNode | null = null;
   private rain: GainNode | null = null;
   private wind: GainNode | null = null;
+  private noise: AudioBuffer | null = null;
   private nextBird = 0;
   private nextCricket = 0;
   private volumes = { master: 0.7, ambience: 0.8, muted: false };
@@ -48,6 +49,7 @@ export class AmbienceEngine {
     const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.noise = noise;
 
     const loop = (filterType: BiquadFilterType, freq: number, q: number): GainNode => {
       const src = ctx.createBufferSource();
@@ -129,13 +131,40 @@ export class AmbienceEngine {
     for (let i = 0; i < 3; i++) this.tone(t + i * 0.045, f, f * 1.02, 0.03, 0.018 * level, 'triangle');
   }
 
+  /** A short burst of filtered noise: the crack of an axe or the hiss of a sickle. */
+  private burst(t: number, filterType: BiquadFilterType, from: number, to: number, q: number, duration: number, gain: number): void {
+    const ctx = this.ctx!;
+    if (!this.noise || !this.effects) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, t);
+    filter.frequency.exponentialRampToValueAtTime(to, t + duration);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    src.connect(filter).connect(g).connect(this.effects);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + duration + 0.02);
+  }
+
   /** Small feedback sounds. */
-  playEffect(kind: 'harvest' | 'coin' | 'place'): void {
+  playEffect(kind: 'harvest' | 'coin' | 'place' | 'chop' | 'swish'): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !this.master) return;
     const t = ctx.currentTime;
     const fx = this.effects;
-    if (kind === 'harvest') this.tone(t, 420, 760, 0.16, 0.12, 'sine', fx);
+    if (kind === 'chop') {
+      // A woody knock: a sharp crack over a low, quickly damped body.
+      this.burst(t, 'bandpass', 1900, 700, 2.2, 0.09, 0.32);
+      this.tone(t, 190, 95, 0.14, 0.2, 'triangle', fx);
+    } else if (kind === 'swish') {
+      // A sickle through grass: a soft, falling hiss.
+      this.burst(t, 'bandpass', 5200, 1500, 0.9, 0.26, 0.1);
+    } else if (kind === 'harvest') this.tone(t, 420, 760, 0.16, 0.12, 'sine', fx);
     else if (kind === 'coin') {
       this.tone(t, 1320, 1320, 0.09, 0.07, 'triangle', fx);
       this.tone(t + 0.08, 1760, 1760, 0.14, 0.07, 'triangle', fx);

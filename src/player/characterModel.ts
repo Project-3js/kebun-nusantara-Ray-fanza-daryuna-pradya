@@ -31,6 +31,8 @@ export interface CharacterRig {
   legR: THREE.Group;
   toolSocket: THREE.Group;
   tools: Record<Exclude<ToolVisual, 'none'>, THREE.Mesh>;
+  /** Takes the hat off (for lying in bed) or puts it back on. */
+  setHatVisible(visible: boolean): void;
 }
 
 function limb(cache: AssetCache, key: string, build: () => THREE.BufferGeometry, x: number, y: number): THREE.Group {
@@ -96,15 +98,17 @@ export function buildCharacter(cache: AssetCache, look: NpcLook = FARMER_LOOK, k
 
   const head = new THREE.Group();
   head.position.set(0, 1.42, 0);
-  const headMesh = new THREE.Mesh(cache.geometry(`char:${key}:head`, () => mergeParts([
+  const headParts = (withHat: boolean): THREE.BufferGeometry => mergeParts([
     paint(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 6), SKIN, { position: [0, 0.02, 0] }),
     paint(new THREE.IcosahedronGeometry(0.19, 1), SKIN, { position: [0, 0.2, 0], scale: [1, 1.05, 0.95] }),
     paint(new THREE.SphereGeometry(0.025, 4, 3), DARK, { position: [-0.07, 0.22, 0.17] }),
     paint(new THREE.SphereGeometry(0.025, 4, 3), DARK, { position: [0.07, 0.22, 0.17] }),
     paint(new THREE.BoxGeometry(0.08, 0.015, 0.02), '#8a4a3a', { position: [0, 0.13, 0.175] }),
     ...(look.hat === 'kerudung' ? [] : [paint(new THREE.IcosahedronGeometry(0.17, 0), DARK, { position: [0, 0.3, -0.04], scale: [1.05, 0.55, 1] })]),
-    ...hatParts(look),
-  ])), mat);
+    ...(withHat ? hatParts(look) : []),
+  ]);
+  const hatted = cache.geometry(`char:${key}:head`, () => headParts(true));
+  const headMesh = new THREE.Mesh(hatted, mat);
   headMesh.castShadow = true;
   head.add(headMesh);
   body.add(head);
@@ -161,5 +165,14 @@ export function buildCharacter(cache: AssetCache, look: NpcLook = FARMER_LOOK, k
     ])),
   };
 
-  return { root, body, torso, head, armL, armR, legL, legR, toolSocket, tools };
+  const setHatVisible = (visible: boolean): void => {
+    headMesh.geometry = visible ? hatted : cache.geometry(`char:${key}:head:bare`, () => headParts(false));
+  };
+
+  return { root, body, torso, head, armL, armR, legL, legR, toolSocket, tools, setHatVisible };
+}
+
+/** The farmer's woven caping on its own, resting on its brim (for a hat set down). */
+export function capingGeometry(): THREE.BufferGeometry {
+  return mergeParts(hatParts(FARMER_LOOK).map((g) => g.translate(0, -0.4, 0)));
 }

@@ -8,7 +8,7 @@ import { GameContext, type GameContextValue } from './GameContext';
 import { UiStore, useUi } from './uiStore';
 import { setupPwa } from '../pwa/registerServiceWorker';
 import { UpdateBanner } from '../ui/UpdateBanner';
-import { WakeOverlay } from '../ui/SleepPanel';
+import { SleepVeil, WakeOverlay } from '../ui/SleepPanel';
 
 export function App(): ReactElement {
   const viewport = useRef<HTMLDivElement>(null);
@@ -49,6 +49,7 @@ export function App(): ReactElement {
           {(screen === 'playing' || screen === 'paused') && <Hud />}
           {screen === 'paused' && <PauseMenu />}
           <UpdateBanner />
+          {(screen === 'playing' || screen === 'paused') && <SleepVeil />}
           <WakeOverlay />
         </GameContext.Provider>
       )}

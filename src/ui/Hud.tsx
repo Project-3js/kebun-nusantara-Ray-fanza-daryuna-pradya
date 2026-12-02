@@ -1,6 +1,6 @@
-import { useState, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
-import { useUi } from '../app/uiStore';
+import { useUi, type UiStore } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
 import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, HammerIcon, JournalIcon, MoonIcon, PauseIcon, RainIcon, RotateArrowIcon, SunIcon, ToolIcon, AutoIcon } from './icons';
 import { Coins, FacilityPanel } from './FacilityPanel';
@@ -239,19 +239,106 @@ function Toolbar(): ReactElement {
   );
 }
 
+const RING_C = 2 * Math.PI * 46;
+
+/**
+ * Chop progress: the saved hits so far, and during a swing a smooth fill up to the next hit,
+ * timed to land with the axe. Only the start and end of each swing reach React.
+ */
+function ChopProgress({ store, done, total, variant }: { store: UiStore; done: number; total: number; variant: 'ring' | 'bar' }): ReactElement {
+  const swing = useUi(store, (s) => s.chopSwing);
+  const ref = useRef<(SVGCircleElement & HTMLSpanElement) | null>(null);
+  const base = total > 0 ? done / total : 0;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const apply = (value: number, ms: number): void => {
+      el.style.transition = ms > 0 ? `${variant === 'ring' ? 'stroke-dashoffset' : 'width'} ${ms}ms linear` : 'none';
+      if (variant === 'ring') el.style.strokeDashoffset = String(RING_C * (1 - value));
+      else el.style.width = `${value * 100}%`;
+    };
+    if (swing) {
+      apply(base, 0);
+      void el.getBoundingClientRect();
+      apply(swing.to, swing.ms);
+    } else apply(base, 160);
+  }, [swing, base, variant]);
+  if (variant === 'ring') {
+    return (
+      <svg className="chop-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle className="chop-ring__track" cx="50" cy="50" r="46" />
+        <circle ref={ref} className="chop-ring__fill" cx="50" cy="50" r="46" strokeDasharray={RING_C} />
+      </svg>
+    );
+  }
+  return (
+    <span className="prompt__progress" aria-hidden="true">
+      <span ref={ref} className="prompt__progress-fill" />
+    </span>
+  );
+}
+
+/**
+ * Press-and-hold handlers for an on-screen control. The press acts at once (so ordinary
+ * actions feel immediate) and the hold lasts until the finger or mouse button is released
+ * anywhere, even if the control changes or goes away meanwhile.
+ */
+function useHoldControl(control: string, holdable: boolean): Record<string, unknown> {
+  const { commands } = useGame();
+  const release = useRef<(() => void) | null>(null);
+  const stop = (): void => {
+    release.current?.();
+    release.current = null;
+  };
+  // When the prompt stops being a hold action (the tree fell), let go.
+  useEffect(() => {
+    if (!holdable) stop();
+  });
+  useEffect(() => stop, []);
+  return {
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      stop();
+      commands.holdInteract(control, true);
+      const up = (ev: PointerEvent): void => {
+        if (ev.pointerId === e.pointerId) stop();
+      };
+      window.addEventListener('pointerup', up, true);
+      window.addEventListener('pointercancel', up, true);
+      release.current = () => {
+        window.removeEventListener('pointerup', up, true);
+        window.removeEventListener('pointercancel', up, true);
+        commands.holdInteract(control, false);
+      };
+      commands.interact();
+    },
+    // Keyboard activation (Enter or Space on the focused control) is a plain press.
+    onClick: (e: { detail: number }) => {
+      if (e.detail === 0) commands.interact();
+    },
+    onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(),
+  };
+}
+
 function ActionControl(): ReactElement | null {
-  const { store, commands } = useGame();
+  const { store } = useGame();
   const prompt = useUi(store, (s) => s.prompt);
   const device = useUi(store, (s) => s.inputDevice);
   const walking = useUi(store, (s) => s.autoWalking);
+  const hold = prompt?.enabled ? prompt.hold : undefined;
+  const buttonHold = useHoldControl('action-button', hold !== undefined);
+  const promptHold = useHoldControl('prompt', hold !== undefined);
 
   if (device === 'touch') {
     return (
       <div className="action-touch">
         {prompt?.reason && !prompt.enabled && <p className="action-touch__reason">{prompt.reason}</p>}
-        <button className={`action-button${prompt?.enabled ? ' is-ready' : ''}`} disabled={!prompt?.enabled} onClick={() => commands.interact()} aria-label={prompt ? prompt.label : 'Nothing to do here'}>
-          <ToolIcon tool={prompt?.tool ?? null} size={34} />
-        </button>
+        <span className="action-ring-wrap">
+          <button className={`action-button${prompt?.enabled ? ' is-ready' : ''}${hold ? ' is-hold' : ''}`} disabled={!prompt?.enabled} aria-label={prompt ? prompt.label : 'Nothing to do here'} {...buttonHold}>
+            <ToolIcon tool={prompt?.tool ?? null} size={34} />
+          </button>
+          {hold && <ChopProgress store={store} done={hold.done} total={hold.total} variant="ring" />}
+        </span>
         <span className="action-touch__label">{walking ? 'Walking…' : (prompt?.label ?? 'Find a plot')}</span>
       </div>
     );
@@ -259,11 +346,17 @@ function ActionControl(): ReactElement | null {
 
   if (!prompt) return walking ? <div className="prompt prompt--quiet">Walking…</div> : null;
   return (
-    <div className={`prompt${prompt.enabled ? '' : ' is-disabled'}`} role="status">
-      {prompt.enabled && <kbd>E</kbd>}
+    <div className={`prompt${prompt.enabled ? '' : ' is-disabled'}${hold ? ' prompt--hold' : ''}`} role="status">
+      {prompt.enabled && <kbd>{hold ? 'Hold E' : 'E'}</kbd>}
       <ToolIcon tool={prompt.tool} size={18} />
       <span className="prompt__label">{prompt.label}</span>
       {!prompt.enabled && prompt.reason && <span className="prompt__reason">{prompt.reason}</span>}
+      {hold && (
+        <>
+          <ChopProgress store={store} done={hold.done} total={hold.total} variant="bar" />
+          <button className="prompt__press" aria-label={`${prompt.label}: press and hold`} {...promptHold} />
+        </>
+      )}
     </div>
   );
 }
@@ -337,8 +430,9 @@ export function Hud(): ReactElement {
   const { store } = useGame();
   const device = useUi(store, (s) => s.inputDevice);
   const placing = useUi(store, (s) => s.placing);
+  const sleeping = useUi(store, (s) => s.sleeping);
   return (
-    <div className={`hud hud--${device}`}>
+    <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}`}>
       {device === 'touch' && <Joystick />}
       <TopBar />
       <div className="hud__left">

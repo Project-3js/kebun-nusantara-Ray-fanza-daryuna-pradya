@@ -26,7 +26,7 @@ The game is one cohesive application with strictly separated layers. React draws
 | `app/uiStore.ts` | A tiny external store. The game patches a `UiSnapshot` about 8 times a second and on events; only changed fields notify React (`useSyncExternalStore`). |
 | `ui/*` | React components. They read snapshots and call commands; they never touch Three.js or game state. |
 | `input/InputManager.ts` | Converts keyboard, mouse, touch and on-screen joystick input into a device-independent `InputFrame` consumed once per frame. Gameplay never reads DOM events. |
-| `interaction/InteractionSystem.ts` | Focus by proximity and facing, raycast picking of taps, auto-walk goals with stuck detection. |
+| `interaction/InteractionSystem.ts` | Focus by proximity and facing, raycast picking of taps, auto-walk goals with stuck detection. Targets have a level (ground or up in the farmhouse); only targets on the farmer's level can be focused, reached or tapped. |
 | `farming/farming.ts`, `growth.ts`, `farmProps.ts` | Pure rules: plot state transitions, action planning and the hybrid tool system, growth from timestamps, harvest outcomes, seed crate and compost. Every function returns new values or an error; inputs are never mutated. |
 | `inventory/inventory.ts` | Immutable containers with slot capacity and an optional total-item limit. `applyDeltas` validates a whole change set and applies all of it or none of it. |
 | `inventory/ledger.ts` | Atomic transactions across several containers (backpack, barn, each building’s storage) plus the coin balance. Every inventory-moving economy action goes through it. |
@@ -51,11 +51,13 @@ The game is one cohesive application with strictly separated layers. React draws
 | `config/nature.ts`, `nature/trees.ts`, `nature/weeds.ts` | v1.1 trees and weed patches as data with stable ids; pure rules for chopping, felling, wood kept at stumps, regrowth, clearing with all-or-nothing rewards, and the spots kept clear of building. |
 | `world/NatureRenderer.ts` | Interactive trees (standing, stump, waiting logs) and weed patches; their colliders and interaction meshes. |
 | `sleep/sleep.ts`, `game/simulation.ts` | Wake-time and bedtime rules; the single catch-up step shared by live play, Continue and sleeping. |
+| `nature/chopHold.ts` | Pure hold-to-chop timing: swings while held, one hit per swing at the impact moment (never two in one frame), stop on release or when chopping becomes impossible, with whether a swing was interrupted. `Game` applies each hit through `chopTree`. |
+| `world/farmhouse.ts` | The walk-in farmhouse in house-local coordinates with one transform: geometry (base and lower walls; upper walls and roof that fade while the farmer is up on the house; the bed as its own pickable mesh; folded and spread blankets; the hat on the chest), the floor and steps heights (fed into `World.heightAt`), colliders (platform rim open only at the steps, walls with a door, furniture), the level test, and the bed's centre, side spot and lying pose derived from the bed transform. |
 | `game/worldView.ts` | Pure builders for the journal, gate, villager and worker hut panels. |
 | `persistence/*` | IndexedDB wrapper, `SaveManager` (main + backup slots, checksums, queueing, migrations), `schema.ts` (validation and sanitization). |
 | `tutorial/tutorial.ts` | Pure tutorial state machine driven by gameplay events. |
 | `world/*` | Terrain height field and mesh, structures, instanced vegetation, ground colliders, farm layout constants. |
-| `player/*` | Procedural farmer rig, movement with collision, procedural animation. |
+| `player/*` | Procedural farmer rig, movement with collision, procedural animation. A chop swing can be lowered smoothly when interrupted. Lying in bed is a visual pose on top of the logical position (which stays beside the bed), with lie-down and get-up transitions and a hat-less head. |
 | `camera/CameraRig.ts` | Follow / orbit / zoom camera with occlusion pull-in and menu orbit. |
 | `farming/PlotRenderer.ts`, `cropModels.ts` | Field visuals derived from plot state: soil, crop stage meshes, ready sparkles, focus ring, tutorial arrow. |
 | `rendering/*` | WebGL renderer, quality profiles, sky and lights, geometry helpers. |
@@ -79,6 +81,8 @@ Each `requestAnimationFrame`:
 Nothing gameplay-relevant depends on running timers. A crop stores `plantedAt`; its progress is `(now − plantedAt) / duration`, clamped to [0, 1]. `GameClock` never goes backwards: it holds at the latest time seen (persisted as `lastSeenAt`), so a device clock set back pauses growth rather than reversing it. On Continue the same functions run with the current time, which is the offline progression.
 
 Since v1.1 each farm’s clock may run ahead of the device clock by a saved, forward-only offset (`clockOffsetMs`), raised only by sleeping. `GameClock.useFarm` starts timing a farm from its offset and last-seen time; `GameClock.advance` raises the offset. Every catch-up (each frame tick, Continue, and sleeping) goes through one pure function, `advanceSimulation` in `game/simulation.ts`: worker rounds in time order, animal houses, production queues, order board, daily tasks. Crops, weather, rain watering and daylight need no step because they are computed from the clock. The function is idempotent and gives identical results in one jump or many small steps (tested).
+
+Sleeping is a short sequence in `Game` (walk to the bed's side, turn, lie down, night, one time advance and save, dawn, get up), driven by the frame loop with input disabled. The time advance happens once, when night has fallen, through the same `advanceGameTime` path (clock offset plus `advanceSimulation`) and is saved before the dawn screen. The lying pose never reaches the save: the saved position is the spot beside the bed, so an interrupted or reloaded sleep always resumes with the farmer standing; leaving the game mid-sequence resets it.
 
 ## Economy and atomic transactions
 

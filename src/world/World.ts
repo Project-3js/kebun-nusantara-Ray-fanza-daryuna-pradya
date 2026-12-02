@@ -7,6 +7,8 @@ import { COMPOST_BIN_POS, SEED_CRATE_POS } from './layout';
 import { NpcManager } from './npcs';
 import { buildRegionProps, type RegionPropSet } from './regionProps';
 import { buildStructures } from './structures';
+import { Farmhouse, farmhouseColliders, farmhouseFloorAt } from './farmhouse';
+import { capingGeometry } from '../player/characterModel';
 import { buildTerrain, buildWater, terrainHeight } from './terrain';
 import { buildVegetation, type VegetationSet } from './vegetation';
 import { constrainToWorld } from './walkable';
@@ -22,7 +24,10 @@ export interface PropTarget {
 /** The world: terrain, water, buildings, regions, vegetation, villagers and colliders. */
 export class World {
   readonly root = new THREE.Group();
-  readonly cameraOccluders: THREE.Object3D[];
+  /** The walk-in farmhouse (v1.1). */
+  readonly farmhouse: Farmhouse;
+  private readonly fixedOccluders: THREE.Object3D[];
+  private occluderCache: { from: readonly THREE.Object3D[]; list: THREE.Object3D[] } | null = null;
   readonly props: PropTarget[];
   readonly facilities: FacilitySet;
   readonly regionProps: RegionPropSet;
@@ -44,11 +49,12 @@ export class World {
     this.regionProps = buildRegionProps(cache);
     this.vegetation = buildVegetation(cache, foliageDensity);
     this.npcs = new NpcManager(cache, terrainHeight);
-    this.root.add(terrain, this.water, structures.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group);
-    this.staticColliders = [...structures.colliders, ...this.facilities.colliders, ...this.vegetation.colliders];
+    this.farmhouse = new Farmhouse(cache, capingGeometry);
+    this.root.add(terrain, this.water, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group);
+    this.staticColliders = [...structures.colliders, ...farmhouseColliders(), ...this.facilities.colliders, ...this.vegetation.colliders];
     this.gateColliders = [...this.regionProps.gateColliders.values()];
     this.active = [...this.staticColliders, ...this.gateColliders];
-    this.cameraOccluders = [...structures.cameraOccluders, ...this.facilities.cameraOccluders];
+    this.fixedOccluders = [...structures.cameraOccluders, ...this.facilities.cameraOccluders];
     // Nothing here moves except the water, clouds, villagers and a few animated parts.
     freeze(terrain);
     for (const o of structures.group.children) freeze(o);
@@ -97,8 +103,18 @@ export class World {
     return out;
   }
 
+  /** Large meshes the camera should not pass through (the farmhouse's only while closed). */
+  get cameraOccluders(): readonly THREE.Object3D[] {
+    const house = this.farmhouse.occluders;
+    if (this.occluderCache?.from !== house) this.occluderCache = { from: house, list: [...this.fixedOccluders, ...house] };
+    return this.occluderCache.list;
+  }
+
+  /** Ground height, or the farmhouse's floor and steps where the farmer can walk on them. */
   heightAt(x: number, z: number): number {
-    return terrainHeight(x, z);
+    const ground = terrainHeight(x, z);
+    const floor = farmhouseFloorAt(x, z);
+    return floor === null ? ground : Math.max(ground, floor);
   }
 
   private swayClock = 0;
@@ -116,6 +132,7 @@ export class World {
       this.vegetation.update(time);
     }
     this.facilities.update(time, dt);
+    this.farmhouse.update(dt);
     this.regionProps.update(time);
     this.water.position.y = -0.62 + Math.sin(time * 0.8) * 0.02;
   }
