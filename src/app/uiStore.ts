@@ -50,6 +50,8 @@ export interface PlotCardView {
   lines?: Array<{ text: string; tone?: 'ok' | 'missing'; extra?: boolean }>;
   /** What the card describes, for assistive technology (defaults to plot details). */
   label?: string;
+  /** The description can be left out on short phone screens (region previews). */
+  detailExtra?: boolean;
 }
 
 export interface ItemView {

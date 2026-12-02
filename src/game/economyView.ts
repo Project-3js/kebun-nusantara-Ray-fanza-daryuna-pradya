@@ -1,3 +1,4 @@
+import { BUILDING_INFO } from '../config/buildingInfo';
 import type { ItemView, PanelView, PlotCardView, PromptView, QueueView, RecipeView } from '../app/uiStore';
 import { WAREHOUSE_LEVELS } from '../config/economy';
 import { getItem } from '../config/items';
@@ -147,7 +148,7 @@ export function facilityPrompt(state: GameState, id: FacilityId): PromptView {
 }
 
 export function facilityCard(state: GameState, id: FacilityId, now: number): PlotCardView {
-  const base = { title: FACILITY_TITLES[id], progress: null, watered: null, fertilized: null, ready: false };
+  const base = { title: FACILITY_TITLES[id], progress: null, watered: null, fertilized: null, ready: false, label: 'Building details', lines: [{ text: BUILDING_INFO[id].purpose }] };
   switch (id) {
     case 'barn':
       return { ...base, detail: `${usedSlots(state.warehouse.storage)} of ${state.warehouse.storage.capacity} slots used` };

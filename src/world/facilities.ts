@@ -6,6 +6,8 @@ import { sparkleGeometry, sparkleMaterial } from '../rendering/markers';
 import type { Collider } from './colliders';
 import { FACILITY_SITES, type FacilityId, type FacilitySite } from './layout';
 import { groundUnder } from './terrain';
+import { BUILDING_INFO, SAMBAL_SITE_SIGN, type BuildingInfo } from '../config/buildingInfo';
+import { namePlaque } from '../rendering/signText';
 
 /** Procedural low-poly models for the Phase 2 facilities. Each faces +z before rotation. */
 
@@ -209,6 +211,24 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
   make('sambal-kitchen', 'facility:construction', constructionGeometry);
   const hut = make('worker-hut', 'facility:worker-hut', workerHutGeometry);
 
+  // Name plaques on each building's front (model space, the front faces +z), placed clear of
+  // doors, posts, hanging hats and roof edges for each model.
+  const plaque = (id: FacilityId, info: BuildingInfo, x: number, y: number, z: number, w: number, h: number): THREE.Group | null => {
+    const p = namePlaque(info.name, info.purpose, w, h);
+    if (!p) return null;
+    p.position.set(x, y, z);
+    visuals[id].root.add(p);
+    return p;
+  };
+  plaque('barn', BUILDING_INFO.barn, -0.97, 2.1, 1.135, 0.9, 0.42);
+  plaque('market', BUILDING_INFO.market, 0, 2.0, 1.105, 1.36, 0.36);
+  plaque('order-board', BUILDING_INFO['order-board'], 0, 0.7, 0.065, 1.36, 0.28);
+  plaque('corn-mill', BUILDING_INFO['corn-mill'], 0, 1.8, 1.03, 1.5, 0.32);
+  plaque('worker-hut', BUILDING_INFO['worker-hut'], 0.7, 1.75, 1.1, 0.9, 0.24);
+  const siteSign = plaque('sambal-kitchen', SAMBAL_SITE_SIGN, 1.0, 1.35, 1.495, 0.86, 0.46);
+  const kitchenSign = plaque('sambal-kitchen', BUILDING_INFO['sambal-kitchen'], 0, 1.95, 1.15, 1.6, 0.32);
+  if (kitchenSign) kitchenSign.visible = false;
+
   const wheel = new THREE.Mesh(cache.geometry('facility:mill-wheel', millWheelGeometry), mat);
   wheel.castShadow = true;
   wheel.position.set(-1.45, 0.95, 0);
@@ -249,6 +269,8 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
       if (id !== 'sambal-kitchen') return;
       const v = visuals[id];
       v.pick.geometry = built ? cache.geometry('facility:sambal-kitchen', kitchenGeometry) : cache.geometry('facility:construction', constructionGeometry);
+      if (siteSign) siteSign.visible = !built;
+      if (kitchenSign) kitchenSign.visible = built;
     },
     setActivity(id, isWorking, ready) {
       if (isWorking) working.add(id);

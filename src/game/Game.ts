@@ -1970,5 +1970,5 @@ function gateCard(p: RegionPreview): PlotCardView {
     lines.push({ text: `Level ${p.level} needed (you: ${p.playerLevel})`, tone: p.levelMet ? 'ok' : 'missing' });
     lines.push({ text: `${p.coins} coins to open`, tone: p.coinsMet ? 'ok' : 'missing' });
   }
-  return { title: p.name, detail: p.description, progress: null, watered: null, fertilized: null, ready: false, lines, label: 'Region details' };
+  return { title: p.name, detail: p.description, progress: null, watered: null, fertilized: null, ready: false, lines, label: 'Region details', detailExtra: true };
 }

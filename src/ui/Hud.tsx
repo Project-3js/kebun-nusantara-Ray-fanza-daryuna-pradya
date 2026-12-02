@@ -156,7 +156,7 @@ function PlotCard(): ReactElement | null {
   const backpackOpen = useUi(store, (s) => s.backpackOpen);
   if (!card || backpackOpen) return null;
   return (
-    <section className={`panel plot-card${card.ready ? ' is-ready' : ''}${card.lines?.length ? ' plot-card--rich' : ''}`} aria-label={card.label ?? 'Plot details'}>
+    <section className={`panel plot-card${card.ready ? ' is-ready' : ''}${card.detailExtra ? ' plot-card--rich' : ''}`} aria-label={card.label ?? 'Plot details'}>
       <h2 className="plot-card__title">{card.title}</h2>
       <p className="plot-card__detail">{card.detail}</p>
       {card.lines && card.lines.length > 0 && (

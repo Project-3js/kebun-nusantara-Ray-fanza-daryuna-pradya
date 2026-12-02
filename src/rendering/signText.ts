@@ -78,3 +78,23 @@ export function signPanel(texture: THREE.Texture, width: number, height: number,
   }
   return group;
 }
+
+const PLAQUE_FRAME = new THREE.MeshStandardMaterial({ color: '#5e3b22', roughness: 0.9, flatShading: true });
+
+/**
+ * A wooden name plaque: a dark frame with the name and purpose on a light board, facing +z,
+ * centred on its origin. Null where there is no document (unit tests).
+ */
+export function namePlaque(title: string, subtitle: string, width: number, height: number): THREE.Group | null {
+  const texture = signTexture({ title, subtitle, background: '#f4e6c4', ink: '#3f2a18', width: 1024, height: Math.round((1024 * height) / width) });
+  if (!texture) return null;
+  const group = new THREE.Group();
+  group.name = `plaque:${title}`;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, height + 0.08, 0.05), PLAQUE_FRAME);
+  frame.castShadow = true;
+  group.add(frame);
+  const face = signPanel(texture, width, height);
+  face.position.z = 0.027;
+  group.add(face);
+  return group;
+}
