@@ -95,6 +95,7 @@ function EnvChip(): ReactElement {
 function PlacementBar(): ReactElement | null {
   const { store, commands } = useGame();
   const placing = useUi(store, (s) => s.placing);
+  const touch = useUi(store, (s) => s.inputDevice === 'touch');
   if (!placing) return null;
   return (
     <div className={`panel placement${placing.valid ? ' is-valid' : ' is-invalid'}`} role="region" aria-label="Placement">
@@ -102,6 +103,8 @@ function PlacementBar(): ReactElement | null {
         {placing.moving ? 'Moving' : 'Placing'}: {placing.name}
       </p>
       <p className="placement__status">{placing.reason}</p>
+      {/* Shown until the player has put the preview somewhere once. */}
+      {!placing.anchored && <p className="placement__hint">{touch ? 'Tap the ground to put it there, or drag it.' : 'Click the ground to put it there, or walk with it.'}</p>}
       <div className="button-row">
         <button className="btn btn--secondary btn--small" onClick={() => commands.rotatePlacement()} aria-label="Rotate">
           <RotateArrowIcon size={18} /> Turn
@@ -156,9 +159,19 @@ function PlotCard(): ReactElement | null {
   const backpackOpen = useUi(store, (s) => s.backpackOpen);
   if (!card || backpackOpen) return null;
   return (
-    <section className={`panel plot-card${card.ready ? ' is-ready' : ''}`} aria-label="Plot details">
+    <section className={`panel plot-card${card.ready ? ' is-ready' : ''}${card.detailExtra ? ' plot-card--rich' : ''}`} aria-label={card.label ?? 'Plot details'}>
       <h2 className="plot-card__title">{card.title}</h2>
       <p className="plot-card__detail">{card.detail}</p>
+      {card.lines && card.lines.length > 0 && (
+        <ul className="plot-card__lines">
+          {card.lines.map((l) => (
+            <li key={l.text} className={[l.tone ? `is-${l.tone}` : '', l.extra ? 'is-extra' : ''].join(' ').trim() || undefined}>
+              {l.tone === 'ok' ? '✓ ' : l.tone === 'missing' ? '✗ ' : ''}
+              {l.text}
+            </li>
+          ))}
+        </ul>
+      )}
       {card.progress !== null && (
         <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(card.progress * 100)}>
           <div className="progress__fill" style={{ width: `${Math.round(card.progress * 100)}%` }} />
@@ -182,6 +195,8 @@ function Toolbar(): ReactElement {
   const seeds = useUi(store, (s) => s.seedOptions);
   const selectedSeed = useUi(store, (s) => s.selectedSeedCropId);
   const fertilizer = useUi(store, (s) => s.fertilizerCount);
+  const canWater = useUi(store, (s) => s.canWater);
+  const canCapacity = useUi(store, (s) => s.canCapacity);
   const device = useUi(store, (s) => s.inputDevice);
   const [pickerOpen, setPickerOpen] = useState(false);
   const seed = seeds.find((s) => s.cropId === selectedSeed) ?? seeds[0];
@@ -217,7 +232,7 @@ function Toolbar(): ReactElement {
               key={t}
               className={`tool${active ? ' is-on' : ''}`}
               aria-pressed={active}
-              aria-label={t === 'seeds' && seed ? `Seeds: ${seed.name}` : TOOL_LABEL[t]}
+              aria-label={t === 'seeds' && seed ? `Seeds: ${seed.name}` : t === 'can' ? `Water: ${canWater} of ${canCapacity} left` : TOOL_LABEL[t]}
               onClick={() => {
                 if (t === 'seeds' && active) setPickerOpen((o) => !o);
                 else {
@@ -231,6 +246,15 @@ function Toolbar(): ReactElement {
               <span className="tool__label">{t === 'seeds' && seed ? seed.name : TOOL_LABEL[t]}</span>
               {t === 'seeds' && <span className="tool__badge" style={seed ? { background: seed.color } : undefined}>{seed?.quantity ?? 0}</span>}
               {t === 'fertilizer' && <span className="tool__badge tool__badge--soil">{fertilizer}</span>}
+              {t === 'can' && (
+                <>
+                  <span className={`tool__badge tool__badge--water${canWater === 0 ? ' is-empty' : ''}`}>{canWater}</span>
+                  {/* How full the can is, as a thin water line along the bottom of the button. */}
+                  <span className="tool__level" aria-hidden="true">
+                    <span style={{ width: `${canCapacity > 0 ? (canWater / canCapacity) * 100 : 0}%` }} />
+                  </span>
+                </>
+              )}
             </button>
           );
         })}

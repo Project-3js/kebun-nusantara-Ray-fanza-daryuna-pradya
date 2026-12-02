@@ -2,6 +2,31 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.2.0] — 2026-12-02 — v1.2 improvements (branch `feature/v1.2-improvements`, on top of v1.1.0; not yet deployed)
+
+The eight problems investigated in v1.1 (see `docs/DEVELOPMENT_ROADMAP.md`) are fixed, one at a time, each with tests and a visual check. The larger backlog items (other building interiors, villager routines, a guided tutorial, Bahasa Indonesia) are not part of this release.
+
+### Added
+- **Region gate previews and signs:** each gate has a sign with its region's name. Walking up to a gate shows an info card with the region, its crops, what can be gathered there (wood from which trees, fiber, forage) and the level and coin requirements, ticked or crossed against the player's own. On short phone screens the card keeps the name and requirements so it stays clear of the action button; the gate panel lists everything, now including what to gather.
+- **Building name plaques:** the farmhouse, barn, market stall, order board, corn mill, worker hut and sambal kitchen (and its building site) carry a plaque with their name, drawn in the game's typeface. Facing a building shows its purpose in the info card.
+- **Looking up at the sky:** dragging up (mouse or finger) past level tilts the view up into the sky; the camera stays at shoulder height and comes a little closer, so the farmer stays at the bottom of the frame. Ground clamp and the pull-in at buildings still work.
+- **Sun and moon:** the sun rises in the east at 06:00, crosses the sky and sets in the west at 18:00; the moon follows the opposite arc at night among the stars. Both come from the farm clock only, so loading, catching up and sleeping show the right sky. The light (and shadows) follow whichever is up and swing over gently at dusk and dawn; the discs fade behind clouds and rain.
+- **Torches and lanterns light their surroundings at night:** the nearest flames get real (shadowless) lights, 4 on High, 2 on Balanced and 1 on Low quality, fading over as the farmer walks; every flame also has a halo and a soft pool of light on the ground, following slopes. Lights follow a moved torch and go when it is put away. All of it is off by day.
+- **Placing buildings by tap:** while placing or moving, tap (or click) the ground to put the preview there; it stays while the farmer walks. Press on the preview and drag to slide it; a drag elsewhere still turns the camera, two fingers still zoom. Taps more than 25 m from the farmer are refused with a message. The rules are unchanged. On phones the placement bar sits bottom right, clear of the joystick and of the farmer, with a one-line hint until the player has used it.
+- **A working well:** the watering can holds 10 waterings, shown on the Water tool as a number and a water line (red when empty). Each watering by hand uses one; an empty can refuses to water and points to the well, and the Auto tool adds compost first (if any) before asking for water again. At the well, the farmer holds out the can while the bucket goes down and comes up full, with a splash and a gurgle; a full can is left as it is, with a message. Rain and hired workers still water without the can.
+
+### Fixed
+- **Floating objects:** ferns floated 0.35–0.44 m (their fronds started in mid-air); on slopes, rocks, bushes, some trees, stumps and props had a downhill edge in the air. Everything now stands on the lowest ground under its footprint (measured: nothing scattered more than 6 cm above it), and ferns grow from the ground with a small base. Facilities on the flat farm move by less than a centimetre.
+- **The farmer's hat glowed like a lamp at night:** the farmer's own night light hung just above the hat; it now hangs higher.
+- **Tapping into the well's open mouth missed it** (the tap went through to the ground behind); a tap anywhere on the well now counts.
+
+### Save compatibility
+- Schema 7 adds `wateringCan { water }` (0–10, checked on load). Farms from v1.1 (schema 6) and v1.0 (schema 5) load with a full can and everything else unchanged; tested with saves captured from the real v1.1 and v1.0 builds. App version 1.2.0.
+
+### Tests and tools
+- New unit tests for region previews, ground alignment, the camera, the sky, torch lights, pointing at the ground and the watering can; an integration test for the v1.1 → v1.2 migration; end-to-end tests for gate cards (desktop and phone sizes), building purposes, looking up (mouse and touch), a torch at night and noon, placing by click and drag (desktop) and by tap and drag (phone, with the bar's layout at four phone sizes), and the well (desktop and phone).
+- Debug-only hooks for tests and visual checks: a free camera, instance positions, torch light state, the placement preview, world-to-screen positions, turning the camera toward a point, and the well.
+
 ## [1.1.0] — 2026-12-02 — v1.1 “Nature Interaction & Daily Life” (branch `feature/v1.1-nature-interaction`, not yet deployed)
 
 Baseline: tag `v1.0` (app 0.5.2, schema 5). Modules were added one at a time.

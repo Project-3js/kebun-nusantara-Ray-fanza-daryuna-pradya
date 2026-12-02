@@ -161,6 +161,7 @@ export function GatePanel({ view }: { view: Extract<PanelView, { kind: 'gate' }>
         </>
       )}
       <p className="hint">Grows here: {view.crops.join(', ')}.</p>
+      {view.resources.length > 0 && <p className="hint">To gather: {view.resources.join(', ')}.</p>}
     </div>
   );
 }

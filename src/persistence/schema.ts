@@ -20,10 +20,11 @@ import { BACKPACK_LEVELS, STRUCTURES, getStructure } from '../config/structures'
 import type { PlacedStructure } from '../game/state';
 import { validatePlacement } from '../structures/placement';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES } from '../config/nature';
+import { fullCan, isValidCan } from '../farming/wateringCan';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export type SaveSlot = 'main' | 'backup';
 
@@ -99,6 +100,11 @@ export const MIGRATIONS: MigrationTable = {
   4: (d) => ({ ...d, xp: typeof d.xp === 'number' && Number.isFinite(d.xp) && d.xp >= 0 ? convertLegacyXp(d.xp) : d.xp }),
   /** v5 → v6 (v1.1): nature state starts empty; every tree stands and nothing is cleared. */
   5: (d) => ({ ...d, nature: { trees: {}, weeds: {} }, clockOffsetMs: 0 }),
+  /**
+   * v6 → v7 (v1.2): the watering can now holds water. Existing farms get a full can, so
+   * nobody loads into a farm they suddenly cannot water.
+   */
+  6: (d) => ({ ...d, wateringCan: fullCan() }),
 };
 
 /** FNV-1a 32-bit hash, used to detect damaged save payloads. */
@@ -481,6 +487,7 @@ export function validateGameState(input: unknown): Validation<GameState> {
   const offset = input.clockOffsetMs;
   // Sleeping moves time forward a day at most per sleep; ten years is far beyond any real farm.
   if (!Number.isInteger(offset) || (offset as number) < 0 || (offset as number) > 10 * 365 * 24 * 3600_000) errors.push('clock offset is invalid');
+  if (!isValidCan(input.wateringCan)) errors.push('watering can is invalid');
   const stored: Record<string, number> = {};
   if (!isRecord(input.storedStructures)) errors.push('stored structures are invalid');
   else
@@ -545,6 +552,7 @@ export function validateGameState(input: unknown): Validation<GameState> {
       backpackLevel: backpackLevel as number,
       nature,
       clockOffsetMs: offset as number,
+      wateringCan: { water: (input.wateringCan as { water: number }).water },
       selectedTool: tool as ToolId,
       selectedSeedCropId: seed as string | null,
       tutorial,

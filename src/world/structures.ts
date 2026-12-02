@@ -4,6 +4,7 @@ import { mergeParts, paint } from '../rendering/geometry';
 import { createRng } from '../core/rng';
 import type { Collider } from './colliders';
 import { COMPOST_BIN_POS, FENCE, GATE_SIGN, SEED_CRATE_POS, WELL } from './layout';
+import { WellBucket } from './well';
 
 const WOOD = '#8a5a34';
 const WOOD_DARK = '#5e3b22';
@@ -19,7 +20,7 @@ function wellGeometry(): THREE.BufferGeometry {
   for (const sx of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.14, 1.9, 0.14), WOOD_DARK, { position: [sx * 0.9, 0.95, 0] }));
   parts.push(paint(new THREE.CylinderGeometry(0.07, 0.07, 1.9, 6), WOOD, { position: [0, 1.6, 0], rotation: [0, 0, Math.PI / 2] }));
   parts.push(paint(new THREE.ConeGeometry(1.45, 0.75, 4), THATCH, { position: [0, 2.25, 0], rotation: [0, Math.PI / 4, 0] }));
-  parts.push(paint(new THREE.CylinderGeometry(0.17, 0.13, 0.28, 7), WOOD, { position: [0.25, 1.15, 0] }));
+  // The bucket and its rope move, so they are separate (see well.ts).
   return mergeParts(parts);
 }
 
@@ -110,6 +111,8 @@ export interface StructureSet {
   cameraOccluders: THREE.Object3D[];
   seedCrate: THREE.Mesh;
   compostBin: THREE.Mesh;
+  well: THREE.Mesh;
+  wellBucket: WellBucket;
 }
 
 export function buildStructures(cache: AssetCache): StructureSet {
@@ -127,7 +130,15 @@ export function buildStructures(cache: AssetCache): StructureSet {
     return mesh;
   };
 
-  place('prop:well', wellGeometry, WELL.x, WELL.z, 0.4);
+  const well = place('prop:well', wellGeometry, WELL.x, WELL.z, 0.4);
+  const wellBucket = new WellBucket(mat);
+  well.add(wellBucket.group);
+  // The well is open at the top: a tap into its mouth would pass through to the ground behind.
+  // An invisible solid stand-in makes a tap anywhere on the well count.
+  const wellPick = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.6, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  wellPick.name = 'well-pick';
+  wellPick.position.y = 1.3;
+  well.add(wellPick);
   const seedCrate = place('prop:seed-crate', seedCrateGeometry, SEED_CRATE_POS.x, SEED_CRATE_POS.z, 0.25);
   const compostBin = place('prop:compost-bin', compostBinGeometry, COMPOST_BIN_POS.x, COMPOST_BIN_POS.z, -0.1);
   place('prop:gate-sign', gateSignGeometry, GATE_SIGN.x, GATE_SIGN.z, 0.9);
@@ -146,5 +157,5 @@ export function buildStructures(cache: AssetCache): StructureSet {
   ];
 
   // The farmhouse is built separately (farmhouse.ts): it can be walked into.
-  return { group, colliders, cameraOccluders: [], seedCrate, compostBin };
+  return { group, colliders, cameraOccluders: [], seedCrate, compostBin, well, wellBucket };
 }

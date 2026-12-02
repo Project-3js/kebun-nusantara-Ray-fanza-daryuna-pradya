@@ -3,6 +3,7 @@ import { STARTING_COINS, WAREHOUSE_LEVELS } from '../config/economy';
 import { BACKPACK_CAPACITY, PLAYER, STARTER_KIT, plotLayout } from '../config/gameConfig';
 import { BUILDINGS, type ItemAmount } from '../config/production';
 import type { Plot, ToolId } from '../farming/farming';
+import { fullCan, type WateringCan } from '../farming/wateringCan';
 import { applyDeltas, createContainer, type Container } from '../inventory/inventory';
 import { createTutorialState, type TutorialState } from '../tutorial/tutorial';
 
@@ -159,6 +160,8 @@ export interface GameState {
   nature: NatureState;
   /** How far this farm’s clock runs ahead of the device clock, from sleeping (v1.1). */
   clockOffsetMs: number;
+  /** Water left in the farmer's watering can, filled at the well (v1.2). */
+  wateringCan: WateringCan;
   selectedTool: ToolId;
   selectedSeedCropId: string | null;
   tutorial: TutorialState;
@@ -217,6 +220,7 @@ export function createNewGameState(now: number): GameState {
     backpackLevel: 1,
     nature: { trees: {}, weeds: {} },
     clockOffsetMs: 0,
+    wateringCan: fullCan(),
     selectedTool: 'auto',
     selectedSeedCropId: 'corn',
     tutorial: createTutorialState(),

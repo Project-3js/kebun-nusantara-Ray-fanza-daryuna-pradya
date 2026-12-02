@@ -6,9 +6,11 @@ import { getItem } from '../config/items';
 import { REGION_AREAS } from '../config/worldMap';
 import { createRng } from '../core/rng';
 import { mergeParts, paint } from '../rendering/geometry';
+import { signPanel, signTexture } from '../rendering/signText';
+import { getRegion } from '../config/regions';
 import { sparkleGeometry, sparkleMaterial } from '../rendering/markers';
 import type { Collider } from './colliders';
-import { terrainHeight } from './terrain';
+import { groundUnder, terrainHeight } from './terrain';
 
 /** Region gates, hidden discoveries and forage patches. */
 
@@ -22,7 +24,7 @@ function gatePostsGeometry(): THREE.BufferGeometry {
     paint(new THREE.CylinderGeometry(0.2, 0.24, 3.2, 6), WOOD_DARK, { position: [-3.9, 1.6, 0] }),
     paint(new THREE.CylinderGeometry(0.2, 0.24, 3.2, 6), WOOD_DARK, { position: [3.9, 1.6, 0] }),
     paint(new THREE.BoxGeometry(8.6, 0.26, 0.3), WOOD, { position: [0, 3.15, 0] }),
-    paint(new THREE.BoxGeometry(2.6, 0.7, 0.1), '#f2e3bc', { position: [0, 2.6, 0.16] }),
+    paint(new THREE.BoxGeometry(3.9, 0.86, 0.1), '#f2e3bc', { position: [0, 2.58, 0.16] }),
     paint(new THREE.ConeGeometry(0.5, 0.4, 4), '#8c5a30', { position: [-3.9, 3.45, 0], rotation: [0, Math.PI / 4, 0] }),
     paint(new THREE.ConeGeometry(0.5, 0.4, 4), '#8c5a30', { position: [3.9, 3.45, 0], rotation: [0, Math.PI / 4, 0] }),
   ]);
@@ -144,7 +146,8 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
     const cx = (r.gate.ax + r.gate.bx) / 2;
     const cz = (r.gate.az + r.gate.bz) / 2;
     const root = new THREE.Group();
-    root.position.set(cx, terrainHeight(cx, cz), cz);
+    // Both posts stand on the ground: take the lower of the two post spots.
+    root.position.set(cx, Math.min(terrainHeight(r.gate.ax, r.gate.az), terrainHeight(r.gate.bx, r.gate.bz), terrainHeight(cx, cz)), cz);
     root.rotation.y = Math.atan2(r.gate.bz - r.gate.az, r.gate.bx - r.gate.ax) * -1;
     const posts = new THREE.Mesh(cache.geometry('gate:posts', gatePostsGeometry), mat);
     const closed = new THREE.Mesh(cache.geometry('gate:closed', () => gatePanel(false)), mat);
@@ -155,6 +158,17 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
       root.add(m);
     }
     open.visible = false;
+    // The region's name on the gate's board, readable from both sides.
+    const text = signTexture({ title: getRegion(r.id)?.name ?? '', background: '#f2e3bc', ink: '#4a3220', width: 1024, height: 210 });
+    if (text) {
+      const sign = signPanel(text, 3.8, 0.78);
+      sign.position.set(0, 2.58, 0.215);
+      root.add(sign);
+      const back = signPanel(text, 3.8, 0.78);
+      back.position.set(0, 2.58, 0.105);
+      back.rotation.y = Math.PI;
+      root.add(back);
+    }
     group.add(root);
     pickables.push(root);
     gateLeaves.set(r.id, { closed, open });
@@ -164,7 +178,7 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
   const sparkleMat = cache.material('sparkle', sparkleMaterial);
   for (const d of DISCOVERIES) {
     const root = new THREE.Group();
-    root.position.set(d.x, terrainHeight(d.x, d.z), d.z);
+    root.position.set(d.x, groundUnder(d.x, d.z, 1), d.z);
     root.rotation.y = createRng(d.id.length * 13)() * Math.PI * 2;
     const mesh = new THREE.Mesh(cache.geometry(`discovery:${d.prop}`, () => propGeometry(d.prop)), mat);
     mesh.castShadow = true;
@@ -183,7 +197,7 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
   for (const f of FORAGE_SPOTS) {
     const color = getItem(f.itemId)?.color ?? '#ffffff';
     const root = new THREE.Group();
-    root.position.set(f.x, terrainHeight(f.x, f.z), f.z);
+    root.position.set(f.x, groundUnder(f.x, f.z, 0.8), f.z);
     const full = new THREE.Mesh(cache.geometry(`forage:${color}:full`, () => foragePatch(color, true)), mat);
     const empty = new THREE.Mesh(cache.geometry(`forage:${color}:empty`, () => foragePatch(color, false)), mat);
     for (const m of [full, empty]) {

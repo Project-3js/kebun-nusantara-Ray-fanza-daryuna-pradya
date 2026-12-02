@@ -35,6 +35,21 @@ function fenceRing(parts: THREE.BufferGeometry[], w: number, d: number, h: numbe
   }
 }
 
+/**
+ * Where the flame sits on a structure that gives light (model coordinates, before the
+ * structure's turn), and how much it flickers. Matches the glow parts below.
+ */
+export function lightAnchor(kind: string): { x: number; y: number; z: number; flicker: number } | null {
+  switch (kind) {
+    case 'torch':
+      return { x: 0, y: 2.16, z: 0, flicker: 1 };
+    case 'lantern':
+      return { x: 0.5, y: 1.75, z: 0, flicker: 0.25 };
+    default:
+      return null;
+  }
+}
+
 export function structureGeometry(kind: string, w: number, d: number): { body: THREE.BufferGeometry; glow: THREE.BufferGeometry | null } {
   const rng = createRng(kind.length * 389);
   const parts: THREE.BufferGeometry[] = [];

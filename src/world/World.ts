@@ -3,7 +3,8 @@ import type { AssetCache } from '../assets/AssetCache';
 import type { RegionId } from '../config/crops';
 import type { Collider, Point2 } from './colliders';
 import { buildFacilities, type FacilitySet } from './facilities';
-import { COMPOST_BIN_POS, SEED_CRATE_POS } from './layout';
+import { COMPOST_BIN_POS, SEED_CRATE_POS, WELL } from './layout';
+import type { WellBucket } from './well';
 import { NpcManager } from './npcs';
 import { buildRegionProps, type RegionPropSet } from './regionProps';
 import { buildStructures } from './structures';
@@ -15,7 +16,7 @@ import { constrainToWorld } from './walkable';
 import { freeze } from '../rendering/adaptiveResolution';
 
 export interface PropTarget {
-  id: 'seed-crate' | 'compost-bin';
+  id: 'seed-crate' | 'compost-bin' | 'well';
   x: number;
   z: number;
   mesh: THREE.Object3D;
@@ -29,6 +30,8 @@ export class World {
   private readonly fixedOccluders: THREE.Object3D[];
   private occluderCache: { from: readonly THREE.Object3D[]; list: THREE.Object3D[] } | null = null;
   readonly props: PropTarget[];
+  /** The well's bucket, which goes down for water when the can is filled. */
+  readonly wellBucket: WellBucket;
   readonly facilities: FacilitySet;
   readonly regionProps: RegionPropSet;
   readonly npcs: NpcManager;
@@ -66,7 +69,10 @@ export class World {
     this.props = [
       { id: 'seed-crate', x: SEED_CRATE_POS.x, z: SEED_CRATE_POS.z, mesh: structures.seedCrate },
       { id: 'compost-bin', x: COMPOST_BIN_POS.x, z: COMPOST_BIN_POS.z, mesh: structures.compostBin },
+      // v1.2: the well fills the watering can.
+      { id: 'well', x: WELL.x, z: WELL.z, mesh: structures.well },
     ];
+    this.wellBucket = structures.wellBucket;
   }
 
   /** Colliders in effect now: everything solid plus the gates of locked regions. */
@@ -133,6 +139,7 @@ export class World {
     }
     this.facilities.update(time, dt);
     this.farmhouse.update(dt);
+    this.wellBucket.update(dt);
     this.regionProps.update(time);
     this.water.position.y = -0.62 + Math.sin(time * 0.8) * 0.02;
   }

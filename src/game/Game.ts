@@ -46,7 +46,7 @@ import type { EconomyResult } from '../economy/ledgerState';
 import { moveItems, storeHarvest, upgradeWarehouse } from '../economy/warehouse';
 import { getBuilding, getRecipe } from '../config/production';
 import { buildPanelView, facilityActivity, facilityCard, facilityPrompt, itemsView } from './economyView';
-import { claimableCount, gateView, journalView, mainQuestView, npcView } from './worldView';
+import { claimableCount, gateView, journalView, mainQuestView, npcView, regionPreview, type RegionPreview } from './worldView';
 import type { RegionId } from '../config/crops';
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
 import { getNpc, NPCS } from '../config/npcs';
@@ -68,7 +68,9 @@ import { RainEffect } from '../rendering/RainEffect';
 import { AdaptiveResolution } from '../rendering/adaptiveResolution';
 import { getStructure } from '../config/structures';
 import { centreOf, footprint, moveStructure, placeStructure, storeStructure, validatePlacement, type Rotation } from '../structures/placement';
+import { cellForCentre, grabsPreview, groundOnRay, PLACE_REACH, withinReach } from '../structures/placementPointer';
 import { StructureRenderer } from '../world/StructureRenderer';
+import { LIGHT_BUDGET } from '../world/torchLights';
 import { buildMenuView, structureView } from './buildView';
 import { upgradeBackpack } from '../economy/warehouse';
 import { wateredByRain } from '../farming/farming';
@@ -79,6 +81,7 @@ import { canSleep, sleepPlan } from '../sleep/sleep';
 import { bedCentre, bedLyingPose, bedSideSpot, farmhouseFloorAt, isOnFarmhouse } from '../world/farmhouse';
 import { overlaps } from '../world/colliders';
 import { isReady as plotIsReady } from '../farming/farming';
+import { CAN_CAPACITY, fillCan, pourWater } from '../farming/wateringCan';
 import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/trees';
 import { IMPACT_SECONDS, startHold, stepHold, type ChopHold } from '../nature/chopHold';
 import { NatureRenderer } from '../world/NatureRenderer';
@@ -194,7 +197,25 @@ export class Game implements GameCommands {
   /** Last synced structure layout; null forces the first sync (trees need it even with no structures). */
   private structureKey: string | null = null;
   /** Placement mode: what is being placed (or moved) and where the preview is. */
-  private placing: { kind: string; moveId: string | null; gx: number; gz: number; rot: Rotation; valid: boolean; reason: string } | null = null;
+  /**
+   * The building being placed or moved. Without an anchor the preview stays in front of the
+   * farmer; a tap, click or drag on the ground anchors it there (`anchor` is its centre).
+   * `checked` is the rule check for the current cell (the farmer's own spot is checked every frame).
+   */
+  private placing: {
+    kind: string;
+    moveId: string | null;
+    gx: number;
+    gz: number;
+    rot: Rotation;
+    valid: boolean;
+    reason: string;
+    anchor: { x: number; z: number } | null;
+    checked: { ok: boolean; reason: string } | null;
+  } | null = null;
+  /** While the preview is dragged: its centre minus the ground point under the finger. */
+  private grabOffset: { x: number; z: number } | null = null;
+  private readonly pointerRay = new THREE.Raycaster();
   /**
    * The open panel, gameplay input pauses while one is: a facility id, 'journal',
    * 'gate:<region>' or 'npc:<id>'.
@@ -217,6 +238,8 @@ export class Game implements GameCommands {
   private queuedInteract = false;
   /** Going to bed, sleeping and getting up again, or null. */
   private sleepSeq: { stage: 'walk' | 'turn' | 'lie' | 'asleep' | 'wake' | 'getup'; t: number; before: { ready: number; products: number }; started: boolean } | null = null;
+  /** Diagnostics only: a fixed camera for visual checks, or null for the normal camera. */
+  private debugView: { from: [number, number, number]; to: [number, number, number] } | null = null;
   /** Chopping in progress while the interact control is held, or null. */
   private chop: ChopHold | null = null;
   private chopSwingSeq = 0;
@@ -297,10 +320,11 @@ export class Game implements GameCommands {
     this.camera = new CameraRig(1);
     this.applySettings();
     this.input = new InputManager(this.renderer.canvas);
+    this.input.grab = (ndc) => this.grabPlacement(ndc);
     this.input.onDeviceChange = (device) => this.store.patch({ inputDevice: device });
 
     this.adaptive = new AdaptiveResolution(Math.min(0.75, quality.pixelRatio), quality.pixelRatio);
-    this.structures = new StructureRenderer(this.cache);
+    this.structures = new StructureRenderer(this.cache, LIGHT_BUDGET[quality.name]);
     this.renderer.scene.add(this.structures.group);
     this.nature = new NatureRenderer(this.cache);
     this.renderer.scene.add(this.nature.group);
@@ -415,7 +439,7 @@ export class Game implements GameCommands {
     }
     this.rain.update(dt, this.camera.camera.position, this.envRaining);
     this.world.updateDetail(this.player.position.x, this.player.position.z);
-    this.structures.update(dt, this.elapsed, this.night);
+    this.structures.update(dt, this.elapsed, this.night, this.player.position);
     this.nature.update(dt, this.elapsed);
     this.world.npcs.update(dt, { x: this.player.position.x, z: this.player.position.z }, this.world.colliders, this.world.bounds, this.night > 0.6);
     for (const t of this.npcTargets) {
@@ -447,6 +471,13 @@ export class Game implements GameCommands {
     this.plots.animate(this.elapsed);
     this.world.update(this.elapsed, dt);
     this.renderer.followSun(this.player.position);
+    if (this.debugView) {
+      // Diagnostics only: a free camera for visual checks (see exposeDiagnostics).
+      const cam = this.camera.camera;
+      cam.position.set(...this.debugView.from);
+      cam.lookAt(...this.debugView.to);
+      cam.updateMatrixWorld();
+    }
     this.renderer.render(this.camera.camera);
 
     if (this.mode === 'playing' || this.mode === 'paused') {
@@ -523,7 +554,8 @@ export class Game implements GameCommands {
     s.player = { x: this.player.position.x, z: this.player.position.z, facing: this.player.facing };
     this.updateHouseView();
 
-    if (input.tap) {
+    // While placing, taps and drags on the ground move the preview instead (below).
+    if (input.tap && !this.placing) {
       const outcome = this.interaction.handleTap(input.tap, this.camera.camera, this.player.position.x, this.player.position.z);
       if (outcome.type === 'confirm') this.interact();
     }
@@ -533,6 +565,8 @@ export class Game implements GameCommands {
     this.plots.setFocus(focus?.kind === 'plot' ? focus.id : null);
 
     if (this.placing) {
+      if (input.drag) this.dragPlacement(input.drag);
+      else if (input.tap) this.tapPlacement(input.tap);
       this.updatePlacement();
       if (input.interact) this.confirmPlacement();
     } else if (input.interact) this.interact();
@@ -583,12 +617,13 @@ export class Game implements GameCommands {
       if (r.ok) this.player.playAction('harvest');
       this.claimWith(r, [{ type: 'forage', spotId: id }]);
     } else if (target.kind === 'seed-crate' || target.kind === 'compost-bin') this.interactProp(target.kind);
+    else if (target.kind === 'well') this.interactWell();
     this.publishHud(this.clock.now());
   }
 
   private actionContext(now: number): ActionContext {
     const s = this.state!;
-    return { now, backpack: s.backpack, selectedSeedCropId: s.selectedSeedCropId };
+    return { now, backpack: s.backpack, selectedSeedCropId: s.selectedSeedCropId, canWater: s.wateringCan.water };
   }
 
   private interactPlot(plotId: string): void {
@@ -618,6 +653,12 @@ export class Game implements GameCommands {
     }
     s.plots = s.plots.map((p, i) => (i === index ? result.plot : p));
     s.backpack = result.backpack;
+    if (plan.action === 'water') {
+      // performAction refused an empty can above, so there is water to pour.
+      const poured = pourWater(s.wateringCan);
+      if (poured.ok) s.wateringCan = poured.can;
+      if (s.wateringCan.water === 0) this.toast('That was the last of the water. Fill the can at the well near the farmhouse.', 'info');
+    }
     s.stats[STAT_KEY[plan.action]] += 1;
     this.player.setTool(TOOL_VISUAL[plan.tool ?? 'auto']);
     this.player.playAction(ACTION_ANIMATION[plan.action]);
@@ -652,6 +693,25 @@ export class Game implements GameCommands {
     this.player.playAction('use');
     this.toast(result.message, 'success');
     if (kind === 'compost-bin') this.progress([{ type: 'compost' }]);
+    this.markDirty(true);
+  }
+
+  /** Fills the watering can at the well: the bucket goes down, the farmer holds out the can. */
+  private interactWell(): void {
+    const s = this.state!;
+    // One bucket at a time.
+    if (this.world.wellBucket.busy) return;
+    const result = fillCan(s.wateringCan);
+    if (!result.ok) {
+      this.toast(result.message, 'info');
+      return;
+    }
+    s.wateringCan = result.can;
+    this.player.setTool('can');
+    this.player.playAction('fill');
+    this.world.wellBucket.draw();
+    this.audio?.playEffect('fill');
+    this.toast(result.message, 'success');
     this.markDirty(true);
   }
 
@@ -1003,10 +1063,45 @@ export class Game implements GameCommands {
     }
     if (!enabled) return;
     (window as unknown as { __kebunDebug?: unknown }).__kebunDebug = {
-      camera: () => ({ yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom }),
+      camera: () => {
+        const dir = this.camera.camera.getWorldDirection(new THREE.Vector3());
+        return { yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom, lookY: dir.y, y: this.camera.camera.position.y };
+      },
       player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, facing: this.player.facing, pose: this.player.visualPose() }),
       house: () => ({ open: this.world.farmhouse.isOpen, level: this.interaction.level }),
+      view: (from: [number, number, number] | null, to?: [number, number, number]) => {
+        this.debugView = from && to ? { from, to } : null;
+      },
+      /** Positions of the first few instances of a scattered kind (e.g. 'veg:fern'). */
+      instances: (name: string, count = 5) => {
+        const out: Array<[number, number, number]> = [];
+        this.world.root.traverse((o) => {
+          if (!(o instanceof THREE.InstancedMesh) || o.name !== name) return;
+          const m = new THREE.Matrix4();
+          for (let i = 0; i < Math.min(count, o.count); i++) {
+            o.getMatrixAt(i, m);
+            out.push([m.elements[12]!, m.elements[13]!, m.elements[14]!]);
+          }
+        });
+        return out;
+      },
       advanceTime: (ms: number) => this.advanceGameTime(ms),
+      /** The building preview while placing: its cell, whether it may go there, and whether it was put somewhere. */
+      placing: () => (this.placing ? { gx: this.placing.gx, gz: this.placing.gz, rot: this.placing.rot, valid: this.placing.valid, reason: this.placing.reason, anchored: this.placing.anchor !== null } : null),
+      /** Where a point of the world is on the page (CSS pixels), and the ground height there. */
+      toScreen: (x: number, z: number, lift = 0) => {
+        const v = new THREE.Vector3(x, this.world.heightAt(x, z) + lift, z).project(this.camera.camera);
+        const r = this.renderer.canvas.getBoundingClientRect();
+        return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+      },
+      /** Turns the camera (not the farmer) to look from the farmer towards a point, so it is on screen. */
+      lookToward: (x: number, z: number) => {
+        this.camera.yaw = Math.atan2(-(x - this.player.position.x), -(z - this.player.position.z));
+      },
+      /** The watering can and the well's bucket. */
+      well: () => ({ water: this.state?.wateringCan.water ?? null, busy: this.world.wellBucket.busy, depth: this.world.wellBucket.depth, full: this.world.wellBucket.full, pose: this.player.visualPose() }),
+      /** The real torch lights: which flame each one is on and how bright it is now. */
+      lights: () => ({ budget: this.structures.lights.budget, sources: this.structures.lightSources.map((s) => s.id), lights: this.structures.lights.state() }),
     };
   }
 
@@ -1422,27 +1517,84 @@ export class Game implements GameCommands {
     this.input.setInteractHeld(control, held);
   }
 
-  /** Puts the preview a few metres in front of the farmer, snapped to the grid. */
+  /**
+   * Snaps the preview to the grid: centred on its anchor when the player has put it somewhere,
+   * otherwise a few metres in front of the farmer. The rules are checked when the cell or the
+   * turn changes; whether the farmer stands in the way is checked every frame (they may walk
+   * into an anchored preview).
+   */
   private updatePlacement(): void {
     const p = this.placing;
     if (!p || !this.state) return;
     const def = getStructure(p.kind)!;
-    const quarter = p.rot % 2 === 1;
-    const w = quarter ? def.d : def.w;
-    const d = quarter ? def.w : def.d;
+    const { w, d } = this.placingSize(p.kind, p.rot);
     const ahead = 1.6 + Math.max(w, d) / 2;
-    const cx = this.player.position.x + Math.sin(this.player.facing) * ahead;
-    const cz = this.player.position.z + Math.cos(this.player.facing) * ahead;
-    const gx = Math.round(cx - w / 2);
-    const gz = Math.round(cz - d / 2);
-    if (gx !== p.gx || gz !== p.gz || p.reason === '') {
+    const cx = p.anchor ? p.anchor.x : this.player.position.x + Math.sin(this.player.facing) * ahead;
+    const cz = p.anchor ? p.anchor.z : this.player.position.z + Math.cos(this.player.facing) * ahead;
+    const { gx, gz } = cellForCentre(cx, cz, w, d);
+    let checked = p.checked;
+    if (gx !== p.gx || gz !== p.gz || !checked) {
       const check = validatePlacement(this.state, p.kind, gx, gz, p.rot, { ...(p.moveId ? { ignoreId: p.moveId } : {}), extraCircles: [...this.world.treesNear(cx, cz, 8), ...treeObstacles(this.state), ...weedObstacles(this.state, this.clock.now())] });
-      // The farmer must not end up inside what they place.
-      const rect = footprint(def, gx, gz, p.rot);
-      const onPlayer = !def.walkable && this.player.position.x > rect.minX - 0.4 && this.player.position.x < rect.maxX + 0.4 && this.player.position.z > rect.minZ - 0.4 && this.player.position.z < rect.maxZ + 0.4;
-      this.placing = { ...p, gx, gz, valid: check.ok && !onPlayer, reason: check.ok ? (onPlayer ? 'Step back a little.' : 'Ready to place') : check.reason };
+      checked = check.ok ? { ok: true, reason: 'Ready to place' } : { ok: false, reason: check.reason };
     }
-    this.structures.setGhost({ kind: p.kind, gx: this.placing!.gx, gz: this.placing!.gz, rot: p.rot, valid: this.placing!.valid });
+    // The farmer must not end up inside what they place.
+    const rect = footprint(def, gx, gz, p.rot);
+    const onPlayer = !def.walkable && this.player.position.x > rect.minX - 0.4 && this.player.position.x < rect.maxX + 0.4 && this.player.position.z > rect.minZ - 0.4 && this.player.position.z < rect.maxZ + 0.4;
+    const valid = checked.ok && !onPlayer;
+    const reason = checked.ok && onPlayer ? 'Step back a little.' : checked.reason;
+    if (gx !== p.gx || gz !== p.gz || valid !== p.valid || reason !== p.reason || checked !== p.checked) {
+      this.placing = { ...p, gx, gz, valid, reason, checked };
+      if (valid !== p.valid || reason !== p.reason) this.publishHud(this.clock.now());
+    }
+    this.structures.setGhost({ kind: p.kind, gx, gz, rot: p.rot, valid });
+  }
+
+  /** The footprint's width and depth as turned. */
+  private placingSize(kind: string, rot: Rotation): { w: number; d: number } {
+    const def = getStructure(kind)!;
+    return rot % 2 === 1 ? { w: def.d, d: def.w } : { w: def.w, d: def.d };
+  }
+
+  /** Where a point on the screen (normalized device coordinates) meets the ground. */
+  private groundAtScreen(ndc: { x: number; y: number }): { x: number; z: number } | null {
+    this.pointerRay.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), this.camera.camera);
+    const { origin, direction } = this.pointerRay.ray;
+    return groundOnRay(origin, direction, (x, z) => this.world.heightAt(x, z));
+  }
+
+  /** A press on (or right around) the preview grabs it, so dragging moves it. */
+  private grabPlacement(ndc: { x: number; y: number }): boolean {
+    this.grabOffset = null;
+    const p = this.placing;
+    if (!p || !Number.isFinite(p.gx)) return false;
+    const ground = this.groundAtScreen(ndc);
+    if (!ground) return false;
+    const rect = footprint(getStructure(p.kind)!, p.gx, p.gz, p.rot);
+    if (!grabsPreview(ground.x, ground.z, rect)) return false;
+    const centre = centreOf(rect);
+    this.grabOffset = { x: centre.x - ground.x, z: centre.z - ground.z };
+    return true;
+  }
+
+  /** Dragging the preview: it follows the finger over the ground, up to the farmer's reach. */
+  private dragPlacement(ndc: { x: number; y: number }): void {
+    const p = this.placing;
+    const ground = this.groundAtScreen(ndc);
+    if (!p || !ground || !this.grabOffset) return;
+    const anchor = withinReach(ground.x + this.grabOffset.x, ground.z + this.grabOffset.z, this.player.position);
+    this.placing = { ...p, anchor };
+  }
+
+  /** A tap or click on the ground puts the preview there. */
+  private tapPlacement(ndc: { x: number; y: number }): void {
+    const p = this.placing;
+    const ground = this.groundAtScreen(ndc);
+    if (!p || !ground) return;
+    if (Math.hypot(ground.x - this.player.position.x, ground.z - this.player.position.z) > PLACE_REACH) {
+      this.toast('Too far from the farmer. Tap closer, or walk there first.', 'warning');
+      return;
+    }
+    this.placing = { ...p, anchor: { x: ground.x, z: ground.z } };
   }
 
   openBuildMenu(): void {
@@ -1453,7 +1605,7 @@ export class Game implements GameCommands {
   startPlacement(kind: string): void {
     if (!this.state || !getStructure(kind)) return;
     this.closePanel();
-    this.placing = { kind, moveId: null, gx: Number.NaN, gz: Number.NaN, rot: 0, valid: false, reason: '' };
+    this.placing = { kind, moveId: null, gx: Number.NaN, gz: Number.NaN, rot: 0, valid: false, reason: '', anchor: null, checked: null };
     this.updatePlacement();
     this.publishHud(this.clock.now());
   }
@@ -1462,14 +1614,14 @@ export class Game implements GameCommands {
     const s = this.state?.structures.find((x) => x.id === structureId);
     if (!s) return;
     this.closePanel();
-    this.placing = { kind: s.kind, moveId: s.id, gx: Number.NaN, gz: Number.NaN, rot: s.rot, valid: false, reason: '' };
+    this.placing = { kind: s.kind, moveId: s.id, gx: Number.NaN, gz: Number.NaN, rot: s.rot, valid: false, reason: '', anchor: null, checked: null };
     this.updatePlacement();
     this.publishHud(this.clock.now());
   }
 
   rotatePlacement(): void {
     if (!this.placing) return;
-    this.placing = { ...this.placing, rot: ((this.placing.rot + 1) % 4) as Rotation, reason: '' };
+    this.placing = { ...this.placing, rot: ((this.placing.rot + 1) % 4) as Rotation, checked: null };
     this.updatePlacement();
     this.publishHud(this.clock.now());
   }
@@ -1574,6 +1726,7 @@ export class Game implements GameCommands {
       const region = getRegion(focus.id.slice(5) as RegionId);
       const open = s.regions.includes(focus.id.slice(5) as RegionId);
       prompt = { label: open ? `Road to the ${region?.name}` : `Gate to the ${region?.name}`, tool: null, enabled: true };
+      plotCard = gateCard(regionPreview(s, focus.id.slice(5) as RegionId));
     } else if (focus?.kind === 'tree') {
       const tree = getNatureTree(focus.id.slice('tree:'.length));
       const status = tree ? treeStatus(s, tree.id, now) : { kind: 'absent' as const };
@@ -1604,6 +1757,12 @@ export class Game implements GameCommands {
       const f = FORAGE_SPOTS.find((x) => `forage:${x.id}` === focus.id);
       const wait = f ? forageReadyIn(s, f.id, now) : 0;
       prompt = wait > 0 ? { label: f?.name ?? 'Forage', tool: null, enabled: false, reason: `Ripe again in ${formatDuration(wait)}.` } : { label: `Forage ${f?.name.toLowerCase() ?? ''}`, tool: null, enabled: true };
+    } else if (focus?.kind === 'well') {
+      const water = s.wateringCan.water;
+      prompt =
+        water < CAN_CAPACITY
+          ? { label: `Fill the watering can (${water}/${CAN_CAPACITY})`, tool: 'can', enabled: true }
+          : { label: 'Well', tool: null, enabled: false, reason: `Your watering can is full (${water}/${CAN_CAPACITY}).` };
     } else if (focus?.kind === 'compost-bin') {
       const c = compostCandidate(s.backpack);
       prompt = c
@@ -1624,6 +1783,8 @@ export class Game implements GameCommands {
       selectedSeedCropId: s.selectedSeedCropId,
       seedOptions,
       fertilizerCount: countItem(s.backpack, FERTILIZER_ITEM_ID),
+      canWater: s.wateringCan.water,
+      canCapacity: CAN_CAPACITY,
       prompt,
       plotCard,
       backpack,
@@ -1636,7 +1797,7 @@ export class Game implements GameCommands {
       tracker: mainQuestView(s),
       journalBadge: claimableCount(s),
       env: this.envView(now),
-      placing: this.placing ? { name: getStructure(this.placing.kind)?.name ?? '', valid: this.placing.valid, reason: this.placing.reason, moving: this.placing.moveId !== null } : null,
+      placing: this.placing ? { name: getStructure(this.placing.kind)?.name ?? '', valid: this.placing.valid, reason: this.placing.reason, moving: this.placing.moveId !== null, anchored: this.placing.anchor !== null } : null,
       panel: this.panel ? this.panelView(s, this.panel, now) : null,
       // Nothing else competes for attention while a facility panel is open.
       ...(this.panel ? { prompt: null, plotCard: null } : {}),
@@ -1921,6 +2082,8 @@ export class Game implements GameCommands {
       const isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
       const q = resolveQuality(this.settings.graphicsQuality, isTouch, window.devicePixelRatio || 1);
       if (q.name !== this.renderer.profile.name) {
+        // Fewer real torch lights on lower quality (the material rebuild below covers the change).
+        if (this.structures) this.structures.lights.setBudget(LIGHT_BUDGET[q.name]);
         this.renderer.applyQuality(q);
         const w = Math.max(1, this.container.clientWidth);
         const h = Math.max(1, this.container.clientHeight);
@@ -1928,4 +2091,21 @@ export class Game implements GameCommands {
       }
     }
   }
+}
+
+/** A list for a small card: the first few, then how many more. */
+function shortList(items: readonly string[], max = 4): string {
+  return items.length <= max ? items.join(', ') : `${items.slice(0, max).join(', ')} +${items.length - max} more`;
+}
+
+/** What lies behind a region gate, shown as soon as the gate is in focus. */
+function gateCard(p: RegionPreview): PlotCardView {
+  const lines: NonNullable<PlotCardView['lines']> = [{ text: `Crops: ${shortList(p.crops)}`, extra: true }];
+  if (p.resources.length > 0) lines.push({ text: `Gather: ${shortList(p.resources, 3)}`, extra: true });
+  if (p.unlocked) lines.push({ text: 'Open: walk on through', tone: 'ok' });
+  else {
+    lines.push({ text: `Level ${p.level} needed (you: ${p.playerLevel})`, tone: p.levelMet ? 'ok' : 'missing' });
+    lines.push({ text: `${p.coins} coins to open`, tone: p.coinsMet ? 'ok' : 'missing' });
+  }
+  return { title: p.name, detail: p.description, progress: null, watered: null, fertilized: null, ready: false, lines, label: 'Region details', detailExtra: true };
 }

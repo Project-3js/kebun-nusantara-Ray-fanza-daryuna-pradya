@@ -9,6 +9,8 @@ test('market: sell harvest for coins and buy seeds, saved immediately', async ({
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: [{ itemId: 'corn', quantity: 12 }] });
   await expect(page.locator('.prompt')).toContainText('Visit the market');
+  // The building's card says what it is for.
+  await expect(page.getByRole('region', { name: 'Building details' })).toContainText('Sell harvest · buy seeds');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Market stall' });
   await expect(dialog).toBeVisible();

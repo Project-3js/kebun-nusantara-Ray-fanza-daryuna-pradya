@@ -6,7 +6,7 @@ import type { Collider } from './colliders';
 import { REGION_AREAS } from '../config/worldMap';
 import { GATE_SIGN, POND, isReserved } from './layout';
 import { DECOR_CLEARANCE, NATURE_TREES, WEED_PATCHES } from '../config/nature';
-import { terrainHeight } from './terrain';
+import { groundUnder } from './terrain';
 
 /** Coconut palm with a gently curved trunk and drooping fronds. */
 function palmGeometry(): THREE.BufferGeometry {
@@ -211,9 +211,11 @@ function fernGeometry(): THREE.BufferGeometry {
     for (let v = 0; v < p.count; v++) p.setY(v, p.getY(v) - Math.pow(p.getZ(v), 2) * 0.35);
     leaf.rotateX(-0.6);
     leaf.rotateY(a);
-    leaf.translate(0, 0.35, 0);
+    // Fronds grow from the ground (they used to start 0.35 m up, leaving the fern floating).
+    leaf.translate(0, 0.06, 0);
     parts.push(leaf);
   }
+  parts.push(paint(new THREE.IcosahedronGeometry(0.13, 0), '#35702f', { position: [0, 0.05, 0], scale: [1, 0.6, 1] }, 0.1, rng));
   return mergeParts(parts);
 }
 
@@ -306,7 +308,7 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
   };
 
   let parent: THREE.Group = group;
-  const instanced = (key: string, build: () => THREE.BufferGeometry, spots: Spot[], opts: { scale: [number, number]; castShadow: boolean; colors?: string[]; collider?: number; sway?: number }): void => {
+  const instanced = (key: string, build: () => THREE.BufferGeometry, spots: Spot[], opts: { scale: [number, number]; castShadow: boolean; colors?: string[]; collider?: number; sway?: number; foot?: number }): void => {
     // v1.1: keep interactive tree spots clear without changing where anything else grows.
     spots = spots.filter((p) => !NATURE_TREES.some((t) => Math.hypot(p.x - t.x, p.z - t.z) < DECOR_CLEARANCE) && !WEED_PATCHES.some((w) => Math.hypot(p.x - w.x, p.z - w.z) < DECOR_CLEARANCE));
     if (spots.length === 0) return;
@@ -323,7 +325,7 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
     spots.forEach((spot, i) => {
       const scale = randomRange(rng, opts.scale[0], opts.scale[1]);
       q.setFromEuler(new THREE.Euler(0, rng() * Math.PI * 2, 0));
-      m.compose(new THREE.Vector3(spot.x, terrainHeight(spot.x, spot.z) - 0.05, spot.z), q, s.set(scale, scale, scale));
+      m.compose(new THREE.Vector3(spot.x, groundUnder(spot.x, spot.z, (opts.foot ?? 0.2) * scale) - 0.05, spot.z), q, s.set(scale, scale, scale));
       mesh.setMatrixAt(i, m);
       base.push(m.clone());
       phase.push(rng() * Math.PI * 2);
@@ -350,12 +352,13 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
   }
   instanced('veg:banana', bananaGeometry, bananaGroves, { scale: [0.85, 1.15], castShadow: true, collider: 0.3, sway: 0.035 });
 
-  instanced('veg:bamboo', bambooGeometry, scatter(Math.round(9 * density) + 3, 30, 52, 1.6, 2), { scale: [0.9, 1.2], castShadow: true, collider: 0.7, sway: 0.015 });
+  instanced('veg:bamboo', bambooGeometry, scatter(Math.round(9 * density) + 3, 30, 52, 1.6, 2), { scale: [0.9, 1.2], castShadow: true, collider: 0.7, sway: 0.015, foot: 0.35 });
 
   instanced('veg:bush', bushGeometry, scatter(Math.round(70 * density), 9, 60, 0.8, 0.3), {
     scale: [0.7, 1.4],
     castShadow: true,
     colors: ['#4c8f3a', '#3f7f34', '#5a9c44', '#6aa64b'],
+    foot: 0.45,
   });
 
   // Hibiscus-like flowering shrubs; each petal colour is its own baked variant.
@@ -365,7 +368,7 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
     instanced(`veg:flower:${petal}`, () => flowerGeometry(petal), flowerSpots.filter((_, j) => j % petals.length === i), { scale: [0.8, 1.3], castShadow: false });
   });
 
-  instanced('veg:rock', rockGeometry, scatter(Math.round(26 * density) + 4, 10, 62, 0.7, 0.5), { scale: [0.6, 1.6], castShadow: true, collider: 0.45 });
+  instanced('veg:rock', rockGeometry, scatter(Math.round(26 * density) + 4, 10, 62, 0.7, 0.5), { scale: [0.6, 1.6], castShadow: true, collider: 0.45, foot: 0.6 });
 
   instanced('veg:grass', grassGeometry, scatter(Math.round(420 * density), 7, 66, 0, 0), {
     scale: [0.8, 1.5],
@@ -394,15 +397,15 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
           if (free(jx, z, 0, 0.2)) rows.push({ x: jx, z });
         }
       }
-      instanced('veg:tea', teaBushGeometry, rows, { scale: [0.9, 1.1], castShadow: true });
+      instanced('veg:tea', teaBushGeometry, rows, { scale: [0.9, 1.1], castShadow: true, foot: 0.4 });
       instanced('veg:cemara', cemaraGeometry, scatter(Math.round(24 * density) + 6, 0, 0, 1.4, 1, { ...around, spread: r.radius + 8 }), { scale: [0.9, 1.3], castShadow: true, collider: 0.35 });
     } else if (r.id === 'spice-garden') {
-      instanced('veg:canopy', canopyTreeGeometry, scatter(Math.round(18 * density) + 6, 0, 0, 2.4, 1, around), { scale: [0.85, 1.25], castShadow: true, collider: 0.5, sway: 0.01 });
-      instanced('veg:fern', fernGeometry, scatter(Math.round(70 * density), 0, 0, 0.5, 0.2, around), { scale: [0.8, 1.4], castShadow: false });
+      instanced('veg:canopy', canopyTreeGeometry, scatter(Math.round(18 * density) + 6, 0, 0, 2.4, 1, around), { scale: [0.85, 1.25], castShadow: true, collider: 0.5, sway: 0.01, foot: 0.3 });
+      instanced('veg:fern', fernGeometry, scatter(Math.round(70 * density), 0, 0, 0.5, 0.2, around), { scale: [0.8, 1.4], castShadow: false, foot: 0.3 });
     } else {
       instanced('veg:fruit-orange', () => fruitTreeGeometry('#f2a33a'), scatter(Math.round(12 * density) + 4, 0, 0, 2.2, 1, around), { scale: [0.85, 1.15], castShadow: true, collider: 0.4, sway: 0.012 });
       instanced('veg:fruit-red', () => fruitTreeGeometry('#d0302a'), scatter(Math.round(12 * density) + 4, 0, 0, 2.2, 1, around), { scale: [0.85, 1.15], castShadow: true, collider: 0.4, sway: 0.012 });
-      instanced('veg:salak', salakClumpGeometry, scatter(Math.round(20 * density), 0, 0, 1.0, 0.5, around), { scale: [0.8, 1.2], castShadow: true });
+      instanced('veg:salak', salakClumpGeometry, scatter(Math.round(20 * density), 0, 0, 1.0, 0.5, around), { scale: [0.8, 1.2], castShadow: true, foot: 0.4 });
     }
   }
 
@@ -425,7 +428,7 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
     return spots;
   };
   instanced('veg:hill-palm', palmGeometry, hillSpots(Math.round(40 * density) + 10, 1.4), { scale: [0.9, 1.3], castShadow: true, sway: 0.02 });
-  instanced('veg:hill-canopy', canopyTreeGeometry, hillSpots(Math.round(26 * density) + 8, 2.4), { scale: [0.8, 1.2], castShadow: true });
+  instanced('veg:hill-canopy', canopyTreeGeometry, hillSpots(Math.round(26 * density) + 8, 2.4), { scale: [0.8, 1.2], castShadow: true, foot: 0.3 });
 
   const backdrop = new THREE.Mesh(cache.geometry('veg:backdrop', backdropGeometry), mat);
   backdrop.name = 'backdrop';
