@@ -39,6 +39,7 @@ export const STRUCTURES: readonly StructureDefinition[] = [
   // v1.1: built with wood from the woodlot.
   { id: 'log-bench', name: 'Log bench', localName: 'Bangku kayu', category: 'decoration', cost: 10, unlockLevel: 1, w: 2, d: 1, materials: [{ itemId: 'wood', quantity: 4 }] },
   { id: 'wood-fence', name: 'Wooden fence', localName: 'Pagar kayu', category: 'path', cost: 2, unlockLevel: 1, w: 2, d: 1, materials: [{ itemId: 'wood', quantity: 2 }] },
+  { id: 'scarecrow', name: 'Scarecrow', localName: 'Orang-orangan sawah', category: 'decoration', cost: 5, unlockLevel: 1, w: 1, d: 1, materials: [{ itemId: 'fiber', quantity: 3 }, { itemId: 'wood', quantity: 1 }] },
 ];
 
 export function getStructure(id: string): StructureDefinition | undefined {

@@ -6,7 +6,7 @@ import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, HammerIcon, JournalIcon, 
 import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
 
-const TOOL_LABEL: Record<ToolId, string> = { auto: 'Auto', hoe: 'Hoe', seeds: 'Seeds', can: 'Water', fertilizer: 'Compost', axe: 'Axe' };
+const TOOL_LABEL: Record<ToolId, string> = { auto: 'Auto', hoe: 'Hoe', seeds: 'Seeds', can: 'Water', fertilizer: 'Compost', axe: 'Axe', sickle: 'Sickle' };
 
 function TopBar(): ReactElement {
   const { store, commands } = useGame();

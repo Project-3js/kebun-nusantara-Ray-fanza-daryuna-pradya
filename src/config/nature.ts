@@ -70,3 +70,56 @@ export const TREE_CLEARANCE = 2.2;
 
 /** Radius around each interactive tree kept free of decorative plants, so groves read clearly. */
 export const DECOR_CLEARANCE = 4.5;
+
+// ---------------------------------------------------------------- weeds (module 2)
+
+export type WeedSpeciesId = 'alang-alang' | 'semak';
+
+export interface WeedSpecies {
+  id: WeedSpeciesId;
+  name: string;
+  localName: string;
+  /** What clearing gives, all at once (or nothing if it doesn’t fit). */
+  rewards: ReadonlyArray<{ itemId: string; quantity: number }>;
+  /** Time for a cleared patch to grow back. */
+  regrowMs: number;
+}
+
+export const WEED_SPECIES: Readonly<Record<WeedSpeciesId, WeedSpecies>> = {
+  'alang-alang': { id: 'alang-alang', name: 'Cogon grass', localName: 'Alang-alang', rewards: [{ itemId: 'fiber', quantity: 2 }], regrowMs: 45 * 60_000 },
+  semak: { id: 'semak', name: 'Wild scrub', localName: 'Semak liar', rewards: [{ itemId: 'fiber', quantity: 1 }, { itemId: 'fertilizer', quantity: 1 }], regrowMs: 60 * 60_000 },
+};
+
+export interface WeedPatch {
+  id: string;
+  species: WeedSpeciesId;
+  region: RegionId;
+  x: number;
+  z: number;
+}
+
+/** Clearable weed patches. Short decorative grass is scenery and never clearable. */
+export const WEED_PATCHES: readonly WeedPatch[] = [
+  { id: 'meadow-1', species: 'alang-alang', region: 'tropical-lowland', x: -12, z: -21 },
+  { id: 'meadow-2', species: 'alang-alang', region: 'tropical-lowland', x: -6, z: -24 },
+  { id: 'meadow-3', species: 'semak', region: 'tropical-lowland', x: 0, z: -21 },
+  { id: 'meadow-4', species: 'alang-alang', region: 'tropical-lowland', x: 6, z: -24 },
+  { id: 'meadow-5', species: 'semak', region: 'tropical-lowland', x: 12, z: -21 },
+  { id: 'east-1', species: 'alang-alang', region: 'tropical-lowland', x: 21, z: -6 },
+  { id: 'east-2', species: 'semak', region: 'tropical-lowland', x: 24, z: 0 },
+  { id: 'west-1', species: 'alang-alang', region: 'tropical-lowland', x: -27, z: -9 },
+  { id: 'west-2', species: 'semak', region: 'tropical-lowland', x: -27, z: 3 },
+  { id: 'highland-weed-1', species: 'alang-alang', region: 'highland-plantation', x: -4, z: -124 },
+  { id: 'highland-weed-2', species: 'semak', region: 'highland-plantation', x: 14, z: -106 },
+  { id: 'spice-weed-1', species: 'semak', region: 'spice-garden', x: -106, z: -10 },
+  { id: 'spice-weed-2', species: 'alang-alang', region: 'spice-garden', x: -103, z: 20 },
+  { id: 'orchard-weed-1', species: 'alang-alang', region: 'fruit-orchard', x: 110, z: -10 },
+  { id: 'orchard-weed-2', species: 'semak', region: 'fruit-orchard', x: 122, z: 5 },
+];
+
+export function getWeedPatch(id: string): WeedPatch | undefined {
+  return WEED_PATCHES.find((w) => w.id === id);
+}
+
+/** A standing patch blocks building within this radius; clearing it frees the ground. */
+export const WEED_CLEARANCE = 1.3;

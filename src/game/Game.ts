@@ -72,7 +72,8 @@ import { StructureRenderer } from '../world/StructureRenderer';
 import { buildMenuView, structureView } from './buildView';
 import { upgradeBackpack } from '../economy/warehouse';
 import { wateredByRain } from '../farming/farming';
-import { NATURE_TREES, TREE_SPECIES, getNatureTree } from '../config/nature';
+import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES, getNatureTree, getWeedPatch } from '../config/nature';
+import { clearWeed, weedObstacles, weedStatus } from '../nature/weeds';
 import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/trees';
 import { NatureRenderer } from '../world/NatureRenderer';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
@@ -138,7 +139,7 @@ export interface GameCommands {
   importSave(text: string): Promise<boolean>;
 }
 
-const TOOL_VISUAL: Record<ToolId, ToolVisual> = { auto: 'none', hoe: 'hoe', seeds: 'seeds', can: 'can', fertilizer: 'fertilizer', axe: 'axe' };
+const TOOL_VISUAL: Record<ToolId, ToolVisual> = { auto: 'none', hoe: 'hoe', seeds: 'seeds', can: 'can', fertilizer: 'fertilizer', axe: 'axe', sickle: 'sickle' };
 const ACTION_ANIMATION: Record<FarmAction, ActionAnimation> = { till: 'till', plant: 'plant', water: 'water', fertilize: 'fertilize', harvest: 'harvest' };
 const TUTORIAL_EVENT: Record<FarmAction, TutorialEvent | null> = { till: 'tilled', plant: 'planted', water: 'watered', fertilize: null, harvest: 'harvested' };
 const STAT_KEY: Record<FarmAction, keyof GameState['stats']> = { till: 'tilled', plant: 'planted', water: 'watered', fertilize: 'fertilized', harvest: 'harvested' };
@@ -535,6 +536,7 @@ export class Game implements GameCommands {
     if (target.kind === 'plot') this.interactPlot(target.id);
     else if (target.kind === 'facility' || target.kind === 'gate' || target.kind === 'npc' || target.kind === 'structure') this.openPanel(target.id);
     else if (target.kind === 'tree') this.interactTree(target.id.slice('tree:'.length));
+    else if (target.kind === 'weed') this.interactWeed(target.id.slice('weed:'.length));
     else if (target.kind === 'discovery') this.claimWith(discover(this.state, target.id.slice('discovery:'.length)), [{ type: 'discover', spotId: target.id }]);
     else if (target.kind === 'forage') {
       const id = target.id.slice('forage:'.length);
@@ -1054,6 +1056,12 @@ export class Game implements GameCommands {
     const key = state.structures.map((s) => `${s.id}:${s.gx}:${s.gz}:${s.rot}`).join('|');
     if (key === this.structureKey) return;
     this.structureKey = key;
+    this.rebuildTargets(state);
+  }
+
+  /** Placed structures, present trees and standing weed patches are interaction targets. */
+  private rebuildTargets(state: GameState): void {
+    const now = this.clock.now();
     const targets: InteractionTarget[] = state.structures.map((s) => {
       const def = getStructure(s.kind)!;
       const c = centreOf(footprint(def, s.gx, s.gz, s.rot));
@@ -1063,11 +1071,37 @@ export class Game implements GameCommands {
     // Trees are targets too, except any that an older building now stands on.
     const trees = NATURE_TREES.filter((t) => !treeBlocked(state, t));
     for (const t of trees) targets.push({ id: `tree:${t.id}`, kind: 'tree' as const, x: t.x, z: t.z, reach: t.species === 'beringin' ? 2.8 : 2.2 });
+    for (const w of WEED_PATCHES) if (weedStatus(state, w.id, now).kind === 'grown') targets.push({ id: `weed:${w.id}`, kind: 'weed' as const, x: w.x, z: w.z, reach: 1.9 });
     this.interaction.setDynamic(targets, [...this.structures.pickables, ...this.nature.pickables]);
   }
 
   private syncNature(state: GameState, now: number): void {
-    if (this.nature.sync(state, now)) this.world.setExtraColliders(this.nature.colliders, 'nature');
+    if (!this.nature.sync(state, now)) return;
+    this.world.setExtraColliders(this.nature.colliders, 'nature');
+    // Patches that were cleared or grew back join or leave the interaction targets.
+    if (this.structureKey !== null) this.rebuildTargets(state);
+  }
+
+  /** Clears a weed patch with the sickle. The weed logic checks everything. */
+  private interactWeed(id: string): void {
+    if (!this.state) return;
+    this.syncTime();
+    const now = this.clock.now();
+    if (weedStatus(this.state, id, now).kind !== 'grown') return;
+    this.setTool('sickle');
+    this.player.playAction('clear');
+    const result = clearWeed(this.state, id, now);
+    if (!result.ok) {
+      this.toast(result.message, 'warning');
+      return;
+    }
+    this.state = result.state;
+    this.toast(result.message, 'success');
+    this.audio?.playEffect('harvest');
+    this.progress([{ type: 'clear', patchId: id }]);
+    this.markDirty(true);
+    this.syncNature(this.state, now);
+    this.publishHud(now);
   }
 
   /** Chops a tree or picks up wood left at its stump. The tree logic checks everything. */
@@ -1113,7 +1147,7 @@ export class Game implements GameCommands {
     const gx = Math.round(cx - w / 2);
     const gz = Math.round(cz - d / 2);
     if (gx !== p.gx || gz !== p.gz || p.reason === '') {
-      const check = validatePlacement(this.state, p.kind, gx, gz, p.rot, { ...(p.moveId ? { ignoreId: p.moveId } : {}), extraCircles: [...this.world.treesNear(cx, cz, 8), ...treeObstacles(this.state)] });
+      const check = validatePlacement(this.state, p.kind, gx, gz, p.rot, { ...(p.moveId ? { ignoreId: p.moveId } : {}), extraCircles: [...this.world.treesNear(cx, cz, 8), ...treeObstacles(this.state), ...weedObstacles(this.state, this.clock.now())] });
       // The farmer must not end up inside what they place.
       const rect = footprint(def, gx, gz, p.rot);
       const onPlayer = !def.walkable && this.player.position.x > rect.minX - 0.4 && this.player.position.x < rect.maxX + 0.4 && this.player.position.z > rect.minZ - 0.4 && this.player.position.z < rect.maxZ + 0.4;
@@ -1158,7 +1192,7 @@ export class Game implements GameCommands {
       this.toast(p.reason, 'warning');
       return;
     }
-    const options = { extraCircles: [...this.world.treesNear(p.gx, p.gz, 10), ...treeObstacles(this.state)] };
+    const options = { extraCircles: [...this.world.treesNear(p.gx, p.gz, 10), ...treeObstacles(this.state), ...weedObstacles(this.state, this.clock.now())] };
     const result = p.moveId ? moveStructure(this.state, p.moveId, p.gx, p.gz, p.rot, options) : placeStructure(this.state, p.kind, p.gx, p.gz, p.rot, options);
     if (!result.ok) {
       this.toast(result.message, 'warning');
@@ -1259,6 +1293,9 @@ export class Game implements GameCommands {
       else if (status.kind === 'stump' && status.logs > 0) prompt = { label: `Pick up ${status.logs} wood`, tool: null, enabled: true };
       else if (status.kind === 'stump') prompt = { label: `${name[0]!.toUpperCase()}${name.slice(1)} stump`, tool: null, enabled: false, reason: `Grows back in ${formatDuration(status.regrowInMs)}.` };
       else if (status.kind === 'protected') prompt = { label: `${tree ? TREE_SPECIES[tree.species].name : 'Tree'} (protected)`, tool: null, enabled: false, reason: status.note };
+    } else if (focus?.kind === 'weed') {
+      const patch = getWeedPatch(focus.id.slice('weed:'.length));
+      if (patch) prompt = { label: `Clear ${WEED_SPECIES[patch.species].localName.toLowerCase()}`, tool: 'sickle', enabled: true };
     } else if (focus?.kind === 'structure') {
       const placed = s.structures.find((x) => `structure:${x.id}` === focus.id);
       const def = placed ? getStructure(placed.kind) : undefined;

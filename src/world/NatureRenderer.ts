@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { AssetCache } from '../assets/AssetCache';
-import { NATURE_TREES, type TreeSpeciesId } from '../config/nature';
+import { NATURE_TREES, WEED_PATCHES, type TreeSpeciesId, type WeedSpeciesId } from '../config/nature';
+import { weedStatus } from '../nature/weeds';
 import { createRng } from '../core/rng';
 import type { GameState } from '../game/state';
 import { treeStatus } from '../nature/trees';
@@ -65,6 +66,28 @@ function logsGeometry(): THREE.BufferGeometry {
   return mergeParts(parts);
 }
 
+function weedGeometry(species: WeedSpeciesId): THREE.BufferGeometry {
+  const rng = createRng(species.length * 557);
+  const parts: THREE.BufferGeometry[] = [];
+  if (species === 'alang-alang') {
+    // Tall, pale blades with fluffy white seed heads: clearly not lawn grass.
+    for (let i = 0; i < 16; i++) {
+      const a = rng() * Math.PI * 2;
+      const r = rng() * 0.55;
+      const h = 0.9 + rng() * 0.5;
+      const blade = paint(new THREE.ConeGeometry(0.04, h, 3), i % 3 ? '#9fb86a' : '#b9c97e', { position: [Math.cos(a) * r, h / 2, Math.sin(a) * r], rotation: [(rng() - 0.5) * 0.4, 0, (rng() - 0.5) * 0.4] }, 0.08, rng);
+      parts.push(blade);
+      if (i % 3 === 0) parts.push(paint(new THREE.CapsuleGeometry(0.05, 0.22, 2, 5), '#f4f1e6', { position: [Math.cos(a) * r, h + 0.12, Math.sin(a) * r] }));
+    }
+  } else {
+    // Low, tangled scrub with small yellow flowers.
+    for (let i = 0; i < 5; i++) parts.push(paint(new THREE.IcosahedronGeometry(0.38, 0), i % 2 ? '#5b8a3a' : '#6e9a44', { position: [(rng() - 0.5) * 0.9, 0.3 + rng() * 0.15, (rng() - 0.5) * 0.9], scale: [1.1, 0.75, 1.1] }, 0.14, rng));
+    for (let i = 0; i < 9; i++) parts.push(paint(new THREE.IcosahedronGeometry(0.06, 0), '#f2c94c', { position: [(rng() - 0.5) * 1.0, 0.5 + rng() * 0.2, (rng() - 0.5) * 1.0] }));
+    for (let i = 0; i < 5; i++) parts.push(paint(new THREE.CylinderGeometry(0.015, 0.02, 0.7, 3), '#6a5a3a', { position: [(rng() - 0.5) * 0.8, 0.35, (rng() - 0.5) * 0.8], rotation: [(rng() - 0.5) * 1.2, 0, (rng() - 0.5) * 1.2] }));
+  }
+  return mergeParts(parts);
+}
+
 interface TreeView {
   root: THREE.Group;
   tree: THREE.Mesh;
@@ -76,6 +99,7 @@ interface TreeView {
 export class NatureRenderer {
   readonly group = new THREE.Group();
   private readonly views = new Map<string, TreeView>();
+  private readonly weeds = new Map<string, THREE.Group>();
   private colliderList: Collider[] = [];
   private key = '';
 
@@ -101,10 +125,21 @@ export class NatureRenderer {
       this.group.add(root);
       this.views.set(t.id, { root, tree, stump, logs, shake: 0 });
     }
+    for (const w of WEED_PATCHES) {
+      const root = new THREE.Group();
+      root.position.set(w.x, terrainHeight(w.x, w.z), w.z);
+      root.rotation.y = createRng(w.id.length * 29 + Math.round(w.z))() * Math.PI * 2;
+      root.userData.targetId = `weed:${w.id}`;
+      const mesh = new THREE.Mesh(cache.geometry(`nature:weed:${w.species}`, () => weedGeometry(w.species)), cache.lowPoly);
+      mesh.castShadow = true;
+      root.add(mesh);
+      this.group.add(root);
+      this.weeds.set(w.id, root);
+    }
   }
 
   get pickables(): THREE.Object3D[] {
-    return [...this.views.values()].map((v) => v.root);
+    return [...this.views.values()].map((v) => v.root).concat([...this.weeds.values()]);
   }
 
   get colliders(): readonly Collider[] {
@@ -126,6 +161,11 @@ export class NatureRenderer {
       parts.push(`${t.id}:${s.kind}:${s.kind === 'stump' ? s.logs : ''}`);
       if (s.kind === 'absent') continue;
       colliders.push({ kind: 'circle', x: t.x, z: t.z, r: t.species === 'beringin' ? 1.3 : standing ? 0.45 : 0.35 });
+    }
+    for (const w of WEED_PATCHES) {
+      const grown = weedStatus(state, w.id, now).kind === 'grown';
+      this.weeds.get(w.id)!.visible = grown;
+      parts.push(`${w.id}:${grown ? 'g' : 'c'}`);
     }
     const key = parts.join('|');
     if (key === this.key) return false;

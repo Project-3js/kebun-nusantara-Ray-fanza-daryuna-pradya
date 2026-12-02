@@ -16,6 +16,14 @@ Baseline: tag `v1.0` (app 0.5.2, schema 5). Modules are added one at a time.
 - XP: 1 per chop, 6 for felling.
 - Save schema 6 (nature state), with migration tested on a real save written by v1.0.
 
+### Module 2: Grass and weed clearing
+- **Clearable weed patches**: alang-alang (cogon grass: tall pale blades with fluffy white seed heads; gives 2 fiber) and semak liar (wild scrub with small yellow flowers; gives 1 fiber and 1 compost). Nine in a meadow just south and east of the farm, two in each outer region. Short decorative grass is scenery and never clearable.
+- **Sickle** as tool 7 (key 7, toolbar, model, low sweeping swing); clearing takes up the sickle automatically. One swing clears a patch.
+- Rewards are given all at once, or not at all if the backpack can’t hold them; a cleared patch can’t be cleared again until it grows back (45 or 60 minutes). Cleared ground stays cleared after a reload.
+- A standing patch blocks building on its spot; clearing it frees the ground (all other placement rules still apply).
+- **Fiber** (serat) is a new material (barn, market at 2 coins) and builds a **scarecrow** (orang-orangan sawah) with wood.
+- XP: 2 per patch cleared. Decorative plants near patches are no longer drawn, so patches read clearly (seeded layout of everything else unchanged).
+
 ### Groundwork for Module 3 (sleeping)
 - Each farm’s clock can run ahead of the device clock by a saved, forward-only offset (`clockOffsetMs`, schema 6). Game time is the device clock plus the offset and still never goes backwards; switching farms re-bases the clock. A single routine moves farm time forward and runs the normal catch-up (workers, production, animals, orders, daily tasks); crops, weather and daylight follow from the clock.
 - End-to-end tests now skip time through the game’s own clock (in play, behind the debug flag; or in the save, for time passing while closed) instead of shifting the browser’s clock. Three tests that shifted the browser clock had failed intermittently late in long runs; with this change the full suite passes and runs about 25% faster. The workers test still uses a real device-clock jump.

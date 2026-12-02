@@ -19,7 +19,7 @@ import { levelForXp } from '../progression/progression';
 import { BACKPACK_LEVELS, STRUCTURES, getStructure } from '../config/structures';
 import type { PlacedStructure } from '../game/state';
 import { validatePlacement } from '../structures/placement';
-import { NATURE_TREES, TREE_SPECIES } from '../config/nature';
+import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES } from '../config/nature';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
@@ -426,9 +426,15 @@ function validateNature(v: unknown, errors: string[]): NatureState | null {
     }
     trees[id] = { hits, felledAt: raw.felledAt as number | null, logs };
   }
-  // Weed patches arrive with module 2; until then there are none to record.
-  if (Object.keys(v.weeds).length > 0) errors.push('weed patches are invalid');
-  return { trees, weeds: {} };
+  const weeds: Record<string, { clearedAt: number }> = {};
+  for (const [id, raw] of Object.entries(v.weeds)) {
+    if (!WEED_PATCHES.some((w) => w.id === id) || !isRecord(raw) || !isTimestamp(raw.clearedAt)) {
+      errors.push(`weed patch ${id} is invalid`);
+      continue;
+    }
+    weeds[id] = { clearedAt: raw.clearedAt };
+  }
+  return { trees, weeds };
 }
 
 /**

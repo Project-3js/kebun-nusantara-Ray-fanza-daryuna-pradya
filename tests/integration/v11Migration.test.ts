@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TREE_SPECIES } from '../../src/config/nature';
 import { chopTree, treeStatus } from '../../src/nature/trees';
+import { clearWeed, weedStatus } from '../../src/nature/weeds';
 import { SaveManager } from '../../src/persistence/SaveManager';
 import { SCHEMA_VERSION, type SaveRecord } from '../../src/persistence/schema';
 
@@ -29,7 +30,7 @@ describe('v1.0 → v1.1', () => {
     m.close();
   });
 
-  it('keeps chopping progress, stumps and waiting wood across save and reload', async () => {
+  it('keeps chopping progress, stumps and cleared weeds across save and reload', async () => {
     const factory = new IDBFactory();
     const m = new SaveManager({ factory, dbName: 'trees' });
     await m.writeRecord({ ...V10, slot: 'main' });
@@ -42,7 +43,9 @@ describe('v1.0 → v1.1', () => {
       if (!r.ok) throw new Error(r.message);
       s = r.state;
     }
-    const partial = chopTree(s, 'woodlot-2', now);
+    const chopped = chopTree(s, 'woodlot-2', now);
+    if (!chopped.ok) throw new Error(chopped.message);
+    const partial = clearWeed(chopped.state, 'meadow-4', now);
     if (!partial.ok) throw new Error(partial.message);
     await m.save(partial.state, now);
     const again = await m.load();
@@ -50,6 +53,8 @@ describe('v1.0 → v1.1', () => {
     if (again.status !== 'ok') throw new Error('reload failed');
     expect(treeStatus(again.state, 'woodlot-1', now)).toMatchObject({ kind: 'stump' });
     expect(treeStatus(again.state, 'woodlot-2', now)).toEqual({ kind: 'standing', hits: 1, total: TREE_SPECIES.sengon.hits });
+    expect(weedStatus(again.state, 'meadow-4', now)).toMatchObject({ kind: 'cleared' });
+    expect(clearWeed(again.state, 'meadow-4', now).ok).toBe(false);
     expect(again.state).toEqual(partial.state);
   });
 });

@@ -55,6 +55,7 @@ for (const p of PRODUCTS) items.push({ ...p, kind: 'product', stackSize: 30, buy
 items.push({ id: FERTILIZER_ITEM_ID, name: 'Compost', kind: 'supply', stackSize: 30, color: '#6e4a2c', sellPrice: 3, buyPrice: 10 });
 // v1.1 natural materials
 items.push({ id: WOOD_ITEM_ID, name: 'Wood', localName: 'Kayu', kind: 'material', stackSize: 50, color: '#9a6b3c', sellPrice: 4, buyPrice: 0 });
+items.push({ id: 'fiber', name: 'Fiber', localName: 'Serat', kind: 'material', stackSize: 50, color: '#c8c07a', sellPrice: 2, buyPrice: 0 });
 
 export const ITEMS: readonly ItemDefinition[] = items;
 const ITEM_INDEX = new Map(ITEMS.map((i) => [i.id, i]));
