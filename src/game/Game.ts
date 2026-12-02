@@ -1012,7 +1012,10 @@ export class Game implements GameCommands {
     }
     if (!enabled) return;
     (window as unknown as { __kebunDebug?: unknown }).__kebunDebug = {
-      camera: () => ({ yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom }),
+      camera: () => {
+        const dir = this.camera.camera.getWorldDirection(new THREE.Vector3());
+        return { yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom, lookY: dir.y, y: this.camera.camera.position.y };
+      },
       player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, facing: this.player.facing, pose: this.player.visualPose() }),
       house: () => ({ open: this.world.farmhouse.isOpen, level: this.interaction.level }),
       view: (from: [number, number, number] | null, to?: [number, number, number]) => {
