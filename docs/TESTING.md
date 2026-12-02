@@ -83,7 +83,7 @@ npm run test:e2e      # Playwright, against the production build
 | desktop | Feed hens, close the game, return four minutes later, collect two eggs |
 | mobile-landscape | Build menu and placement bar by tap; action button hidden while placing |
 | desktop and mobile-landscape (dark mode) | Journal: unfinished tasks locked and visibly distinct, forced taps pay nothing, five instant taps on a finished task pay once, Claimed and coins persist after reload |
-| mobile-landscape | Panels scroll with real one-finger drags (raw touch events): Backpack, Journal, Market Stall, Corn Mill, Order Board; headers fixed and on screen; buttons at the bottom work; camera and farmer unchanged |
+| mobile-landscape | Panels scroll with real one-finger drags (raw touch events): Backpack, Journal, Market Stall, Corn Mill, Order Board; headers fixed and on screen; buttons at the bottom work; camera and farmer unchanged; a toast over an open panel doesn’t take its taps (v1.1) |
 | desktop | Mouse wheel scrolls a long panel without zooming the camera; a fitting panel has no scrollbar |
 | desktop | Keyboard focus stays put in a live-updating panel; gameplay keys work right after closing a panel (five rounds) |
 | desktop | Offline: after one visit, offline reload opens the game, starts a farm, tills and saves |
@@ -120,6 +120,8 @@ This project pins oxlint 1.93.0. In some environments it picks a terse output fo
 ## Writing stable end-to-end tests
 
 Under software rendering frames are slow, so a test must wait for the state it needs before acting: for play to resume after Continue (the toolbar is visible), and for a panel to close before pressing gameplay keys. On a phone viewport, dialogs scroll; bring an element into view before a forced click. Three tests were tightened this way in 0.5.1 after intermittent failures; the game itself was verified to accept keys immediately after resuming.
+
+Wait for a panel’s opening animation to finish before tapping inside it. If a tap is held up (for example by something covering the target), Playwright retries after scrolling the target into view, which can leave a scrolling list a few pixels down; in v1.1 this failed the journal scrolling test once on GitHub’s runner (list 6 px down, exactly the Daily tab’s offset), and never locally.
 
 ## Latest results (2026-12-02, v1.1.0 on `feature/v1.1-nature-interaction`)
 

@@ -1181,6 +1181,12 @@ input[type='range'] {
   animation: rise 180ms ease-out;
 }
 
+/* Up to three toasts can stack far enough down to cover a panel's tabs on a short phone
+   screen. While a panel is open they stay readable but let taps through to the panel. */
+.hud:has(.scrim, .backpack) .toast {
+  pointer-events: none;
+}
+
 .toast--success {
   border-left-color: var(--kunyit);
 }
