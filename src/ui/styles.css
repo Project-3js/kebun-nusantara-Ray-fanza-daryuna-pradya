@@ -2193,6 +2193,39 @@ input[type='range'] {
   color: var(--ink-soft);
 }
 
+.placement__hint {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+/* On touch screens the bar sits bottom right (the action button is hidden while placing), clear
+   of the joystick and of the farmer in the middle of the view, where the preview usually is. */
+.hud--touch .placement {
+  left: auto;
+  right: 12px;
+  bottom: 12px;
+  transform: none;
+  width: min(340px, calc(50% - 20px));
+}
+
+@media (max-height: 460px) {
+  .hud--touch .placement {
+    padding: 8px 12px;
+  }
+
+  .hud--touch .placement__title {
+    font-size: 14px;
+  }
+
+  .hud--touch .placement__status {
+    font-size: 12.5px;
+  }
+
+  .hud--touch .placement .button-row {
+    margin-top: 6px;
+  }
+}
+
 .placement.is-invalid .placement__status {
   color: var(--cabai);
   font-weight: 700;

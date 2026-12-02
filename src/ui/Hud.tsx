@@ -95,6 +95,7 @@ function EnvChip(): ReactElement {
 function PlacementBar(): ReactElement | null {
   const { store, commands } = useGame();
   const placing = useUi(store, (s) => s.placing);
+  const touch = useUi(store, (s) => s.inputDevice === 'touch');
   if (!placing) return null;
   return (
     <div className={`panel placement${placing.valid ? ' is-valid' : ' is-invalid'}`} role="region" aria-label="Placement">
@@ -102,6 +103,8 @@ function PlacementBar(): ReactElement | null {
         {placing.moving ? 'Moving' : 'Placing'}: {placing.name}
       </p>
       <p className="placement__status">{placing.reason}</p>
+      {/* Shown until the player has put the preview somewhere once. */}
+      {!placing.anchored && <p className="placement__hint">{touch ? 'Tap the ground to put it there, or drag it.' : 'Click the ground to put it there, or walk with it.'}</p>}
       <div className="button-row">
         <button className="btn btn--secondary btn--small" onClick={() => commands.rotatePlacement()} aria-label="Rotate">
           <RotateArrowIcon size={18} /> Turn

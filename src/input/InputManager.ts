@@ -16,6 +16,8 @@ export interface InputFrame {
   interactHeld: boolean;
   /** A short tap or click on the game view, in normalized device coordinates. */
   tap: { x: number; y: number } | null;
+  /** Where a grabbed object (the building preview) was dragged to this frame, in normalized device coordinates. */
+  drag: { x: number; y: number } | null;
   toolSlot: number | null;
   togglePause: boolean;
   toggleBackpack: boolean;
@@ -44,6 +46,9 @@ export class InputManager {
   private zoom = 0;
   private interact = false;
   private tap: { x: number; y: number } | null = null;
+  private drag: { x: number; y: number } | null = null;
+  /** The pointer that grabbed an object; its movement drags the object instead of turning the camera. */
+  private dragPointer: number | null = null;
   private toolSlot: number | null = null;
   private togglePause = false;
   private toggleBackpack = false;
@@ -58,6 +63,11 @@ export class InputManager {
   onDeviceChange: ((device: InputDevice) => void) | null = null;
   /** Gameplay input is ignored while menus are open. */
   enabled = false;
+  /**
+   * Asked when a single finger or the left mouse button goes down on the game view: true
+   * grabs what is under it (the building preview), so the drag moves that instead of the camera.
+   */
+  grab: ((ndc: { x: number; y: number }) => boolean) | null = null;
 
   private readonly element: HTMLElement;
 
@@ -110,11 +120,22 @@ export class InputManager {
     if (e.code.startsWith('Arrow')) e.preventDefault();
   }
 
+  private ndc(e: PointerEvent): { x: number; y: number } {
+    const rect = this.element.getBoundingClientRect();
+    return { x: ((e.clientX - rect.left) / rect.width) * 2 - 1, y: -((e.clientY - rect.top) / rect.height) * 2 + 1 };
+  }
+
   private onPointerDown(e: PointerEvent): void {
     if (e.pointerType === 'touch') this.setDevice('touch');
     this.element.setPointerCapture?.(e.pointerId);
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, startTime: performance.now(), moved: false, type: e.pointerType });
-    if (this.pointers.size === 2) this.pinchDistance = this.currentPinchDistance();
+    if (this.pointers.size === 2) {
+      this.pinchDistance = this.currentPinchDistance();
+      // A second finger means pinch-zoom: let go of whatever was grabbed.
+      this.dragPointer = null;
+    }
+    const primary = e.pointerType !== 'mouse' || e.button === 0;
+    if (this.enabled && primary && this.pointers.size === 1 && this.grab?.(this.ndc(e))) this.dragPointer = e.pointerId;
   }
 
   private onPointerMove(e: PointerEvent): void {
@@ -135,6 +156,10 @@ export class InputManager {
       this.pinchDistance = d;
       return;
     }
+    if (e.pointerId === this.dragPointer) {
+      if (p.moved) this.drag = this.ndc(e);
+      return;
+    }
     if (p.moved) {
       const scale = p.type === 'touch' ? TOUCH_LOOK_SCALE : 1;
       this.look.x += dx * scale;
@@ -146,15 +171,10 @@ export class InputManager {
     const p = this.pointers.get(e.pointerId);
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinchDistance = null;
+    if (e.pointerId === this.dragPointer) this.dragPointer = null;
     if (!p || cancelled || !this.enabled) return;
     const isTap = !p.moved && performance.now() - p.startTime < TAP_MAX_MS && (p.type !== 'mouse' || e.button === 0);
-    if (isTap && this.pointers.size === 0) {
-      const rect = this.element.getBoundingClientRect();
-      this.tap = {
-        x: ((e.clientX - rect.left) / rect.width) * 2 - 1,
-        y: -((e.clientY - rect.top) / rect.height) * 2 + 1,
-      };
-    }
+    if (isTap && this.pointers.size === 0) this.tap = this.ndc(e);
   }
 
   private onWheel(e: WheelEvent): void {
@@ -195,6 +215,8 @@ export class InputManager {
     this.zoom = 0;
     this.interact = false;
     this.tap = null;
+    this.drag = null;
+    this.dragPointer = null;
   }
 
   /** Returns everything that happened since the last call and clears one-shot input. */
@@ -226,6 +248,7 @@ export class InputManager {
       interact: this.interact,
       interactHeld: this.enabled && (this.keys.has('KeyE') || this.heldControls.size > 0),
       tap: this.tap,
+      drag: this.drag,
       toolSlot: this.toolSlot,
       togglePause: this.togglePause,
       toggleBackpack: this.toggleBackpack,
@@ -236,6 +259,7 @@ export class InputManager {
     this.zoom = 0;
     this.interact = false;
     this.tap = null;
+    this.drag = null;
     this.toolSlot = null;
     this.togglePause = false;
     this.toggleBackpack = false;

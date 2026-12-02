@@ -68,6 +68,7 @@ import { RainEffect } from '../rendering/RainEffect';
 import { AdaptiveResolution } from '../rendering/adaptiveResolution';
 import { getStructure } from '../config/structures';
 import { centreOf, footprint, moveStructure, placeStructure, storeStructure, validatePlacement, type Rotation } from '../structures/placement';
+import { cellForCentre, grabsPreview, groundOnRay, PLACE_REACH, withinReach } from '../structures/placementPointer';
 import { StructureRenderer } from '../world/StructureRenderer';
 import { LIGHT_BUDGET } from '../world/torchLights';
 import { buildMenuView, structureView } from './buildView';
@@ -195,7 +196,25 @@ export class Game implements GameCommands {
   /** Last synced structure layout; null forces the first sync (trees need it even with no structures). */
   private structureKey: string | null = null;
   /** Placement mode: what is being placed (or moved) and where the preview is. */
-  private placing: { kind: string; moveId: string | null; gx: number; gz: number; rot: Rotation; valid: boolean; reason: string } | null = null;
+  /**
+   * The building being placed or moved. Without an anchor the preview stays in front of the
+   * farmer; a tap, click or drag on the ground anchors it there (`anchor` is its centre).
+   * `checked` is the rule check for the current cell (the farmer's own spot is checked every frame).
+   */
+  private placing: {
+    kind: string;
+    moveId: string | null;
+    gx: number;
+    gz: number;
+    rot: Rotation;
+    valid: boolean;
+    reason: string;
+    anchor: { x: number; z: number } | null;
+    checked: { ok: boolean; reason: string } | null;
+  } | null = null;
+  /** While the preview is dragged: its centre minus the ground point under the finger. */
+  private grabOffset: { x: number; z: number } | null = null;
+  private readonly pointerRay = new THREE.Raycaster();
   /**
    * The open panel, gameplay input pauses while one is: a facility id, 'journal',
    * 'gate:<region>' or 'npc:<id>'.
@@ -300,6 +319,7 @@ export class Game implements GameCommands {
     this.camera = new CameraRig(1);
     this.applySettings();
     this.input = new InputManager(this.renderer.canvas);
+    this.input.grab = (ndc) => this.grabPlacement(ndc);
     this.input.onDeviceChange = (device) => this.store.patch({ inputDevice: device });
 
     this.adaptive = new AdaptiveResolution(Math.min(0.75, quality.pixelRatio), quality.pixelRatio);
@@ -533,7 +553,8 @@ export class Game implements GameCommands {
     s.player = { x: this.player.position.x, z: this.player.position.z, facing: this.player.facing };
     this.updateHouseView();
 
-    if (input.tap) {
+    // While placing, taps and drags on the ground move the preview instead (below).
+    if (input.tap && !this.placing) {
       const outcome = this.interaction.handleTap(input.tap, this.camera.camera, this.player.position.x, this.player.position.z);
       if (outcome.type === 'confirm') this.interact();
     }
@@ -543,6 +564,8 @@ export class Game implements GameCommands {
     this.plots.setFocus(focus?.kind === 'plot' ? focus.id : null);
 
     if (this.placing) {
+      if (input.drag) this.dragPlacement(input.drag);
+      else if (input.tap) this.tapPlacement(input.tap);
       this.updatePlacement();
       if (input.interact) this.confirmPlacement();
     } else if (input.interact) this.interact();
@@ -1036,6 +1059,14 @@ export class Game implements GameCommands {
         return out;
       },
       advanceTime: (ms: number) => this.advanceGameTime(ms),
+      /** The building preview while placing: its cell, whether it may go there, and whether it was put somewhere. */
+      placing: () => (this.placing ? { gx: this.placing.gx, gz: this.placing.gz, rot: this.placing.rot, valid: this.placing.valid, reason: this.placing.reason, anchored: this.placing.anchor !== null } : null),
+      /** Where a point of the world is on the page (CSS pixels), and the ground height there. */
+      toScreen: (x: number, z: number, lift = 0) => {
+        const v = new THREE.Vector3(x, this.world.heightAt(x, z) + lift, z).project(this.camera.camera);
+        const r = this.renderer.canvas.getBoundingClientRect();
+        return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+      },
       /** The real torch lights: which flame each one is on and how bright it is now. */
       lights: () => ({ budget: this.structures.lights.budget, sources: this.structures.lightSources.map((s) => s.id), lights: this.structures.lights.state() }),
     };
@@ -1453,27 +1484,84 @@ export class Game implements GameCommands {
     this.input.setInteractHeld(control, held);
   }
 
-  /** Puts the preview a few metres in front of the farmer, snapped to the grid. */
+  /**
+   * Snaps the preview to the grid: centred on its anchor when the player has put it somewhere,
+   * otherwise a few metres in front of the farmer. The rules are checked when the cell or the
+   * turn changes; whether the farmer stands in the way is checked every frame (they may walk
+   * into an anchored preview).
+   */
   private updatePlacement(): void {
     const p = this.placing;
     if (!p || !this.state) return;
     const def = getStructure(p.kind)!;
-    const quarter = p.rot % 2 === 1;
-    const w = quarter ? def.d : def.w;
-    const d = quarter ? def.w : def.d;
+    const { w, d } = this.placingSize(p.kind, p.rot);
     const ahead = 1.6 + Math.max(w, d) / 2;
-    const cx = this.player.position.x + Math.sin(this.player.facing) * ahead;
-    const cz = this.player.position.z + Math.cos(this.player.facing) * ahead;
-    const gx = Math.round(cx - w / 2);
-    const gz = Math.round(cz - d / 2);
-    if (gx !== p.gx || gz !== p.gz || p.reason === '') {
+    const cx = p.anchor ? p.anchor.x : this.player.position.x + Math.sin(this.player.facing) * ahead;
+    const cz = p.anchor ? p.anchor.z : this.player.position.z + Math.cos(this.player.facing) * ahead;
+    const { gx, gz } = cellForCentre(cx, cz, w, d);
+    let checked = p.checked;
+    if (gx !== p.gx || gz !== p.gz || !checked) {
       const check = validatePlacement(this.state, p.kind, gx, gz, p.rot, { ...(p.moveId ? { ignoreId: p.moveId } : {}), extraCircles: [...this.world.treesNear(cx, cz, 8), ...treeObstacles(this.state), ...weedObstacles(this.state, this.clock.now())] });
-      // The farmer must not end up inside what they place.
-      const rect = footprint(def, gx, gz, p.rot);
-      const onPlayer = !def.walkable && this.player.position.x > rect.minX - 0.4 && this.player.position.x < rect.maxX + 0.4 && this.player.position.z > rect.minZ - 0.4 && this.player.position.z < rect.maxZ + 0.4;
-      this.placing = { ...p, gx, gz, valid: check.ok && !onPlayer, reason: check.ok ? (onPlayer ? 'Step back a little.' : 'Ready to place') : check.reason };
+      checked = check.ok ? { ok: true, reason: 'Ready to place' } : { ok: false, reason: check.reason };
     }
-    this.structures.setGhost({ kind: p.kind, gx: this.placing!.gx, gz: this.placing!.gz, rot: p.rot, valid: this.placing!.valid });
+    // The farmer must not end up inside what they place.
+    const rect = footprint(def, gx, gz, p.rot);
+    const onPlayer = !def.walkable && this.player.position.x > rect.minX - 0.4 && this.player.position.x < rect.maxX + 0.4 && this.player.position.z > rect.minZ - 0.4 && this.player.position.z < rect.maxZ + 0.4;
+    const valid = checked.ok && !onPlayer;
+    const reason = checked.ok && onPlayer ? 'Step back a little.' : checked.reason;
+    if (gx !== p.gx || gz !== p.gz || valid !== p.valid || reason !== p.reason || checked !== p.checked) {
+      this.placing = { ...p, gx, gz, valid, reason, checked };
+      if (valid !== p.valid || reason !== p.reason) this.publishHud(this.clock.now());
+    }
+    this.structures.setGhost({ kind: p.kind, gx, gz, rot: p.rot, valid });
+  }
+
+  /** The footprint's width and depth as turned. */
+  private placingSize(kind: string, rot: Rotation): { w: number; d: number } {
+    const def = getStructure(kind)!;
+    return rot % 2 === 1 ? { w: def.d, d: def.w } : { w: def.w, d: def.d };
+  }
+
+  /** Where a point on the screen (normalized device coordinates) meets the ground. */
+  private groundAtScreen(ndc: { x: number; y: number }): { x: number; z: number } | null {
+    this.pointerRay.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), this.camera.camera);
+    const { origin, direction } = this.pointerRay.ray;
+    return groundOnRay(origin, direction, (x, z) => this.world.heightAt(x, z));
+  }
+
+  /** A press on (or right around) the preview grabs it, so dragging moves it. */
+  private grabPlacement(ndc: { x: number; y: number }): boolean {
+    this.grabOffset = null;
+    const p = this.placing;
+    if (!p || !Number.isFinite(p.gx)) return false;
+    const ground = this.groundAtScreen(ndc);
+    if (!ground) return false;
+    const rect = footprint(getStructure(p.kind)!, p.gx, p.gz, p.rot);
+    if (!grabsPreview(ground.x, ground.z, rect)) return false;
+    const centre = centreOf(rect);
+    this.grabOffset = { x: centre.x - ground.x, z: centre.z - ground.z };
+    return true;
+  }
+
+  /** Dragging the preview: it follows the finger over the ground, up to the farmer's reach. */
+  private dragPlacement(ndc: { x: number; y: number }): void {
+    const p = this.placing;
+    const ground = this.groundAtScreen(ndc);
+    if (!p || !ground || !this.grabOffset) return;
+    const anchor = withinReach(ground.x + this.grabOffset.x, ground.z + this.grabOffset.z, this.player.position);
+    this.placing = { ...p, anchor };
+  }
+
+  /** A tap or click on the ground puts the preview there. */
+  private tapPlacement(ndc: { x: number; y: number }): void {
+    const p = this.placing;
+    const ground = this.groundAtScreen(ndc);
+    if (!p || !ground) return;
+    if (Math.hypot(ground.x - this.player.position.x, ground.z - this.player.position.z) > PLACE_REACH) {
+      this.toast('Too far from the farmer. Tap closer, or walk there first.', 'warning');
+      return;
+    }
+    this.placing = { ...p, anchor: { x: ground.x, z: ground.z } };
   }
 
   openBuildMenu(): void {
@@ -1484,7 +1572,7 @@ export class Game implements GameCommands {
   startPlacement(kind: string): void {
     if (!this.state || !getStructure(kind)) return;
     this.closePanel();
-    this.placing = { kind, moveId: null, gx: Number.NaN, gz: Number.NaN, rot: 0, valid: false, reason: '' };
+    this.placing = { kind, moveId: null, gx: Number.NaN, gz: Number.NaN, rot: 0, valid: false, reason: '', anchor: null, checked: null };
     this.updatePlacement();
     this.publishHud(this.clock.now());
   }
@@ -1493,14 +1581,14 @@ export class Game implements GameCommands {
     const s = this.state?.structures.find((x) => x.id === structureId);
     if (!s) return;
     this.closePanel();
-    this.placing = { kind: s.kind, moveId: s.id, gx: Number.NaN, gz: Number.NaN, rot: s.rot, valid: false, reason: '' };
+    this.placing = { kind: s.kind, moveId: s.id, gx: Number.NaN, gz: Number.NaN, rot: s.rot, valid: false, reason: '', anchor: null, checked: null };
     this.updatePlacement();
     this.publishHud(this.clock.now());
   }
 
   rotatePlacement(): void {
     if (!this.placing) return;
-    this.placing = { ...this.placing, rot: ((this.placing.rot + 1) % 4) as Rotation, reason: '' };
+    this.placing = { ...this.placing, rot: ((this.placing.rot + 1) % 4) as Rotation, checked: null };
     this.updatePlacement();
     this.publishHud(this.clock.now());
   }
@@ -1668,7 +1756,7 @@ export class Game implements GameCommands {
       tracker: mainQuestView(s),
       journalBadge: claimableCount(s),
       env: this.envView(now),
-      placing: this.placing ? { name: getStructure(this.placing.kind)?.name ?? '', valid: this.placing.valid, reason: this.placing.reason, moving: this.placing.moveId !== null } : null,
+      placing: this.placing ? { name: getStructure(this.placing.kind)?.name ?? '', valid: this.placing.valid, reason: this.placing.reason, moving: this.placing.moveId !== null, anchored: this.placing.anchor !== null } : null,
       panel: this.panel ? this.panelView(s, this.panel, now) : null,
       // Nothing else competes for attention while a facility panel is open.
       ...(this.panel ? { prompt: null, plotCard: null } : {}),

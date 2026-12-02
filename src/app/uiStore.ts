@@ -308,7 +308,8 @@ export interface UiSnapshot {
   tracker: QuestView | null;
   journalBadge: number;
   env: { time: string; period: 'morning' | 'afternoon' | 'evening' | 'night'; weather: 'sunny' | 'cloudy' | 'rain'; next: string | null };
-  placing: { name: string; valid: boolean; reason: string; moving: boolean } | null;
+  /** `anchored`: the player has put the preview somewhere (tap, click or drag) instead of it following the farmer. */
+  placing: { name: string; valid: boolean; reason: string; moving: boolean; anchored: boolean } | null;
   pwa: PwaState;
   stats: { fps: number; calls: number; triangles: number; scale: number } | null;
   /** The wake-up screen after sleeping. */
