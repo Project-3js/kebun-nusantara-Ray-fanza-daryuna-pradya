@@ -49,7 +49,7 @@ describe('rain waters crops', () => {
     const plot = { id: 'plot-0-0', state: { kind: 'planted' as const, cropId: 'corn', plantedAt: rainStart + 1000, wateredAt: null, fertilized: false } };
     expect(isWatered(plot, rainStart + 2000)).toBe(true);
     expect(waterPlot(plot, bag, rainStart + 2000)).toEqual({ ok: false, error: 'already-watered' });
-    expect(recommendAction(plot, { now: rainStart + 2000, backpack: bag, selectedSeedCropId: null }).action).not.toBe('water');
+    expect(recommendAction(plot, { now: rainStart + 2000, backpack: bag, selectedSeedCropId: null, canWater: 10 }).action).not.toBe('water');
     const r = harvestPlot(plot, bag, rainStart + 1000 + corn.growthDurationSec * 1000);
     expect(r.ok && r.harvest?.quality).toBe('good');
   });

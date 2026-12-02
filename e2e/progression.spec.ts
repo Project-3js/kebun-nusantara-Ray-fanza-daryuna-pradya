@@ -17,10 +17,24 @@ test('main quest: claim the reward once from the tracker, and it is saved', asyn
   expect(errors).toEqual([]);
 });
 
+test('region gate: before opening it, the card previews the region from the real data', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.highlandGate, coins: 120 });
+  await expect(page.locator('.prompt')).toContainText('Gate to the Highland Plantation');
+  const card = page.getByRole('region', { name: 'Region details' });
+  await expect(card).toContainText('Highland Plantation');
+  await expect(card).toContainText('Cool terraced slopes');
+  await expect(card).toContainText('Crops: Strawberry, Tea, Coffee');
+  await expect(card).toContainText('Gather: wood (Sumatran pine)');
+  await expect(card.locator('li.is-missing')).toHaveText(['✗ Level 5 needed (you: 1)', '✗ 500 coins to open']);
+  expect(errors).toEqual([]);
+});
+
 test('region gate: opens at level 5 for 500 coins and stays open after reload', async ({ page }) => {
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.highlandGate, coins: 800, data: { xp: 500, levelRewardsClaimed: 5 } });
   await expect(page.locator('.prompt')).toContainText('Gate to the Highland Plantation');
+  await expect(page.getByRole('region', { name: 'Region details' }).locator('li.is-ok')).toHaveCount(2);
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Highland Plantation' });
   await expect(dialog.locator('.reqs li.is-met')).toHaveCount(2);
@@ -31,6 +45,7 @@ test('region gate: opens at level 5 for 500 coins and stays open after reload', 
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.prompt')).toContainText('Road to the Highland Plantation');
+  await expect(page.getByRole('region', { name: 'Region details' })).toContainText('Open: walk on through');
   expect(errors).toEqual([]);
 });
 

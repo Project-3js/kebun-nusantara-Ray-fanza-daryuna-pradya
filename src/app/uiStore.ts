@@ -43,6 +43,15 @@ export interface PlotCardView {
   rain?: boolean;
   fertilized: boolean | null;
   ready: boolean;
+  /**
+   * Extra facts (region previews, building purposes); `tone` marks a met or missing
+   * requirement; `extra` lines are left out on short phone screens.
+   */
+  lines?: Array<{ text: string; tone?: 'ok' | 'missing'; extra?: boolean }>;
+  /** What the card describes, for assistive technology (defaults to plot details). */
+  label?: string;
+  /** The description can be left out on short phone screens (region previews). */
+  detailExtra?: boolean;
 }
 
 export interface ItemView {
@@ -205,6 +214,8 @@ export type PanelView =
       levelMet: boolean;
       coinsMet: boolean;
       crops: string[];
+      /** What can be gathered there (wood, fiber, foraging). */
+      resources: string[];
     }
   | {
       kind: 'npc';
@@ -282,6 +293,9 @@ export interface UiSnapshot {
   seedOptions: SeedOption[];
   selectedSeedCropId: string | null;
   fertilizerCount: number;
+  /** Waterings left in the watering can, and how many it holds. */
+  canWater: number;
+  canCapacity: number;
   prompt: PromptView | null;
   plotCard: PlotCardView | null;
   backpack: ItemView[];
@@ -297,7 +311,8 @@ export interface UiSnapshot {
   tracker: QuestView | null;
   journalBadge: number;
   env: { time: string; period: 'morning' | 'afternoon' | 'evening' | 'night'; weather: 'sunny' | 'cloudy' | 'rain'; next: string | null };
-  placing: { name: string; valid: boolean; reason: string; moving: boolean } | null;
+  /** `anchored`: the player has put the preview somewhere (tap, click or drag) instead of it following the farmer. */
+  placing: { name: string; valid: boolean; reason: string; moving: boolean; anchored: boolean } | null;
   pwa: PwaState;
   stats: { fps: number; calls: number; triangles: number; scale: number } | null;
   /** The wake-up screen after sleeping. */
@@ -325,6 +340,8 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   seedOptions: [],
   selectedSeedCropId: null,
   fertilizerCount: 0,
+  canWater: 0,
+  canCapacity: 0,
   prompt: null,
   plotCard: null,
   backpack: [],

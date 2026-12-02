@@ -17,7 +17,7 @@ const corn = getCrop('corn')!;
 /** Applies the recommended action to plot 0, the way the Auto tool does in-game. */
 function act(state: GameState, now: number, expected: FarmAction): GameState {
   const plot = state.plots[0]!;
-  const ctx = { now, backpack: state.backpack, selectedSeedCropId: state.selectedSeedCropId };
+  const ctx = { now, backpack: state.backpack, selectedSeedCropId: state.selectedSeedCropId, canWater: state.wateringCan.water };
   const plan = recommendAction(plot, ctx);
   expect(plan.action).toBe(expected);
   const r = performAction(expected, plot, ctx);
@@ -34,7 +34,7 @@ describe('farming loop (integration)', () => {
     s = act(s, T0 + 2000, 'fertilize');
     expect(countItem(s.backpack, 'seed-corn')).toBe(5);
     expect(countItem(s.backpack, FERTILIZER_ITEM_ID)).toBe(3);
-    expect(recommendAction(s.plots[0]!, { now: T0 + 3000, backpack: s.backpack, selectedSeedCropId: 'corn' }).label).toBe('Growing');
+    expect(recommendAction(s.plots[0]!, { now: T0 + 3000, backpack: s.backpack, selectedSeedCropId: 'corn', canWater: s.wateringCan.water }).label).toBe('Growing');
     const ready = T0 + corn.growthDurationSec * 1000;
     s = act(s, ready, 'harvest');
     expect(countItem(s.backpack, 'corn')).toBe(corn.baseYield + 2);

@@ -1,7 +1,9 @@
 import type { PanelView, QuestView, WorkerView } from '../app/uiStore';
 import type { RegionId } from '../config/crops';
 import { CROPS } from '../config/crops';
-import { DISCOVERIES } from '../config/exploration';
+import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
+import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES } from '../config/nature';
+import { regionAt } from '../config/worldMap';
 import { getNpc } from '../config/npcs';
 import { getRecipe, recipesFor } from '../config/production';
 import { workerSlots } from '../config/progression';
@@ -91,6 +93,45 @@ export function gateView(state: GameState, regionId: RegionId): PanelView {
     levelMet: status.levelMet,
     coinsMet: status.coinsMet,
     crops: CROPS.filter((c) => !c.rare && c.regions.includes(regionId)).map((c) => `${c.displayName} (level ${c.unlockLevel})`),
+    resources: regionPreview(state, regionId).resources,
+  };
+}
+
+export interface RegionPreview {
+  name: string;
+  description: string;
+  crops: string[];
+  /** Things to gather there (wood, fiber, foraging), from the world data. Never hidden places. */
+  resources: string[];
+  level: number;
+  playerLevel: number;
+  coins: number;
+  unlocked: boolean;
+  levelMet: boolean;
+  coinsMet: boolean;
+}
+
+/** What a region offers and what it takes to open it, for the gate preview. */
+export function regionPreview(state: GameState, regionId: RegionId): RegionPreview {
+  const def = getRegion(regionId)!;
+  const status = unlockStatus(state, regionId);
+  const resources: string[] = [];
+  const woods = new Set(NATURE_TREES.filter((t) => regionAt(t.x, t.z) === regionId && TREE_SPECIES[t.species].wood > 0).map((t) => TREE_SPECIES[t.species].name));
+  if (woods.size > 0) resources.push(`wood (${[...woods].join(', ')})`);
+  const weeds = WEED_PATCHES.filter((w) => regionAt(w.x, w.z) === regionId);
+  if (weeds.length > 0) resources.push(`fiber (${[...new Set(weeds.map((w) => WEED_SPECIES[w.species].localName.toLowerCase()))].join(', ')})`);
+  for (const f of FORAGE_SPOTS.filter((x) => x.region === regionId)) resources.push(f.name[0]!.toLowerCase() + f.name.slice(1));
+  return {
+    name: def.name,
+    description: def.description,
+    crops: CROPS.filter((c) => !c.rare && c.regions.includes(regionId)).map((c) => c.displayName),
+    resources,
+    level: status.level,
+    playerLevel: playerLevel(state),
+    coins: status.coins,
+    unlocked: status.unlocked,
+    levelMet: status.levelMet,
+    coinsMet: status.coinsMet,
   };
 }
 

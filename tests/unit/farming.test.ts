@@ -106,7 +106,7 @@ describe('plot actions', () => {
 });
 
 describe('hybrid tool system', () => {
-  const ctx = (backpack: Container, now = T0) => ({ now, backpack, selectedSeedCropId: 'corn' });
+  const ctx = (backpack: Container, now = T0, canWater = 10) => ({ now, backpack, selectedSeedCropId: 'corn', canWater });
 
   it('recommends the next sensible step for each plot state', () => {
     const b = bag({ 'seed-corn': 1, [FERTILIZER_ITEM_ID]: 1 });
@@ -136,7 +136,7 @@ describe('hybrid tool system', () => {
 
   it('plants the selected seed, or the first seed held if the selection ran out', () => {
     const b = bag({ 'seed-chili': 1 });
-    const r = performAction('plant', tilled, { now: T0, backpack: b, selectedSeedCropId: 'corn' });
+    const r = performAction('plant', tilled, { now: T0, backpack: b, selectedSeedCropId: 'corn', canWater: 10 });
     expect(r.ok && r.plot.state.kind === 'planted' && r.plot.state.cropId).toBe('chili');
   });
 });

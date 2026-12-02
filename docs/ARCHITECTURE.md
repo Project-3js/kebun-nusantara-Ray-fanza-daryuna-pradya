@@ -25,9 +25,10 @@ The game is one cohesive application with strictly separated layers. React draws
 | `game/state.ts` | `GameState` (exactly what is saved), new-game factory, `GameSettings`. |
 | `app/uiStore.ts` | A tiny external store. The game patches a `UiSnapshot` about 8 times a second and on events; only changed fields notify React (`useSyncExternalStore`). |
 | `ui/*` | React components. They read snapshots and call commands; they never touch Three.js or game state. |
-| `input/InputManager.ts` | Converts keyboard, mouse, touch and on-screen joystick input into a device-independent `InputFrame` consumed once per frame. Gameplay never reads DOM events. |
+| `input/InputManager.ts` | Converts keyboard, mouse, touch and on-screen joystick input into a device-independent `InputFrame` consumed once per frame. Gameplay never reads DOM events. A `grab` callback can claim a press (the building preview), so that pointer's drag arrives as `drag` instead of turning the camera (v1.2). |
 | `interaction/InteractionSystem.ts` | Focus by proximity and facing, raycast picking of taps, auto-walk goals with stuck detection. Targets have a level (ground or up in the farmhouse); only targets on the farmer's level can be focused, reached or tapped. |
 | `farming/farming.ts`, `growth.ts`, `farmProps.ts` | Pure rules: plot state transitions, action planning and the hybrid tool system, growth from timestamps, harvest outcomes, seed crate and compost. Every function returns new values or an error; inputs are never mutated. |
+| `farming/wateringCan.ts`, `world/well.ts` | v1.2 watering can: water level, pouring one per watering, filling at the well (refusing when full). The action context carries the level so the farming rules refuse watering with an empty can. The well's bucket on its rope, lowered and raised when the can is filled. |
 | `inventory/inventory.ts` | Immutable containers with slot capacity and an optional total-item limit. `applyDeltas` validates a whole change set and applies all of it or none of it. |
 | `inventory/ledger.ts` | Atomic transactions across several containers (backpack, barn, each building’s storage) plus the coin balance. Every inventory-moving economy action goes through it. |
 | `economy/*` | Pure economy rules on `GameState`: market (sell, buy), barn (move, store all, upgrade), order board (generate, refresh, deliver, set aside), production (queue, advance, collect, build, upgrade). Each returns a whole new state or a message with no change. |
@@ -39,10 +40,12 @@ The game is one cohesive application with strictly separated layers. React draws
 | `workers/workers.ts` | Hiring, assignment, training, and `runWorkers`, which processes every due work round in time order. |
 | `world/npcs.ts` | Villagers and hired workers as characters that stand, walk routes, greet the player and play work animations. |
 | `structures/placement.ts` | Grid footprints with rotation and every placement rule (terrain, region, roads, fixed obstacles, other structures, runtime obstacles such as trees). Place, move and put away. |
+| `structures/placementPointer.ts` | v1.2: where a screen ray meets the terrain height function (march and bisect), the cell that centres a footprint on a point, whether a press grabs the preview, and the farmer's reach. `Game` anchors the preview at a tapped or dragged point. |
 | `livestock/animals.ts` | Animal houses: buying, feeding (ledger transaction), timestamped production, collection, upgrades. |
-| `environment/environment.ts` | Weather per 8-minute slot from a hash of the slot number; `rainedOn` for crop watering; day phase, time-of-day labels, daylight and the ambience mix. |
+| `environment/environment.ts` | Weather per 8-minute slot from a hash of the slot number; `rainedOn` for crop watering; day phase, time-of-day labels, daylight and the ambience mix; `skyBodies` for the sun, moon and light direction (v1.2). |
 | `audio/AmbienceEngine.ts` | WebAudio graph: looping filtered noise for rain and wind, scheduled synthesized birdsong and crickets, effect tones. Starts on the first user gesture. |
-| `world/StructureRenderer.ts`, `world/structureModels.ts` | Placed structures, their animals, glow at night and the placement preview. |
+| `world/StructureRenderer.ts`, `world/structureModels.ts` | Placed structures, their animals, glow at night and the placement preview. Each torch or lantern has a light anchor at its flame; at night it gets a halo and a painted pool of light on the ground. |
+| `world/torchLights.ts` | v1.2: a fixed pool of shadowless point lights (4, 2 or 1 by quality) handed to the flames nearest the farmer, with fades and a keep margin; never grows with the number of torches. |
 | `rendering/RainEffect.ts` | Instanced rain streaks around the camera. |
 | `pwa/registerServiceWorker.ts`, `pwa/sw-template.js`, `vite.config.ts` | The build writes `sw.js` with every built file and a content-hash version. Registration only in production over a secure context; update waits for the player; install prompt captured for the title screen. |
 | `persistence/transfer.ts` | Save files: export the stored record unchanged; import runs checksum, migration and validation like a normal load. |
@@ -56,11 +59,11 @@ The game is one cohesive application with strictly separated layers. React draws
 | `game/worldView.ts` | Pure builders for the journal, gate, villager and worker hut panels. |
 | `persistence/*` | IndexedDB wrapper, `SaveManager` (main + backup slots, checksums, queueing, migrations), `schema.ts` (validation and sanitization). |
 | `tutorial/tutorial.ts` | Pure tutorial state machine driven by gameplay events. |
-| `world/*` | Terrain height field and mesh, structures, instanced vegetation, ground colliders, farm layout constants. |
+| `world/*` | Terrain height field and mesh, structures, instanced vegetation, ground colliders, farm layout constants. Everything that stands on the ground takes the lowest terrain under its footprint (`groundUnder`, `groundUnderRect`; v1.2). Region gates and buildings carry name signs (`regionProps.ts`, `facilities.ts`, `config/buildingInfo.ts`). |
 | `player/*` | Procedural farmer rig, movement with collision, procedural animation. A chop swing can be lowered smoothly when interrupted. Lying in bed is a visual pose on top of the logical position (which stays beside the bed), with lie-down and get-up transitions and a hat-less head. |
-| `camera/CameraRig.ts` | Follow / orbit / zoom camera with occlusion pull-in and menu orbit. |
+| `camera/CameraRig.ts` | Follow / orbit / zoom camera with occlusion pull-in and menu orbit. Below level pitch the camera stays at shoulder height, comes closer and tilts its aim up to the sky (v1.2). |
 | `farming/PlotRenderer.ts`, `cropModels.ts` | Field visuals derived from plot state: soil, crop stage meshes, ready sparkles, focus ring, tutorial arrow. |
-| `rendering/*` | WebGL renderer, quality profiles, sky and lights, geometry helpers. |
+| `rendering/*` | WebGL renderer, quality profiles, sky and lights, geometry helpers. Sun, its glow and the moon are unlit discs in a group that follows the camera, placed from `skyBodies(phase)` along with the light direction (v1.2). Canvas-texture signs (`signText.ts`) and a shared glow texture. |
 | `assets/AssetCache.ts` | Every geometry and material is requested by a stable key and built once. Procedural placeholders today; GLB models later under the same keys. |
 | `config/*` | Data: plant catalog, items and prices, production buildings and recipes, regions, economy and field tuning. |
 | `core/*` | Monotonic game clock, math helpers, deterministic RNG. |
@@ -121,6 +124,7 @@ Time of day and weather are pure functions of the wall clock. Weather for an 8-m
 | --- | --- | --- |
 | 1 | 1 | Farm, backpack, plots, tutorial, stats |
 | 2 | 2 | Coins, barn, production buildings and queues, order board, job counter, economy stats. Migration from v1 keeps everything and adds defaults. |
+| 7 | v1.2 | The watering can's water level (`wateringCan.water`, 0–10). Migration from v6 gives a full can; tested on real saves written by v1.1 and v1.0. |
 | 6 | v1.1 | Nature state (tree chops, felled trees, wood waiting at stumps, cleared weed patches) and the farm clock offset. Migration from v5 starts with every tree standing, nothing cleared and no offset; tested on a real save written by v1.0. |
 | 5 | 5 | XP converted to the steeper curve, keeping level and progress. |
 | 4 | 4 | Placed structures (with animal houses), stored structures, backpack level, per-job production duration. Migration from v3 gives queued jobs their base recipe time. |

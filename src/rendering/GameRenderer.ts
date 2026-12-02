@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { GraphicsQuality } from '../game/state';
+import { skyBodies, type Direction } from '../environment/environment';
+import { glowTexture } from './glowTexture';
 
 export interface QualityProfile {
   name: 'high' | 'balanced' | 'low';
@@ -51,6 +53,37 @@ function skyAt(phase: number, top: THREE.Color, horizon: THREE.Color): void {
   }
 }
 
+const SKY_BODY_DISTANCE = 380;
+const FACING = new THREE.Vector3(0, 0, 1);
+
+/** Sun and moon fade in as they rise and out as they set. */
+function horizonFade(height: number): number {
+  const t = Math.min(1, Math.max(0, (height + 0.04) / 0.12));
+  return t * t * (3 - 2 * t);
+}
+
+/** A pale moon with a few soft grey patches. */
+function moonTexture(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.arc(64, 64, 63, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(150,160,185,0.35)';
+  for (const [x, y, r] of [[48, 50, 16], [80, 72, 12], [62, 88, 9], [86, 44, 7]] as const) {
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export interface EnvironmentLook {
   /** 0 = midnight, 0.5 = noon. */
   phase: number;
@@ -71,10 +104,19 @@ export class GameRenderer {
   private readonly hemi: THREE.HemisphereLight;
   private sky!: THREE.Mesh;
   private stars!: THREE.Points;
+  /** Sun and moon on the sky, kept centred on the camera (see render). */
+  private readonly celestial = new THREE.Group();
+  private sunDisc!: THREE.Mesh;
+  private sunGlow!: THREE.Mesh;
+  private moonDisc!: THREE.Mesh;
   private readonly sunOffset = SUN_OFFSET.clone();
   private envKey = '';
   /** A warm glow that follows the farmer after dark. */
-  readonly lantern = new THREE.PointLight('#ffb35c', 0, 9, 1.6);
+  /**
+   * The farmer's own soft light at night. It hangs well above the head: just over the hat it
+   * made the hat glow like a lamp.
+   */
+  readonly lantern = new THREE.PointLight('#ffb35c', 0, 11, 1.6);
 
   constructor(container: HTMLElement, quality: QualityProfile) {
     this.quality = quality;
@@ -95,6 +137,8 @@ export class GameRenderer {
     this.scene.add(this.sky);
     this.stars = this.buildStars();
     this.scene.add(this.stars);
+    this.buildSkyBodies();
+    this.scene.add(this.celestial);
 
     this.hemi = new THREE.HemisphereLight('#d6ecff', '#6d8a3e', 1.45);
     this.scene.add(this.hemi);
@@ -183,19 +227,31 @@ export class GameRenderer {
     fog.far = env.rain ? 170 : 260 - env.cloud * 40;
     (this.scene.background as THREE.Color).copy(horizon);
 
-    // The sun travels east to west; below the horizon the moon lights the scene softly.
-    const angle = (env.phase - 0.25) * Math.PI * 2;
-    const up = Math.sin(angle);
-    this.sunOffset.set(Math.cos(angle) * 40, Math.max(12, Math.abs(up) * 46), 18);
+    // The sun travels east to west and the moon follows at night; the light comes from
+    // whichever is up (see skyBodies), so shadows match what is in the sky.
+    const bodies = skyBodies(env.phase);
+    this.sunOffset.set(bodies.light.x, bodies.light.y, bodies.light.z);
+    this.placeSkyBody(this.sunDisc, bodies.sun, SKY_BODY_DISTANCE);
+    this.placeSkyBody(this.sunGlow, bodies.sun, SKY_BODY_DISTANCE + 4);
+    this.placeSkyBody(this.moonDisc, bodies.moon, SKY_BODY_DISTANCE);
+    const veil = (1 - env.cloud * 0.9) * (env.rain ? 0 : 1);
+    const sunShown = horizonFade(bodies.sun.y) * veil;
+    const moonShown = horizonFade(bodies.moon.y) * (1 - env.cloud * 0.75) * (env.rain ? 0.25 : 1);
+    (this.sunDisc.material as THREE.MeshBasicMaterial).opacity = sunShown;
+    (this.sunGlow.material as THREE.MeshBasicMaterial).opacity = sunShown * 0.85;
+    (this.moonDisc.material as THREE.MeshBasicMaterial).opacity = moonShown;
+    this.sunDisc.visible = this.sunGlow.visible = sunShown > 0.01;
+    this.moonDisc.visible = moonShown > 0.01;
     const day = env.daylight;
     const shade = 1 - env.cloud * 0.45 - (env.rain ? 0.15 : 0);
     this.sun.color.set(day > 0.15 ? (env.phase < 0.32 || env.phase > 0.7 ? '#ffc98a' : '#fff0d4') : '#9fb4ff');
-    this.sun.intensity = (0.35 + day * 2.2) * shade;
+    // Dimmer while the light crosses over between sun and moon at dusk and dawn.
+    this.sun.intensity = (0.35 + day * 2.2) * shade * (1 - 0.6 * bodies.changeover);
     this.hemi.intensity = (0.55 + day * 0.95) * (1 - env.cloud * 0.2);
     this.hemi.color.set(day > 0.2 ? '#d6ecff' : '#6f7fb8');
     this.renderer.toneMappingExposure = 0.85 + day * 0.17;
     (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - day * 3) * (1 - env.cloud);
-    this.lantern.intensity = Math.max(0, 1 - day * 2.5) * 2.2;
+    this.lantern.intensity = Math.max(0, 1 - day * 2.5) * 3.2;
   }
 
   get profile(): QualityProfile {
@@ -234,11 +290,37 @@ export class GameRenderer {
   followSun(target: THREE.Vector3): void {
     this.sun.target.position.copy(target);
     this.sun.position.copy(target).add(this.sunOffset);
-    this.lantern.position.set(target.x, target.y + 2.2, target.z);
+    this.lantern.position.set(target.x, target.y + 3.4, target.z);
   }
 
   render(camera: THREE.Camera): void {
+    // Sun and moon are infinitely far away: keep them centred on the viewer.
+    this.celestial.position.copy(camera.position);
     this.renderer.render(this.scene, camera);
+  }
+
+  /** Sun, its glow and the moon: unlit discs behind everything but the sky. */
+  private buildSkyBodies(): void {
+    const disc = (radius: number, color: string, map: THREE.Texture | null, additive: boolean): THREE.Mesh => {
+      const m = new THREE.Mesh(
+        new THREE.CircleGeometry(radius, 32),
+        new THREE.MeshBasicMaterial({ color, map, transparent: true, depthWrite: false, fog: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }),
+      );
+      m.frustumCulled = false;
+      m.renderOrder = -0.5;
+      this.celestial.add(m);
+      return m;
+    };
+    this.sunGlow = disc(46, '#ffd79a', glowTexture(), true);
+    this.sunDisc = disc(13, '#fff4cf', null, false);
+    this.moonDisc = disc(10, '#eef1fb', moonTexture(), false);
+    this.celestial.name = 'sun-and-moon';
+  }
+
+  /** Puts a sky disc along a direction, facing the viewer. */
+  private placeSkyBody(mesh: THREE.Mesh, d: Direction, distance: number): void {
+    mesh.position.set(d.x * distance, d.y * distance, d.z * distance);
+    mesh.quaternion.setFromUnitVectors(FACING, new THREE.Vector3(-d.x, -d.y, -d.z));
   }
 
   dispose(): void {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { STAND, continueFromPreparedSave, enableDiagnostics, moveToDryWeather, startNewGame, watchErrors } from './helpers';
+import { STAND, continueFromPreparedSave, enableDiagnostics, moveToDryWeather, readSavedJson, startNewGame, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => !isMobile, 'mobile-only flow');
 
@@ -68,9 +68,98 @@ test('touch layout: the build menu and placement controls work by tap', async ({
   const bar = page.getByRole('region', { name: 'Placement' });
   await expect(bar.getByRole('button', { name: 'Rotate' })).toBeVisible();
   await expect(page.locator('.action-button')).toHaveCount(0);
+  // The bar stays clear of the joystick and of the middle of the view, on small and large phones.
+  type Box = { x: number; y: number; width: number; height: number };
+  const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  for (const size of [
+    { width: 640, height: 360 },
+    { width: 667, height: 375 },
+    { width: 844, height: 390 },
+    { width: 932, height: 430 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(200);
+    const b = (await bar.boundingBox())!;
+    const stick = (await page.locator('.joystick').boundingBox())!;
+    expect(overlaps(b, stick), `placement bar over joystick at ${size.width}×${size.height}`).toBe(false);
+    expect(b.x, `bar clear of the middle at ${size.width}`).toBeGreaterThan(size.width / 2 - 20);
+    expect(b.x + b.width).toBeLessThanOrEqual(size.width);
+    expect(b.y + b.height).toBeLessThanOrEqual(size.height);
+  }
   await bar.getByRole('button', { name: 'Cancel' }).tap();
   await expect(bar).toHaveCount(0);
   await expect(page.locator('.action-button')).toBeVisible();
+});
+
+test('touch layout: tap the ground to put a building there, drag it, and place it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await enableDiagnostics(page);
+  await continueFromPreparedSave(page, { ...STAND.meadow, coins: 500 });
+  type Placing = { gx: number; gz: number; valid: boolean; reason: string; anchored: boolean } | null;
+  type Debug = { placing(): Placing; toScreen(x: number, z: number): { x: number; y: number }; camera(): { yaw: number } };
+  const placing = (): Promise<Placing> => page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.placing());
+  const toScreen = (x: number, z: number): Promise<{ x: number; y: number }> => page.evaluate(([px, pz]) => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.toScreen(px!, pz!), [x, z]);
+  const yaw = (): Promise<number> => page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.camera().yaw);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0): Promise<unknown> =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: Math.round(x), y: Math.round(y) }] });
+
+  await page.getByRole('button', { name: 'Build' }).tap();
+  await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).tap();
+  await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).tap();
+  const bar = page.getByRole('region', { name: 'Placement' });
+  await expect(bar).toContainText('Tap the ground to put it there, or drag it.');
+  expect(await placing()).toMatchObject({ anchored: false });
+  await page.waitForTimeout(600);
+  type Box = { x: number; y: number; width: number; height: number };
+  const inside = (p: { x: number; y: number }, b: Box): boolean => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
+  const barBox = (await bar.boundingBox())!;
+
+  // Tap: the preview jumps to the tapped spot.
+  const a = await toScreen(24.5, -7.5);
+  expect(inside(a, barBox), 'the spot is not under the placement bar').toBe(false);
+  await touch('touchStart', a.x, a.y);
+  await touch('touchEnd');
+  await expect.poll(placing).toMatchObject({ gx: 24, gz: -8, anchored: true, valid: true });
+  // The hint has done its job.
+  await expect(bar).not.toContainText('Tap the ground');
+
+  // Walking with the joystick leaves it there.
+  const zone = page.getByLabel('Movement area: press and drag to walk');
+  const box = (await zone.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6 + 50, { steps: 3 });
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+  await page.waitForTimeout(700);
+  expect(await placing()).toMatchObject({ gx: 24, gz: -8, anchored: true });
+
+  // Drag: pressing on the preview and sliding moves it, and the camera stays put.
+  const before = await yaw();
+  const from = await toScreen(24.5, -7.5);
+  const to = await toScreen(26.5, -9.5);
+  expect(inside(to, (await bar.boundingBox())!)).toBe(false);
+  await touch('touchStart', from.x, from.y);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', from.x + ((to.x - from.x) * i) / 10, from.y + ((to.y - from.y) * i) / 10);
+  await touch('touchEnd');
+  await expect.poll(placing).toMatchObject({ gx: 26, gz: -10, valid: true });
+  expect(Math.abs((await yaw()) - before)).toBeLessThan(1e-6);
+
+  // A swipe away from the preview still turns the camera, and the preview stays.
+  const size = page.viewportSize()!;
+  await touch('touchStart', size.width * 0.75, size.height * 0.18);
+  for (let i = 1; i <= 8; i++) await touch('touchMove', size.width * (0.75 - i * 0.03), size.height * 0.18);
+  await touch('touchEnd');
+  await expect.poll(async () => Math.abs((await yaw()) - before)).toBeGreaterThan(0.2);
+  expect(await placing()).toMatchObject({ gx: 26, gz: -10 });
+
+  await bar.getByRole('button', { name: 'Place' }).tap();
+  await expect(page.locator('.toast')).toContainText('Bamboo torch placed.');
+  await expect.poll(() => readSavedJson(page, 'structures.0.gx')).toBe(26);
+  expect(await readSavedJson(page, 'structures.0.gz')).toBe(-10);
+  await cdp.detach();
+  expect(errors).toEqual([]);
 });
 
 test('touch layout: all seven tools fit between the joystick and the action button on small and large phones', async ({ page }) => {
@@ -118,4 +207,33 @@ test('touch layout: all seven tools fit between the joystick and the action butt
   // The tools still work after the resize: picking the axe selects it.
   await page.getByRole('button', { name: 'Axe', exact: true }).tap();
   await expect(page.getByRole('button', { name: 'Axe', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('touch layout: a region gate’s preview card stays clear of the action button', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.highlandGate, coins: 120 });
+  const card = page.getByRole('region', { name: 'Region details' });
+  await expect(card).toContainText('Highland Plantation');
+  await expect(card.locator('li.is-missing')).toHaveText(['✗ Level 5 needed (you: 1)', '✗ 500 coins to open']);
+  type Box = { x: number; y: number; width: number; height: number };
+  const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  for (const size of [
+    { width: 640, height: 360 },
+    { width: 667, height: 375 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(250);
+    const c = (await card.boundingBox())!;
+    for (const sel of ['.action-button', '.action-touch__label']) {
+      const b = (await page.locator(sel).boundingBox())!;
+      expect(overlaps(c, { x: b.x - 8, y: b.y - 8, width: b.width + 16, height: b.height + 16 }), `card over ${sel} at ${size.width}×${size.height}`).toBe(false);
+    }
+  }
+  // The full details are one tap away.
+  await page.locator('.action-button').tap();
+  const dialog = page.getByRole('dialog', { name: 'Highland Plantation' });
+  await expect(dialog).toContainText('Grows here: Strawberry');
+  await expect(dialog).toContainText('To gather: wood (Sumatran pine)');
+  expect(errors).toEqual([]);
 });

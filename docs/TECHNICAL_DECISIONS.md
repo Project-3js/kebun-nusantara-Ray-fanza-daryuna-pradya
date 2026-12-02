@@ -130,3 +130,21 @@ The bed had to be inside the farmhouse, but enterable interiors are planned for 
 
 ## TD-43 Lying in bed is visual only
 The lying pose is drawn on top of the farmer's logical position, which stays on the spot beside the bed. Saves, collisions and the camera only ever see a farmer standing beside the bed, so a reload or a crash mid-sleep can't leave the farmer stuck in bed or inside its collider, and the wake-up spot is guaranteed clear. The bed's centre, side spot and lying pose are derived from the bed's transform in house-local coordinates, not written as world coordinates.
+
+## TD-44 Objects stand on the lowest ground under their footprint
+Scattered plants and rocks, trees, weed patches, stumps, props, facilities and placed structures used the terrain height at their centre, so on a slope the downhill edge hung in the air. Each now takes the lowest terrain height under its footprint (a ring of samples for round things, a 3×3 grid for rectangles), and sinks a little into the uphill side instead. This is a placement rule, not a global offset, so flat ground is unchanged (facilities move by less than a centimetre). The fern model was the one origin bug: its fronds started 0.35 m up; they now start at the ground with a small base.
+
+## TD-45 Looking up is a tilt of the aim, not an orbit under the farmer
+Below zero, the camera's pitch no longer lowers the orbit (that would put the camera under the ground or behind the farmer's feet). The camera stays at shoulder height, comes a little closer and raises its aim point, so the view tilts up to the sky while the farmer stays in frame at the bottom. Ground clamp and obstruction pull-in are unchanged and still apply.
+
+## TD-46 Sun, moon and light from the phase alone
+The sun's and moon's positions, and the direction of the one shadow-casting light, are pure functions of the day phase (`skyBodies`). Nothing is animated by a separate timer, so a loaded, caught-up or slept-through farm shows exactly the sky of its clock. At dusk and dawn the light swings from sun to moon over about an hour and a half of game time, dimmed while it crosses, so shadows never jump. The discs sit in a group that follows the camera, as things infinitely far away should.
+
+## TD-47 A fixed pool of torch lights
+Every point light in a forward renderer is evaluated by every lit material, and changing how many there are rebuilds every shader. So the number of real lights is fixed by graphics quality (4, 2, 1) and never by how many torches exist; the pool hands its lights to the flames nearest the farmer, fading over 0.6 s when one moves to another flame, with a 2 m margin so two equally near torches don't trade it back and forth. Every flame also gets a halo and a painted pool of light on the ground (additive, following the terrain), fainter where a real light already shines, so far torches still read as lit at almost no cost. Lights stay in the scene by day at zero intensity, for the same reason (no shader rebuild at dusk).
+
+## TD-48 Placement by pointing at the ground
+A tap or click during placement is cast against the terrain height function by marching along the ray and bisecting (no terrain mesh raycast, so it also works on the farmhouse floor and costs nothing to keep). The preview is then anchored at that point instead of following the farmer. Dragging is decided at the press: if the press lands on or right around the preview, the input layer hands that pointer's movement to the preview instead of the camera, keeping the offset between finger and preview so it doesn't jump. The placement rules are untouched; only the farmer-in-the-way check moved to every frame, because an anchored preview can be walked into.
+
+## TD-49 The watering can is state; the migration gives a full can
+Water is a number in the save (`wateringCan.water`, schema 7), checked in the pure farming rules (`performAction` refuses watering with an empty can; workers and rain use `waterPlot` directly and never touch it). Existing farms migrate to a full can so an update never leaves a player unable to water. Tested with saves captured from the real v1.0 and v1.1 builds.

@@ -7,7 +7,7 @@ import type { GameState } from '../game/state';
 import { treeStatus } from '../nature/trees';
 import { mergeParts, paint } from '../rendering/geometry';
 import type { Collider } from './colliders';
-import { terrainHeight } from './terrain';
+import { groundUnder } from './terrain';
 
 /** Interactive trees (v1.1): standing tree, stump, and wood waiting at the stump. */
 
@@ -108,7 +108,7 @@ export class NatureRenderer {
     const logsGeo = cache.geometry('nature:logs', logsGeometry);
     for (const t of NATURE_TREES) {
       const root = new THREE.Group();
-      root.position.set(t.x, terrainHeight(t.x, t.z), t.z);
+      root.position.set(t.x, groundUnder(t.x, t.z, 0.35), t.z);
       root.rotation.y = createRng(t.id.length * 17 + Math.round(t.x))() * Math.PI * 2;
       root.userData.targetId = `tree:${t.id}`;
       const tree = new THREE.Mesh(cache.geometry(`nature:tree:${t.species}`, () => treeGeometry(t.species)), cache.lowPoly);
@@ -127,7 +127,7 @@ export class NatureRenderer {
     }
     for (const w of WEED_PATCHES) {
       const root = new THREE.Group();
-      root.position.set(w.x, terrainHeight(w.x, w.z), w.z);
+      root.position.set(w.x, groundUnder(w.x, w.z, 0.6), w.z);
       root.rotation.y = createRng(w.id.length * 29 + Math.round(w.z))() * Math.PI * 2;
       root.userData.targetId = `weed:${w.id}`;
       const mesh = new THREE.Mesh(cache.geometry(`nature:weed:${w.species}`, () => weedGeometry(w.species)), cache.lowPoly);

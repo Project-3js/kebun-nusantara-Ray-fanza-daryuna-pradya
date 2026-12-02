@@ -7,7 +7,7 @@ import { resolveCollisions, type Collider, type Point2 } from '../world/collider
 import type { NpcLook } from '../config/npcs';
 import { buildCharacter, type CharacterRig, type ToolVisual } from './characterModel';
 
-export type ActionAnimation = 'till' | 'plant' | 'water' | 'fertilize' | 'harvest' | 'use' | 'chop' | 'clear';
+export type ActionAnimation = 'till' | 'plant' | 'water' | 'fertilize' | 'harvest' | 'use' | 'chop' | 'clear' | 'fill';
 
 function smooth(t: number): number {
   return t * t * (3 - 2 * t);
@@ -25,6 +25,8 @@ const ACTION_DURATION: Record<ActionAnimation, number> = {
   use: 0.5,
   chop: SWING_SECONDS,
   clear: 0.6,
+  // As long as the well's bucket takes to come up (DRAW_SECONDS).
+  fill: 1.4,
 };
 
 /** Third-person farmer: movement, collision and procedural animation. */
@@ -245,6 +247,17 @@ export class Player {
           headTilt = 0.25 * arc;
           r.toolSocket.rotation.x = 0.8 * arc;
           break;
+        case 'fill': {
+          // Holds the can out over the rim while the bucket comes up, then tips it level as it fills.
+          const hold = Math.min(1, p / 0.2) * Math.min(1, (1 - p) / 0.15);
+          armR = -1.15 * hold;
+          armL = -0.95 * hold;
+          lean = 0.2 * hold;
+          bodyY = -0.05 * hold;
+          headTilt = 0.3 * hold;
+          r.toolSocket.rotation.x = -0.35 * hold + (p > 0.55 ? 0.35 * hold : 0);
+          break;
+        }
         case 'clear':
           // A low sweep with the sickle.
           bodyY = -0.18 * arc;

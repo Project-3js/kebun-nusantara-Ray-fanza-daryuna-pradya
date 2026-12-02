@@ -148,3 +148,26 @@ export function buildWater(): THREE.Mesh {
   water.name = 'pond';
   return water;
 }
+
+/**
+ * The lowest ground under a round footprint (centre plus eight points on its edge). Objects
+ * set on it sink a little on their uphill side instead of hanging over the downhill side.
+ */
+export function groundUnder(x: number, z: number, radius: number): number {
+  let low = terrainHeight(x, z);
+  if (radius <= 0) return low;
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    low = Math.min(low, terrainHeight(x + Math.cos(a) * radius, z + Math.sin(a) * radius));
+  }
+  return low;
+}
+
+/** The lowest ground under a rectangle (its corners, edge midpoints and centre). */
+export function groundUnderRect(minX: number, maxX: number, minZ: number, maxZ: number): number {
+  let low = Infinity;
+  for (const fx of [0, 0.5, 1]) {
+    for (const fz of [0, 0.5, 1]) low = Math.min(low, terrainHeight(minX + (maxX - minX) * fx, minZ + (maxZ - minZ) * fz));
+  }
+  return low;
+}

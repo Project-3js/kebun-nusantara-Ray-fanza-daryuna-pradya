@@ -90,3 +90,58 @@ export function ambienceMix(phase: number, weather: Weather): AmbienceMix {
     wind: weather === 'cloudy' ? 0.6 : raining ? 0.8 : 0.3,
   };
 }
+
+export interface Direction {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface SkyBodies {
+  /** Unit direction from the viewer to the sun (y < 0: below the horizon). */
+  sun: Direction;
+  /** Unit direction to the moon, opposite the sun across the sky. */
+  moon: Direction;
+  /**
+   * Where the directional light comes from (not normalised, as the renderer's light offset):
+   * the sun by day, the moon by night; through dusk and dawn it swings over the top so
+   * shadows never jump.
+   */
+  light: Direction;
+  /** 0 normally, rising to 1 halfway through the dusk or dawn change-over (dim the light). */
+  changeover: number;
+}
+
+function unit(x: number, y: number, z: number): Direction {
+  const l = Math.hypot(x, y, z);
+  return { x: x / l, y: y / l, z: z / l };
+}
+
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Sun, moon and light from the time of day alone (the farm clock's phase), so sleeping,
+ * reloading and coming back later always show the same sky for the same time. The sun rises
+ * in the east (+x) at 06:00, is highest at noon and sets in the west at 18:00; the moon rises
+ * in the east at 18:00, is highest at midnight and sets at 06:00. Both arcs lean a little
+ * toward +z (south) so the light always comes from one side.
+ */
+export function skyBodies(phase: number): SkyBodies {
+  const a = (phase - 0.25) * Math.PI * 2;
+  const up = Math.sin(a);
+  const across = Math.cos(a);
+  // About an hour and a half of twilight in which the light passes high overhead from one side to the
+  // other, so it turns at most a few degrees per game minute.
+  const fromSun = smoothstep(-0.42, -0.02, up);
+  const changeover = 1 - Math.abs(2 * fromSun - 1);
+  const lightX = -across * 40 + (across * 40 - -across * 40) * fromSun;
+  return {
+    sun: unit(across * 40, up * 46, 18),
+    moon: unit(-across * 40, -up * 46, 18),
+    light: { x: lightX, y: Math.max(12, Math.abs(up) * 46, 46 * changeover), z: 18 },
+    changeover,
+  };
+}

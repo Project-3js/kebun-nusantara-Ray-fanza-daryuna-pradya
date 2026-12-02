@@ -5,6 +5,8 @@ import { createRng } from '../core/rng';
 import { createLowPolyMaterial, mergeParts, paint } from '../rendering/geometry';
 import type { Collider } from './colliders';
 import { HOUSE } from './layout';
+import { BUILDING_INFO } from '../config/buildingInfo';
+import { namePlaque } from '../rendering/signText';
 
 /**
  * The farmhouse: a rumah panggung (stilt house) the farmer can walk into. Steps lead up to a
@@ -385,6 +387,12 @@ export class Farmhouse {
     this.hat.rotation.set(0, 0.6, 0);
     this.hat.visible = false;
     this.fading = [mesh('house:upper', upperGeometry, this.fadeMaterial), mesh('house:roof', roofGeometry, this.fadeMaterial)];
+    // Name plaque hung on the outside of the veranda railing, left of the steps.
+    const plaque = namePlaque(BUILDING_INFO.farmhouse.name, BUILDING_INFO.farmhouse.purpose, 1.3, 0.36);
+    if (plaque) {
+      plaque.position.set(-1.7, FLOOR_Y + 0.26, PLATFORM.maxZ - 0.1 + 0.065);
+      this.group.add(plaque);
+    }
     this.occluderList = [...this.fading];
     for (const o of this.group.children) {
       o.updateMatrix();

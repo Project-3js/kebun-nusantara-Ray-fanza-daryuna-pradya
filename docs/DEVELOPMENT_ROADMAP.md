@@ -2,7 +2,44 @@
 
 Last updated: 2026-12-02.
 
-## Current: v1.1 — Nature Interaction & Daily Life (branch `feature/v1.1-nature-interaction`)
+## Current: v1.2 — Improvements (branch `feature/v1.2-improvements`)
+
+Built on the user's approval to make the eight investigated problems (below) work, on a branch on top of v1.1 so v1.1 can ship on its own. Production (v1.0 on Vercel) is not touched; deployment is the owner's decision after QA.
+
+### Implemented
+1. **Region gates:** name signs; an info card on approach with crops, what to gather and the requirements checked against the player; compact on short phone screens; the gate panel lists what to gather too.
+2. **Building names:** plaques on the farmhouse, barn, market stall, order board, corn mill, worker hut and sambal kitchen (and its site); the purpose in the info card.
+3. **Ground alignment:** everything standing on the ground takes the lowest terrain under its footprint; ferns fixed at the model.
+4. **Looking up:** the camera tilts up into the sky below level pitch, keeping the farmer in frame.
+5. **Sun and moon** along the farm clock, with the light following them and a gentle change-over at dusk and dawn.
+6. **Torch and lantern lighting:** a fixed pool of real lights for the nearest flames (by quality), halos and ground pools for all; also the farmer's own light no longer makes the hat glow.
+7. **Placing by tap and drag** on the ground (phones and desktop), with the placement bar moved clear of the joystick on phones.
+8. **A working well:** a watering can with a water level, filled at the well with an animation and sound; schema 7 with a migration that gives existing farms a full can.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| v1.0 and v1.1 features preserved | Browser-tested | All earlier end-to-end flows and unit/integration tests pass (TESTING.md) |
+| v1.1 and v1.0 saves load in v1.2 | Integration-tested | `tests/integration/v12Migration.test.ts` loads saves captured from the real v1.1 and v1.0 builds: every field unchanged plus a full can |
+| Gate info before interacting; signs readable | Browser-tested and visually verified | `e2e/progression.spec.ts`, `e2e/mobile.spec.ts` (card clear of the action button at three phone sizes); screenshots of the Highland gate's sign and card (desktop and phone) |
+| Building names | Browser-tested and visually verified | `e2e/economy.spec.ts` (purpose in the card); screenshots of each plaque |
+| Nothing floats | Unit-tested and visually verified | `tests/unit/groundAlignment.test.ts` (every scattered kind within 6 cm of the lowest ground under it); close-up screenshots of a fern and of bushes on a slope after the fix (the floating before it was measured numerically) |
+| Camera looks up, farmer stays in frame | Unit- and browser-tested | `tests/unit/cameraRig.test.ts`; `e2e/camera.spec.ts` (mouse and raw touch swipe) |
+| Sun and moon follow the clock | Unit-tested and visually verified | `tests/unit/skyBodies.test.ts`; screenshots at 06:20, 07:00, 09:00, 12:00, 17:00, 17:40, 19:30, 22:00 and 04:40 |
+| Torches light their surroundings at night only; pool bounded | Unit- and browser-tested, visually verified | `tests/unit/torchLights.test.ts`; `e2e/building.spec.ts` (a placed torch lit at 22:00, dark at 12:00); night screenshots on High and Low quality |
+| Tap and drag placement; camera still turns; rules unchanged | Unit- and browser-tested (emulation) | `tests/unit/placementPointer.test.ts`; `e2e/building.spec.ts` (click, drag, E); `e2e/mobile.spec.ts` (tap, joystick, drag, swipe, Place; bar layout at four phone sizes) |
+| Well and watering can | Unit-, integration- and browser-tested, visually verified | `tests/unit/wateringCan.test.ts`; `e2e/well.spec.ts` (desktop and phone); screenshots of the bucket down in the well and back up |
+| Typecheck, lint, unit, integration, E2E, build | Verified | Type check and build pass; lint 0/0; 383 unit and integration tests (46 files); 54 end-to-end runs (desktop and Pixel 7 landscape emulation), 0 failures (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (Chromium emulation with software WebGL only). Frame rate with torch lights on real phones is not measured; Balanced quality (the phone default) uses 2 real lights.
+- The sun and moon are flat discs; there is no lens flare, eclipse or moon phase, and the moon is drawn at the same size whatever its height.
+- One well, by the farmhouse. Watering the outer regions means filling up before going (one full can covers any outer region's plots).
+- Region signs and building plaques are in English, like the rest of the interface (localization is still planned).
+- Placement by tap only moves the preview; rotating is still the Turn button (or R).
+
+## v1.1 — Nature Interaction & Daily Life (branch `feature/v1.1-nature-interaction`; complete, awaiting deployment by the owner)
 
 Built on the user’s instructions on a separate branch from the tagged v1.0 baseline (`v1.0`, app 0.5.2, schema 5). Production (v1.0 on Vercel) is not touched; v1.1 is deployed by the owner only after QA.
 
@@ -36,33 +73,28 @@ Built on the user’s instructions on a separate branch from the tagged v1.0 bas
 - Villagers never enter the house; workers don’t sleep.
 - Game time runs at one game hour per real minute; a night’s sleep is 8–12 real minutes of farm time, so long crops keep growing after waking.
 
-## Investigations (Priority B), not implemented in v1.1
+## Investigations (Priority B) from v1.1 — all fixed in v1.2
+
+The root causes below were found in v1.1; v1.2 implements the proposed corrections (see the v1.2 section above and CHANGELOG.md).
 
 | Reported problem | Root cause found | Proposed correction | Status |
 | --- | --- | --- | --- |
-| Torches and lanterns glow but don’t light their surroundings | Placed torches and lanterns have only an emissive “glow” mesh whose brightness rises at night (`StructureRenderer`, `glowMat`); emissive materials colour the object itself and never light other surfaces, and there is no bloom. The only point light in the scene is the warm lamp that follows the farmer (`GameRenderer.lantern`). Not a parenting, clock or renderer fault. | A small fixed pool (2–4, by quality) of shadowless point lights assigned each moment to the torches and lanterns nearest the camera, intensity from the same night factor (off by day); a cheap additive light-pool disc under every torch for distant ones. A fixed pool avoids shader recompiles; lights follow moved structures and are released when put away. | Code inspection. Not fixed. Needs night-time visual checks and a phone frame-rate check |
-| Camera can’t look up at the sky | `CameraRig` keeps the camera between 10° and 72° above the farmer (`MIN_PITCH = 0.18` rad, `MAX_PITCH = 1.25`); it always looks down at a point just above the farmer, so the sky can only appear at the top edge. | Allow pitch below the farmer (about −20°) with the existing ground clamp and obstruction pull-in, and raise the aim point as pitch goes below zero so the view tilts up into the sky. Same for mouse and swipe. | Code inspection. Not fixed |
-| Objects float above the ground | Every object takes the terrain height at one point (its centre), and models sit on their own origin. Measured over all scattered plants (numbers computed from the real placement code, not visually checked): **all 56 ferns float 0.35–0.44 m** because the fern model starts its fronds 0.35 m up with no stem (`fernGeometry`, a model-origin bug); on slopes, 6 of 25 rocks, 6 of 64 bushes and a few hill trees have a downhill edge more than 10 cm above the ground (up to 0.34 m). Palms, bananas, fruit trees, tea, salak and canopy trees are within 5 cm. Facilities sit at height 0, which is right on today’s flat farm but would not follow terrain elsewhere. | Fix the fern model (fronds from the ground, a small base). For rigid objects (rocks, bushes, stumps, placed buildings) sink to the lowest terrain point under their footprint and add a short skirt or plinth, or tilt small rocks to the slope. Place facilities at the terrain height of their site. No single global offset. | Numeric audit and code inspection. Not fixed. Needs a visual pass from several angles |
-| Functional well | Watering has no quantity: the watering can waters any plot without limit (`farming.ts`). The well is decoration only. | A water level for the can (state, schema 7 migration), shown on the Water tool, used up per watering, refilled at the well with feedback when full; rain could top it up. A real balance change. | Code inspection. Not designed in detail |
-| Region gates only explain themselves after interacting | The gate panel already shows real data (description, level and coin requirements, crops) but only once opened; approaching shows just “Gate to the …”. | Show the same data in the info card as soon as the gate is focused, and a sign with the region’s name at each gate. All data exists in `config/regions.ts` and the crop catalog. | Code inspection. Small and safe; not done without approval |
-| Buildings have no visible names | Prompts and panel titles name the buildings, but only the market stall has a signboard. Buildings that exist: farmhouse, barn (the warehouse), market stall, order board, corn mill, sambal kitchen, worker hut. There is no separate warehouse or workshop. | Small low-poly signboards (name plus one line of purpose) in one consistent style, text from a localization table. | Code inspection. Not done |
-| Building placement on phones | The preview always sits a few metres in front of the farmer (`Game.updatePlacement`), so placing means walking the farmer; one-finger drags turn the camera. | In placement mode, tap or drag on the terrain to move the preview (raycast to the ground, snapped to the grid, existing validation unchanged); two fingers or the joystick for the camera and farmer; keep the Rotate, Place and Cancel bar. | Code inspection. Not done |
-| Day/night and sky | Everything follows the authoritative farm clock: light colour, intensity and direction, sky, stars, weather and ambience are recomputed from `dayPhase(now)` twice a second, so sleeping, reloading and returning stay consistent. There is no visible sun or moon; the one directional light becomes moonlight at night and never sets below the horizon. | Sun and moon discs on the sky dome along the same arc as the light, colours from the same phase; no second timer. | Code inspection. Not done |
+| Torches and lanterns glow but don’t light their surroundings | Placed torches and lanterns have only an emissive “glow” mesh whose brightness rises at night (`StructureRenderer`, `glowMat`); emissive materials colour the object itself and never light other surfaces, and there is no bloom. The only point light in the scene is the warm lamp that follows the farmer (`GameRenderer.lantern`). Not a parenting, clock or renderer fault. | A small fixed pool (2–4, by quality) of shadowless point lights assigned each moment to the torches and lanterns nearest the camera, intensity from the same night factor (off by day); a cheap additive light-pool disc under every torch for distant ones. A fixed pool avoids shader recompiles; lights follow moved structures and are released when put away. | Fixed in v1.2 |
+| Camera can’t look up at the sky | `CameraRig` keeps the camera between 10° and 72° above the farmer (`MIN_PITCH = 0.18` rad, `MAX_PITCH = 1.25`); it always looks down at a point just above the farmer, so the sky can only appear at the top edge. | Allow pitch below the farmer (about −20°) with the existing ground clamp and obstruction pull-in, and raise the aim point as pitch goes below zero so the view tilts up into the sky. Same for mouse and swipe. | Fixed in v1.2 |
+| Objects float above the ground | Every object takes the terrain height at one point (its centre), and models sit on their own origin. Measured over all scattered plants (numbers computed from the real placement code, not visually checked): **all 56 ferns float 0.35–0.44 m** because the fern model starts its fronds 0.35 m up with no stem (`fernGeometry`, a model-origin bug); on slopes, 6 of 25 rocks, 6 of 64 bushes and a few hill trees have a downhill edge more than 10 cm above the ground (up to 0.34 m). Palms, bananas, fruit trees, tea, salak and canopy trees are within 5 cm. Facilities sit at height 0, which is right on today’s flat farm but would not follow terrain elsewhere. | Fix the fern model (fronds from the ground, a small base). For rigid objects (rocks, bushes, stumps, placed buildings) sink to the lowest terrain point under their footprint and add a short skirt or plinth, or tilt small rocks to the slope. Place facilities at the terrain height of their site. No single global offset. | Fixed in v1.2 |
+| Functional well | Watering has no quantity: the watering can waters any plot without limit (`farming.ts`). The well is decoration only. | A water level for the can (state, schema 7 migration), shown on the Water tool, used up per watering, refilled at the well with feedback when full; rain could top it up. A real balance change. | Fixed in v1.2 |
+| Region gates only explain themselves after interacting | The gate panel already shows real data (description, level and coin requirements, crops) but only once opened; approaching shows just “Gate to the …”. | Show the same data in the info card as soon as the gate is focused, and a sign with the region’s name at each gate. All data exists in `config/regions.ts` and the crop catalog. | Fixed in v1.2 |
+| Buildings have no visible names | Prompts and panel titles name the buildings, but only the market stall has a signboard. Buildings that exist: farmhouse, barn (the warehouse), market stall, order board, corn mill, sambal kitchen, worker hut. There is no separate warehouse or workshop. | Small low-poly signboards (name plus one line of purpose) in one consistent style, text from a localization table. | Fixed in v1.2 |
+| Building placement on phones | The preview always sits a few metres in front of the farmer (`Game.updatePlacement`), so placing means walking the farmer; one-finger drags turn the camera. | In placement mode, tap or drag on the terrain to move the preview (raycast to the ground, snapped to the grid, existing validation unchanged); two fingers or the joystick for the camera and farmer; keep the Rotate, Place and Cancel bar. | Fixed in v1.2 |
+| Day/night and sky | Everything follows the authoritative farm clock: light colour, intensity and direction, sky, stars, weather and ambience are recomputed from `dayPhase(now)` twice a second, so sleeping, reloading and returning stay consistent. There is no visible sun or moon; the one directional light becomes moonlight at night and never sets below the horizon. | Sun and moon discs on the sky dome along the same arc as the light, colours from the same phase; no second timer. | Fixed in v1.2 |
 
-## v1.2 backlog (planned, not started)
+## Backlog (planned, not started)
 
 - Enterable building interiors (the farmhouse is walk-in since v1.1; mill, sambal kitchen, barn and others not).
 - NPC daily life and routines on the shared farm clock.
-- Torch and lantern lighting (see Investigations).
 - Interactive guided tutorial with device-aware highlights and arrows.
-- Bahasa Indonesia and English localization (default Bahasa Indonesia).
-- Camera vertical rotation (see Investigations).
-- World object ground-alignment fixes (see Investigations).
-- Region gate information and previews.
-- Building names and descriptions on signs.
-- Functional well with a water level.
-- Mobile building placement by touch on the terrain.
-- Sunrise, sunset and moon movement.
+- Bahasa Indonesia and English localization (default Bahasa Indonesia), including the signs added in v1.2.
+- Frame-rate check of torch lighting on real mid-range phones.
 
 ## Phase 5 — Polishing & Deployment (complete; tagged `v1.0`)
 

@@ -22,12 +22,13 @@ Oil palm is excluded from the game entirely.
 ### Casual rules (Built)
 - Crops never die or wilt, however long the player is away.
 - Watering and compost are optional bonuses: each adds 1 produce. Neither stacks: one watering and one compost per crop.
+- The watering can holds 10 waterings (v1.2), shown on the Water tool as a number and a water line (red at 0). Each watering by hand uses one; rain and hired workers don't. An empty can refuses to water and says where the well is; the well by the farmhouse fills it to the brim (the bucket goes down and comes up full while the farmer holds out the can). A new farm, and every farm updated from v1.1 or earlier, starts with a full can.
 - Harvest quality: normal (no care), good (one kind of care), premium (both). Quality is announced at harvest and its reward is the extra produce. Items are not split into quality grades, which keeps storage simple; that can be revisited during Phase 5 balancing.
 - A full backpack blocks a harvest but the crop stays ready in the field. Nothing is ever deleted silently.
 - Every harvest returns at least one seed, and the seed crate gives 3 free corn seeds whenever the player holds fewer than 3 seeds in total, so farming can never stall.
 
 ### Hybrid tool system (Built)
-Tools: Auto, Hoe, Seeds, Watering can, Compost. With Auto selected the contextual action is always the recommended next step for the focused plot. A manually selected tool is used when it makes sense for that plot; otherwise the recommended action is offered instead, so the player is never blocked by a wrong tool.
+Tools: Auto, Hoe, Seeds, Watering can, Compost (and since v1.1 Axe, Sickle). With Auto selected the contextual action is always the recommended next step for the focused plot; with an empty can, Auto adds compost first (if the player has any) and then asks for water again. A manually selected tool is used when it makes sense for that plot; otherwise the recommended action is offered instead, so the player is never blocked by a wrong tool.
 
 ## Economy (Built in Phase 2)
 
@@ -88,6 +89,8 @@ XP sources: till, plant, water, compost (1 each; compost bin 2), harvest (2–40
 | Spice Garden (west) | Level 7, 1,000 coins | 4 field, 2 tree slots | Lemongrass, ginger, turmeric, pepper, vanilla; cloves, nutmeg |
 | Fruit Orchard (east) | Level 9, 1,600 coins | 2 field, 4 tree slots | Salak; rambutan, mangosteen, durian |
 
+Each gate carries a sign with its region's name (v1.2). Walking up to a gate shows an info card with the region, what grows there, what can be gathered (wood, fiber, forage) and the level and coin requirements, each ticked or crossed against the player's own; on short phone screens the card keeps the name and requirements and the rest is one tap away in the gate panel.
+
 ### Quests
 Main quests (16) tell the story of the farm becoming part of the village, from the first harvest to the king of fruits. Each needs only what earlier steps and levels unlock. Side quests (11) come from Mbok Ijah, Kang Asep, Pak Made, Pak Wayan and Ci Mei; up to three at once, dropped at no cost, and “bring” quests take the items when claimed. Three daily tasks are picked for each local date from seven possibilities that all work in the starting farm; unfinished ones simply disappear at midnight. Rewards: coins, XP and sometimes seeds; item rewards go to the backpack or, if full, the barn.
 
@@ -106,7 +109,9 @@ Levels 1–3: a round every 90, 60 or 40 seconds with 2, 3 or 4 tasks; training 
 ## Advanced gameplay (Built in Phase 4)
 
 ### Building
-Placeables on a 1 m grid, rotatable in quarter turns. Fixed farm buildings (house, barn, market, mill, kitchen, worker hut) stay where they are.
+Placeables on a 1 m grid, rotatable in quarter turns. Fixed farm buildings (house, barn, market, mill, kitchen, worker hut) stay where they are and carry a name plaque (v1.2); facing one shows its name and purpose in the info card.
+
+Placing (v1.2): the preview starts in front of the farmer. A tap or click on the ground puts it there, and it stays while the farmer walks; pressing on the preview and dragging slides it over the ground (a drag anywhere else still turns the camera, two fingers still zoom). Taps more than 25 m from the farmer are refused. E or Place confirms. On phones the placement bar sits bottom right, clear of the joystick and the farmer.
 
 | Item | Size | Cost | Level |
 | --- | --- | --- | --- |
@@ -132,7 +137,7 @@ Placeables on a 1 m grid, rotatable in quarter turns. Fixed farm buildings (hous
 Houses hold 3/5/8 chickens or ducks and 2/4/6 goats by level, and 8/12/18 (goats 6/10/14) finished goods. Animals never get sick or die; unfed animals simply wait.
 
 ### Day, night and weather
-A game day lasts 24 real minutes (one real minute is one game hour): morning 05:17–11:17, afternoon to 17:17, evening to 20:10, then night. Nights are dark blue but readable, lanterns glow and the farmer carries a warm light. Weather changes every 8 minutes; rain chance per slot is 16% in the lowland, 28% in the highlands, 22% in the spice garden and 14% in the orchard. Rain waters every growing crop in its region; it never harms crops.
+A game day lasts 24 real minutes (one real minute is one game hour): morning 05:17–11:17, afternoon to 17:17, evening to 20:10, then night. Nights are dark blue but readable and the farmer carries a warm light. The sun rises in the east at 06:00, crosses the sky and sets in the west at 18:00; the moon follows the opposite arc at night, among the stars (v1.2). Both fade behind clouds and rain. Torches and lanterns light their surroundings at night (v1.2): the nearest few cast real light (4 on High quality, 2 on Balanced, 1 on Low), and every flame has a halo and a soft pool of light on the ground. Weather changes every 8 minutes; rain chance per slot is 16% in the lowland, 28% in the highlands, 22% in the spice garden and 14% in the orchard. Rain waters every growing crop in its region; it never harms crops.
 
 ### Sound
 Synthesized ambience follows time and weather: birds by day (quieter when cloudy, almost silent in rain), crickets at night, rain, and wind. Mute, master volume and nature volume in Settings.
@@ -199,7 +204,8 @@ Growth times range from 90 seconds (corn) to 90 minutes (durian). Rare varieties
 | Action | Desktop | Touch |
 | --- | --- | --- |
 | Walk / run | W A S D or arrows, Shift to run | Drag on the left side (push to the edge to run) |
-| Camera | Drag to orbit, wheel to zoom | Swipe to orbit, pinch to zoom |
+| Camera | Drag to orbit (drag up to look up at the sky), wheel to zoom | Swipe to orbit (swipe up to look up), pinch to zoom |
+| Place a building | Click the ground, or walk; drag the preview to slide it; E to place | Tap the ground; drag the preview to slide it; Place |
 | Act | E, or click the focused target again | Round action button, or tap the focused target again |
 | Chop a tree (hold) | Hold E, or hold the prompt with the mouse | Press and hold the action button |
 | Close a panel | Escape or the close button | Close button |

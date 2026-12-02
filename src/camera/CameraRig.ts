@@ -7,8 +7,17 @@ export interface CameraInput {
   zoom: number;
 }
 
-const MIN_PITCH = 0.18;
+/**
+ * Pitch is how far the drag has tilted the view. From 0 up to MAX_PITCH it is the camera's
+ * height angle above the farmer (looking down). Below 0, down to MIN_PITCH, the camera stays
+ * level with the farmer's shoulders, comes a little closer and tilts its aim up into the sky,
+ * by at most LOOK_UP so the farmer stays in view at the bottom of the screen.
+ */
+const MIN_PITCH = -0.45;
 const MAX_PITCH = 1.25;
+const LOOK_UP = 0.38;
+/** How much closer the camera comes when looking fully up. */
+const LOOK_UP_CLOSER = 0.35;
 const MIN_DISTANCE = 4.5;
 const MAX_DISTANCE = 17;
 /** The camera aims slightly ahead of the farmer so the plot being worked stays visible. */
@@ -67,6 +76,27 @@ export class CameraRig {
     return { x: Math.cos(this.yaw), z: -Math.sin(this.yaw) };
   }
 
+  /** The camera's height angle above the farmer (never below level). */
+  private get elevation(): number {
+    return Math.max(0, this.pitch);
+  }
+
+  /** 0 looking level or down, up to 1 looking fully up. */
+  private get lookUp(): number {
+    return clamp(-this.pitch / -MIN_PITCH, 0, 1);
+  }
+
+  /** Distance along the orbit, a little shorter while looking up. */
+  private get distance(): number {
+    return this.targetDistance * (1 - LOOK_UP_CLOSER * this.lookUp);
+  }
+
+  /** Where the camera looks: the focus, raised while looking up so the view tilts skyward. */
+  private aim(out: THREE.Vector3): THREE.Vector3 {
+    const rise = Math.tan(LOOK_UP * this.lookUp) * this.distance;
+    return out.copy(this.focus).setY(this.focus.y + rise);
+  }
+
   update(dt: number, target: THREE.Vector3, input: CameraInput, occluders: readonly THREE.Object3D[], heightAt: (x: number, z: number) => number): void {
     this.yaw -= input.lookX * 0.0055 * this.sensitivity;
     this.pitch = clamp(this.pitch + input.lookY * 0.0045 * this.sensitivity * (this.invertY ? -1 : 1), MIN_PITCH, MAX_PITCH);
@@ -85,7 +115,7 @@ export class CameraRig {
     const ground = heightAt(this.camera.position.x, this.camera.position.z) + 0.5;
     if (this.camera.position.y < ground) {
       this.camera.position.y = ground;
-      this.camera.lookAt(this.focus);
+      this.camera.lookAt(this.aim(this.tmp));
     }
   }
 
@@ -93,7 +123,7 @@ export class CameraRig {
     if (occluders.length === 0) return 1;
     this.headOf(target);
     this.direction(this.dir);
-    this.toCamera.copy(this.focus).addScaledVector(this.dir, this.targetDistance).sub(this.head);
+    this.toCamera.copy(this.focus).addScaledVector(this.dir, this.distance).sub(this.head);
     const length = this.toCamera.length();
     if (length < 1e-3) return 1;
     this.raycaster.set(this.head, this.toCamera.clone().divideScalar(length));
@@ -120,15 +150,16 @@ export class CameraRig {
   }
 
   private direction(out: THREE.Vector3): THREE.Vector3 {
-    return out.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)).normalize();
+    const e = this.elevation;
+    return out.set(Math.sin(this.yaw) * Math.cos(e), Math.sin(e), Math.cos(this.yaw) * Math.cos(e)).normalize();
   }
 
   /** Places the camera `fraction` of the way from the farmer’s head to its unobstructed spot. */
   private apply(target: THREE.Vector3, fraction: number): void {
     this.headOf(target);
     this.direction(this.dir);
-    this.toCamera.copy(this.focus).addScaledVector(this.dir, this.targetDistance).sub(this.head);
+    this.toCamera.copy(this.focus).addScaledVector(this.dir, this.distance).sub(this.head);
     this.camera.position.copy(this.head).addScaledVector(this.toCamera, fraction);
-    this.camera.lookAt(this.focus);
+    this.camera.lookAt(this.aim(this.tmp));
   }
 }
