@@ -4,20 +4,41 @@ import { getStructure } from '../config/structures';
 import type { PlacedStructure } from '../game/state';
 import { centreOf, footprint, type Rotation } from '../structures/placement';
 import type { Collider } from './colliders';
-import { animalGeometry, structureGeometry } from './structureModels';
-import { groundUnderRect } from './terrain';
+import { animalGeometry, lightAnchor, structureGeometry } from './structureModels';
+import { groundUnderRect, terrainHeight } from './terrain';
 import { freeze } from '../rendering/adaptiveResolution';
+import { glowTexture } from '../rendering/glowTexture';
+import { LIGHT_BUDGET, TorchLights, type LightSource } from './torchLights';
+
+/** Radius of the soft pool of light a flame throws on the ground. */
+const POOL_RADIUS = 3;
+/** How bright that pool is at full night; a flame with a real light keeps only part of it. */
+const POOL_GLOW = 0.9;
+const HALO_SIZE = 1.5;
+
+interface NightLight {
+  source: LightSource;
+  halo: THREE.Sprite;
+  pool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+}
 
 interface View {
   key: string;
   root: THREE.Group;
   animals: Array<{ mesh: THREE.Mesh; target: THREE.Vector2; wait: number }>;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  light: NightLight | null;
 }
 
-/** Draws placed structures, their animals and the placement preview. */
+/** Draws placed structures, their animals, their light at night and the placement preview. */
 export class StructureRenderer {
   readonly group = new THREE.Group();
+  /** Real lights for the torches and lanterns nearest the farmer. */
+  readonly lights: TorchLights;
+  /** Flame halos and pools of light on the ground; drawn only at night, never picked. */
+  private readonly nightGlow = new THREE.Group();
+  private readonly haloMat: THREE.SpriteMaterial;
+  private sources: LightSource[] = [];
   private readonly views = new Map<string, View>();
   private readonly cache: AssetCache;
   private readonly glowMat: THREE.MeshStandardMaterial;
@@ -27,9 +48,14 @@ export class StructureRenderer {
   private readonly ghostBad: THREE.MeshBasicMaterial;
   private colliderList: Collider[] = [];
 
-  constructor(cache: AssetCache) {
+  constructor(cache: AssetCache, lightBudget: number = LIGHT_BUDGET.high) {
     this.cache = cache;
     this.group.name = 'structures';
+    this.lights = new TorchLights(lightBudget);
+    this.nightGlow.name = 'night-glow';
+    this.nightGlow.visible = false;
+    this.group.add(this.lights.group, this.nightGlow);
+    this.haloMat = cache.material('flame-halo', () => new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffb766', transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
     this.glowMat = cache.material('glow', () => new THREE.MeshStandardMaterial({ color: '#ffd27a', emissive: '#ffb347', emissiveIntensity: 0.3, flatShading: true }));
     this.ghostOk = cache.material('ghost-ok', () => new THREE.MeshBasicMaterial({ color: '#7fdc6a', transparent: true, opacity: 0.55, depthWrite: false }));
     this.ghostBad = cache.material('ghost-bad', () => new THREE.MeshBasicMaterial({ color: '#e8604a', transparent: true, opacity: 0.55, depthWrite: false }));
@@ -69,7 +95,7 @@ export class StructureRenderer {
       const key = `${s.kind}|${s.gx}|${s.gz}|${s.rot}|${s.house?.animals.length ?? 0}`;
       const existing = this.views.get(s.id);
       if (existing && existing.key === key) continue;
-      if (existing) this.group.remove(existing.root);
+      if (existing) this.removeView(existing);
       const root = new THREE.Group();
       root.userData.targetId = `structure:${s.id}`;
       const { body, glow } = this.models(s.kind);
@@ -93,19 +119,69 @@ export class StructureRenderer {
       }
       this.group.add(root);
       freeze(root);
-      this.views.set(s.id, { key, root, animals, bounds: { minX: -def.w / 2 + 0.4, maxX: def.w / 2 - 0.4, minZ: -def.d / 2 + 0.6, maxZ: def.d / 2 - 0.4 } });
+      const light = this.nightLight(s.id, s.kind, root);
+      this.views.set(s.id, { key, root, animals, bounds: { minX: -def.w / 2 + 0.4, maxX: def.w / 2 - 0.4, minZ: -def.d / 2 + 0.6, maxZ: def.d / 2 - 0.4 }, light });
     }
     for (const [id, v] of this.views) {
       if (seen.has(id)) continue;
-      this.group.remove(v.root);
+      this.removeView(v);
       this.views.delete(id);
     }
+    this.sources = [...this.views.values()].flatMap((v) => (v.light ? [v.light.source] : []));
     this.colliderList = structures
       .filter((s) => !getStructure(s.kind)?.walkable)
       .map((s) => {
         const r = footprint(getStructure(s.kind)!, s.gx, s.gz, s.rot);
         return { kind: 'box' as const, minX: r.minX + 0.1, maxX: r.maxX - 0.1, minZ: r.minZ + 0.1, maxZ: r.maxZ - 0.1 };
       });
+  }
+
+  private removeView(v: View): void {
+    this.group.remove(v.root);
+    if (!v.light) return;
+    this.nightGlow.remove(v.light.halo, v.light.pool);
+    v.light.pool.geometry.dispose();
+    v.light.pool.material.dispose();
+  }
+
+  /** The flame's halo and its pool of light on the ground, for a structure that gives light. */
+  private nightLight(id: string, kind: string, root: THREE.Object3D): NightLight | null {
+    const anchor = lightAnchor(kind);
+    if (!anchor) return null;
+    const at = new THREE.Vector3(anchor.x, anchor.y, anchor.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), root.rotation.y).add(root.position);
+    const halo = new THREE.Sprite(this.haloMat);
+    halo.position.copy(at);
+    halo.scale.setScalar(HALO_SIZE * (anchor.flicker > 0.5 ? 1 : 0.8));
+    // A disc that follows the ground under the flame, so it lies flat on slopes too.
+    const geo = new THREE.RingGeometry(0, POOL_RADIUS, 24, 4);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) pos.setY(i, terrainHeight(at.x + pos.getX(i), at.z + pos.getZ(i)) + 0.06);
+    geo.computeBoundingSphere();
+    const mat = new THREE.MeshBasicMaterial({
+      map: glowTexture(),
+      color: '#ffab55',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+      blending: THREE.AdditiveBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const pool = new THREE.Mesh(geo, mat);
+    pool.position.set(at.x, 0, at.z);
+    pool.renderOrder = 1;
+    this.nightGlow.add(halo, pool);
+    freeze(halo);
+    freeze(pool);
+    return { source: { id, x: at.x, y: at.y, z: at.z, flicker: anchor.flicker }, halo, pool };
+  }
+
+  /** Torches and lanterns that light their surroundings at night (world positions of the flames). */
+  get lightSources(): readonly LightSource[] {
+    return this.sources;
   }
 
   /** Shows (or hides) the placement preview, tinted by validity. */
@@ -138,9 +214,18 @@ export class StructureRenderer {
     g.position.y += 0.05;
   }
 
-  /** Animals potter about; lanterns glow by night. */
-  update(dt: number, time: number, night: number): void {
+  /** Animals potter about; torches and lanterns glow and light their surroundings by night. */
+  update(dt: number, time: number, night: number, viewer: { x: number; z: number }): void {
     this.glowMat.emissiveIntensity = 0.3 + night * 2.2;
+    this.lights.update(dt, this.sources, viewer, night, time);
+    this.nightGlow.visible = night > 0.01 && this.sources.length > 0;
+    if (this.nightGlow.visible) {
+      this.haloMat.opacity = night * 0.85;
+      for (const v of this.views.values()) {
+        // Nearby flames have a real light on the ground already; the pool makes up the rest.
+        if (v.light) v.light.pool.material.opacity = night * POOL_GLOW * (1 - 0.6 * this.lights.level(v.light.source.id));
+      }
+    }
     for (const v of this.views.values()) {
       for (const a of v.animals) {
         const p = a.mesh.position;

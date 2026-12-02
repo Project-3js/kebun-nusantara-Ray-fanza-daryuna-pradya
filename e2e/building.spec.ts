@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { STAND, advanceSavedClock, continueFromPreparedSave, readSavedJson, watchErrors } from './helpers';
+import { STAND, advanceGameTime, advanceSavedClock, continueFromPreparedSave, enableDiagnostics, readSavedJson, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop building flows');
 
@@ -21,6 +21,47 @@ test('building: place a chicken coop where it fits, and it is saved', async ({ p
   await expect.poll(() => readSavedJson(page, 'structures.0.kind')).toBe('chicken-coop');
   await expect.poll(() => readSavedJson(page, 'coins')).toBe(880);
   await expect(page.locator('.prompt')).toContainText('Open the chicken coop');
+  expect(errors).toEqual([]);
+});
+
+test('building: a torch placed at night lights its surroundings, and goes dark by day', async ({ page }) => {
+  const errors = watchErrors(page);
+  await enableDiagnostics(page);
+  await continueFromPreparedSave(page, { ...STAND.meadow, coins: 500 });
+  type Light = { id: string | null; intensity: number; x: number; z: number };
+  type Debug = { advanceTime(ms: number): number; lights(): { budget: number; sources: string[]; lights: Light[] } };
+  const debug = (): Promise<{ budget: number; sources: string[]; lights: Light[] }> => page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.lights());
+  const goToHour = async (hour: number): Promise<void> => {
+    const day = 24 * 60_000;
+    const now = await page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.advanceTime(0));
+    await advanceGameTime(page, (hour * 60_000 - (now % day) + day) % day || day);
+  };
+  await goToHour(22);
+  await expect(page.locator('.env-pill')).toContainText('22:');
+  // Low graphics quality (as in all tests) still has one real light.
+  expect((await debug()).budget).toBe(1);
+  expect((await debug()).lights.every((l) => l.intensity === 0)).toBe(true);
+
+  await page.getByRole('button', { name: 'Build' }).click();
+  await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).click();
+  await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).click();
+  await expect(page.getByRole('region', { name: 'Placement' })).toContainText('Ready to place');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.toast')).toContainText('Bamboo torch placed.');
+  const id = (await readSavedJson(page, 'structures.0.id')) as string;
+  const gx = (await readSavedJson(page, 'structures.0.gx')) as number;
+  const gz = (await readSavedJson(page, 'structures.0.gz')) as number;
+  await expect.poll(async () => (await debug()).sources).toEqual([id]);
+  // The light fades in on the new torch's flame, in the middle of its 1×1 cell.
+  await expect.poll(async () => (await debug()).lights[0]!.intensity).toBeGreaterThan(3);
+  const light = (await debug()).lights[0]!;
+  expect(light.id).toBe(id);
+  expect(light.x).toBeCloseTo(gx + 0.5, 3);
+  expect(light.z).toBeCloseTo(gz + 0.5, 3);
+
+  await goToHour(12);
+  await expect(page.locator('.env-pill')).toContainText('12:');
+  await expect.poll(async () => (await debug()).lights[0]!.intensity).toBe(0);
   expect(errors).toEqual([]);
 });
 

@@ -69,6 +69,7 @@ import { AdaptiveResolution } from '../rendering/adaptiveResolution';
 import { getStructure } from '../config/structures';
 import { centreOf, footprint, moveStructure, placeStructure, storeStructure, validatePlacement, type Rotation } from '../structures/placement';
 import { StructureRenderer } from '../world/StructureRenderer';
+import { LIGHT_BUDGET } from '../world/torchLights';
 import { buildMenuView, structureView } from './buildView';
 import { upgradeBackpack } from '../economy/warehouse';
 import { wateredByRain } from '../farming/farming';
@@ -302,7 +303,7 @@ export class Game implements GameCommands {
     this.input.onDeviceChange = (device) => this.store.patch({ inputDevice: device });
 
     this.adaptive = new AdaptiveResolution(Math.min(0.75, quality.pixelRatio), quality.pixelRatio);
-    this.structures = new StructureRenderer(this.cache);
+    this.structures = new StructureRenderer(this.cache, LIGHT_BUDGET[quality.name]);
     this.renderer.scene.add(this.structures.group);
     this.nature = new NatureRenderer(this.cache);
     this.renderer.scene.add(this.nature.group);
@@ -417,7 +418,7 @@ export class Game implements GameCommands {
     }
     this.rain.update(dt, this.camera.camera.position, this.envRaining);
     this.world.updateDetail(this.player.position.x, this.player.position.z);
-    this.structures.update(dt, this.elapsed, this.night);
+    this.structures.update(dt, this.elapsed, this.night, this.player.position);
     this.nature.update(dt, this.elapsed);
     this.world.npcs.update(dt, { x: this.player.position.x, z: this.player.position.z }, this.world.colliders, this.world.bounds, this.night > 0.6);
     for (const t of this.npcTargets) {
@@ -1035,6 +1036,8 @@ export class Game implements GameCommands {
         return out;
       },
       advanceTime: (ms: number) => this.advanceGameTime(ms),
+      /** The real torch lights: which flame each one is on and how bright it is now. */
+      lights: () => ({ budget: this.structures.lights.budget, sources: this.structures.lightSources.map((s) => s.id), lights: this.structures.lights.state() }),
     };
   }
 
@@ -1950,6 +1953,8 @@ export class Game implements GameCommands {
       const isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
       const q = resolveQuality(this.settings.graphicsQuality, isTouch, window.devicePixelRatio || 1);
       if (q.name !== this.renderer.profile.name) {
+        // Fewer real torch lights on lower quality (the material rebuild below covers the change).
+        if (this.structures) this.structures.lights.setBudget(LIGHT_BUDGET[q.name]);
         this.renderer.applyQuality(q);
         const w = Math.max(1, this.container.clientWidth);
         const h = Math.max(1, this.container.clientHeight);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GraphicsQuality } from '../game/state';
 import { skyBodies, type Direction } from '../environment/environment';
+import { glowTexture } from './glowTexture';
 
 export interface QualityProfile {
   name: 'high' | 'balanced' | 'low';
@@ -61,22 +62,6 @@ function horizonFade(height: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** A soft round glow (for the sun's halo); a flat colour where there is no document. */
-function radialTexture(): THREE.Texture | null {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  if (!g) return null;
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255,255,255,0.55)');
-  grad.addColorStop(0.35, 'rgba(255,255,255,0.18)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(c);
-}
-
 /** A pale moon with a few soft grey patches. */
 function moonTexture(): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
@@ -127,7 +112,11 @@ export class GameRenderer {
   private readonly sunOffset = SUN_OFFSET.clone();
   private envKey = '';
   /** A warm glow that follows the farmer after dark. */
-  readonly lantern = new THREE.PointLight('#ffb35c', 0, 9, 1.6);
+  /**
+   * The farmer's own soft light at night. It hangs well above the head: just over the hat it
+   * made the hat glow like a lamp.
+   */
+  readonly lantern = new THREE.PointLight('#ffb35c', 0, 11, 1.6);
 
   constructor(container: HTMLElement, quality: QualityProfile) {
     this.quality = quality;
@@ -262,7 +251,7 @@ export class GameRenderer {
     this.hemi.color.set(day > 0.2 ? '#d6ecff' : '#6f7fb8');
     this.renderer.toneMappingExposure = 0.85 + day * 0.17;
     (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - day * 3) * (1 - env.cloud);
-    this.lantern.intensity = Math.max(0, 1 - day * 2.5) * 2.2;
+    this.lantern.intensity = Math.max(0, 1 - day * 2.5) * 3.2;
   }
 
   get profile(): QualityProfile {
@@ -301,7 +290,7 @@ export class GameRenderer {
   followSun(target: THREE.Vector3): void {
     this.sun.target.position.copy(target);
     this.sun.position.copy(target).add(this.sunOffset);
-    this.lantern.position.set(target.x, target.y + 2.2, target.z);
+    this.lantern.position.set(target.x, target.y + 3.4, target.z);
   }
 
   render(camera: THREE.Camera): void {
@@ -322,7 +311,7 @@ export class GameRenderer {
       this.celestial.add(m);
       return m;
     };
-    this.sunGlow = disc(46, '#ffd79a', radialTexture(), true);
+    this.sunGlow = disc(46, '#ffd79a', glowTexture(), true);
     this.sunDisc = disc(13, '#fff4cf', null, false);
     this.moonDisc = disc(10, '#eef1fb', moonTexture(), false);
     this.celestial.name = 'sun-and-moon';
