@@ -430,8 +430,9 @@ export function Hud(): ReactElement {
   const { store } = useGame();
   const device = useUi(store, (s) => s.inputDevice);
   const placing = useUi(store, (s) => s.placing);
+  const sleeping = useUi(store, (s) => s.sleeping);
   return (
-    <div className={`hud hud--${device}`}>
+    <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}`}>
       {device === 'touch' && <Joystick />}
       <TopBar />
       <div className="hud__left">

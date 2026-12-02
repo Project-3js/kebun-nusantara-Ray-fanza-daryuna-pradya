@@ -975,6 +975,13 @@ input[type='range'] {
   padding-bottom: 14px;
 }
 
+/* "Hold E" needs a wider key cap than "E". */
+.prompt--hold kbd {
+  width: auto;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+
 .prompt__progress {
   position: absolute;
   left: 16px;
@@ -2385,7 +2392,8 @@ input[type='range'] {
   gap: 6px;
   padding: 24px;
   border: 0;
-  background: radial-gradient(ellipse at 50% 80%, rgba(255, 214, 140, 0.92), rgba(250, 236, 205, 0.96) 55%, rgba(246, 240, 226, 0.97));
+  /* See-through dawn light: the farmer is still in bed behind it. */
+  background: radial-gradient(ellipse at 50% 100%, rgba(255, 214, 140, 0.45), rgba(250, 236, 205, 0.18) 70%, rgba(246, 240, 226, 0.1));
   color: #3a2a12;
   font: inherit;
   text-align: center;
@@ -2408,6 +2416,54 @@ input[type='range'] {
 .wake__line {
   font-size: 15px;
   font-weight: 600;
+}
+
+/* The morning message sits on its own card so it stays readable over the scene. */
+.wake__card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 18px 28px 20px;
+  border-radius: 22px;
+  background: rgba(253, 246, 230, 0.92);
+  box-shadow: var(--shadow);
+}
+
+/* Night falls over everything while the farmer sleeps. */
+.sleep-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 79;
+  display: grid;
+  place-content: center;
+  background: #0f1730;
+  color: #e9e3d2;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms ease-in-out;
+}
+
+.sleep-veil.is-on {
+  opacity: 0.86;
+  pointer-events: auto;
+}
+
+/* Going to bed and getting up: the controls step aside and can't be used. */
+.hud--asleep,
+.hud--asleep * {
+  pointer-events: none !important;
+}
+
+.hud--asleep .hud__bottom,
+.hud--asleep .action-touch,
+.hud--asleep .prompt,
+.hud--asleep .joystick-zone,
+.hud--asleep .topbar__actions {
+  opacity: 0;
+  transition: opacity 300ms ease;
 }
 
 @keyframes dawn {

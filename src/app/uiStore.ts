@@ -304,6 +304,8 @@ export interface UiSnapshot {
   wake: { time: string; lines: string[] } | null;
   /** Set only while a chop swing is under way; cleared when it lands or stops. */
   chopSwing: ChopSwingView | null;
+  /** Going to bed or getting up ('settling': controls inert) or asleep (night falls). */
+  sleeping: 'none' | 'settling' | 'asleep';
   panel: PanelView | null;
   tutorial: TutorialView | null;
   toasts: ToastMessage[];
@@ -343,6 +345,7 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   stats: null,
   wake: null,
   chopSwing: null,
+  sleeping: 'none',
   panel: null,
   tutorial: null,
   toasts: [],

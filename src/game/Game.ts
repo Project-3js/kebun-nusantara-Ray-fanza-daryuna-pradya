@@ -3,7 +3,7 @@ import { AssetCache } from '../assets/AssetCache';
 import type { UiStore, ToastMessage, PromptView, PlotCardView, TutorialView } from '../app/uiStore';
 import { CameraRig } from '../camera/CameraRig';
 import { STAGE_LABELS, getCrop } from '../config/crops';
-import { AUTOSAVE_INTERVAL_MS, INTERACTION, plotLayout } from '../config/gameConfig';
+import { AUTOSAVE_INTERVAL_MS, INTERACTION, PLAYER, plotLayout } from '../config/gameConfig';
 import { FERTILIZER_ITEM_ID, getItem } from '../config/items';
 import { GameClock } from '../core/clock';
 import {
@@ -76,6 +76,8 @@ import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES, getNatureTree, 
 import { clearWeed, weedObstacles, weedStatus } from '../nature/weeds';
 import { advanceSimulation } from './simulation';
 import { canSleep, sleepPlan } from '../sleep/sleep';
+import { bedCentre, bedLyingPose, bedSideSpot, farmhouseFloorAt, isOnFarmhouse } from '../world/farmhouse';
+import { overlaps } from '../world/colliders';
 import { isReady as plotIsReady } from '../farming/farming';
 import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/trees';
 import { IMPACT_SECONDS, startHold, stepHold, type ChopHold } from '../nature/chopHold';
@@ -213,6 +215,8 @@ export class Game implements GameCommands {
   private lastHintAt = 0;
   /** An interaction pressed during an animation runs as soon as the animation ends. */
   private queuedInteract = false;
+  /** Going to bed, sleeping and getting up again, or null. */
+  private sleepSeq: { stage: 'walk' | 'turn' | 'lie' | 'asleep' | 'wake' | 'getup'; t: number; before: { ready: number; products: number }; started: boolean } | null = null;
   /** Chopping in progress while the interact control is held, or null. */
   private chop: ChopHold | null = null;
   private chopSwingSeq = 0;
@@ -281,12 +285,13 @@ export class Game implements GameCommands {
       ...DISCOVERIES.map((d) => ({ id: `discovery:${d.id}`, kind: 'discovery' as const, x: d.x, z: d.z, reach: 2.8 })),
       ...FORAGE_SPOTS.map((f) => ({ id: `forage:${f.id}`, kind: 'forage' as const, x: f.x, z: f.z, reach: 2.1 })),
       ...NPCS.map((n) => ({ id: `npc:${n.id}`, kind: 'npc' as const, x: n.home.x, z: n.home.z, reach: 2.6 })),
-      // The farmhouse door, at the foot of its stairs; the bed is inside (v1.1).
-      { id: 'bed', kind: 'bed' as const, x: -13, z: -4.6, reach: 2.2 },
+      // The bed inside the farmhouse, reachable only from up in the house (v1.1).
+      { id: 'bed', kind: 'bed' as const, ...bedCentre(), reach: 1.9, level: 'house' as const },
     ];
     for (const prop of this.world.props) prop.mesh.userData.targetId = prop.id;
+    this.world.farmhouse.bed.userData.targetId = 'bed';
     const facilityPickables = Object.values(this.world.facilities.visuals).map((v) => v.root);
-    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh), ...facilityPickables, ...this.world.regionProps.pickables, ...this.world.npcs.pickables]);
+    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh), ...facilityPickables, ...this.world.regionProps.pickables, ...this.world.npcs.pickables, this.world.farmhouse.bed]);
     this.npcTargets = targets.filter((t) => t.kind === 'npc');
 
     this.camera = new CameraRig(1);
@@ -457,6 +462,14 @@ export class Game implements GameCommands {
   private updatePlaying(dt: number, now: number, input: InputFrame): void {
     const s = this.state!;
     s.playTimeSec += dt;
+    if (this.sleepSeq) {
+      // Going to bed runs on its own; the player only watches (and can still pause).
+      this.updateSleep(dt);
+      this.camera.update(dt, this.player.position, { lookX: 0, lookY: 0, zoom: 0 }, this.world.cameraOccluders, (x, z) => this.world.heightAt(x, z));
+      s.player = { x: this.player.position.x, z: this.player.position.z, facing: this.player.facing };
+      this.updateHouseView();
+      return;
+    }
 
     if (input.toolSlot !== null) {
       const tool = TOOLS[input.toolSlot - 1];
@@ -508,6 +521,7 @@ export class Game implements GameCommands {
     }
 
     s.player = { x: this.player.position.x, z: this.player.position.z, facing: this.player.facing };
+    this.updateHouseView();
 
     if (input.tap) {
       const outcome = this.interaction.handleTap(input.tap, this.camera.camera, this.player.position.x, this.player.position.z);
@@ -990,7 +1004,8 @@ export class Game implements GameCommands {
     if (!enabled) return;
     (window as unknown as { __kebunDebug?: unknown }).__kebunDebug = {
       camera: () => ({ yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom }),
-      player: () => ({ x: this.player.position.x, z: this.player.position.z, facing: this.player.facing }),
+      player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, facing: this.player.facing, pose: this.player.visualPose() }),
+      house: () => ({ open: this.world.farmhouse.isOpen, level: this.interaction.level }),
       advanceTime: (ms: number) => this.advanceGameTime(ms),
     };
   }
@@ -1052,37 +1067,128 @@ export class Game implements GameCommands {
   private wakeTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
-   * Sleeps until morning: moves the farm clock to the wake time and processes everything
-   * due through the shared simulation step, once; then saves and shows the wake-up screen.
-   * Only possible from the confirmation panel.
+   * Goes to bed (from the confirmation panel): the farmer walks to the side of the bed, lies
+   * down, and sleeps; the farm clock moves to the wake time and everything due is processed
+   * once through the shared simulation step; the farm is saved; at dawn the farmer gets up
+   * beside the bed. The rule is checked here, not only in the interface.
    */
   async sleep(): Promise<void> {
-    if (!this.state || this.mode !== 'playing' || this.panel !== 'sleep') return;
+    if (!this.state || this.mode !== 'playing' || this.panel !== 'sleep' || this.sleepSeq) return;
     const start = this.clock.now();
-    // The sleep itself re-checks the rule; the interface is not trusted.
     const check = canSleep(start);
     if (!check.ok) {
       this.closePanel();
       this.toast(check.reason, 'info');
       return;
     }
-    const plan = sleepPlan(start);
-    const before = {
-      ready: this.state.plots.filter((p) => plotIsReady(p, start)).length,
-      products: this.state.buildings.reduce((n, b) => n + totalItems(b.storage), 0) + this.state.structures.reduce((n, x) => n + (x.house ? totalItems(x.house.storage) : 0), 0),
-    };
     this.closePanel();
+    this.chop = null;
+    this.queuedInteract = false;
+    this.interaction.cancelAutoMove(true);
     this.input.enabled = false;
-    const now = this.advanceGameTime(plan.durationMs);
-    await this.saveNow();
+    this.input.reset();
+    this.sleepSeq = { stage: 'walk', t: 0, before: this.overnightCounts(start), started: false };
+    this.store.patch({ sleeping: 'settling', chopSwing: null });
+  }
+
+  private overnightCounts(now: number): { ready: number; products: number } {
     const s = this.state!;
-    const ready = s.plots.filter((p) => plotIsReady(p, now)).length;
-    const products = s.buildings.reduce((n, b) => n + totalItems(b.storage), 0) + s.structures.reduce((n, x) => n + (x.house ? totalItems(x.house.storage) : 0), 0);
+    return {
+      ready: s.plots.filter((p) => plotIsReady(p, now)).length,
+      products: s.buildings.reduce((n, b) => n + totalItems(b.storage), 0) + s.structures.reduce((n, x) => n + (x.house ? totalItems(x.house.storage) : 0), 0),
+    };
+  }
+
+  private updateSleep(dt: number): void {
+    const seq = this.sleepSeq!;
+    seq.t += dt;
+    const p = this.player.position;
+    const heightAt = (x: number, z: number): number => this.world.heightAt(x, z);
+    switch (seq.stage) {
+      case 'walk': {
+        // Straight to the side of the bed; the room is small and the prompt only shows nearby.
+        const spot = bedSideSpot();
+        const dx = spot.x - p.x;
+        const dz = spot.z - p.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.08 || seq.t > 5) {
+          // If something kept the farmer from the spot, they step onto it only when it's clear.
+          if (d >= 0.08 && !this.world.colliders.some((c) => overlaps(spot, PLAYER.radius, c))) this.player.place(spot.x, spot.z, this.player.facing, heightAt(spot.x, spot.z));
+          seq.stage = 'turn';
+          seq.t = 0;
+          this.player.idle(dt);
+          break;
+        }
+        const speed = Math.min(1, d / 0.6 + 0.3);
+        this.player.update(dt, { x: (dx / d) * speed, z: (dz / d) * speed }, false, this.world.colliders, this.world.bounds, heightAt);
+        break;
+      }
+      case 'turn': {
+        const bed = bedCentre();
+        this.player.faceTowards(bed.x, bed.z, dt, 14);
+        this.player.idle(dt);
+        if (seq.t > 0.35) {
+          // Tools down, hat off onto the chest, and into bed.
+          this.player.setTool('none');
+          this.player.rig.setHatVisible(false);
+          this.world.farmhouse.setHatOnChest(true);
+          this.player.lieDown(bedLyingPose());
+          seq.stage = 'lie';
+          seq.t = 0;
+        }
+        break;
+      }
+      case 'lie':
+        this.player.idle(dt);
+        if (this.player.isLying) {
+          this.world.farmhouse.setSleeping(true);
+          this.store.patch({ sleeping: 'asleep' });
+          seq.stage = 'asleep';
+          seq.t = 0;
+        }
+        break;
+      case 'asleep':
+        this.player.idle(dt);
+        // Once the night has fallen over the screen, the time passes, once.
+        if (seq.t > 1.0 && !seq.started) {
+          seq.started = true;
+          void this.passTheNight(seq.before);
+        }
+        break;
+      case 'wake':
+        this.player.idle(dt);
+        break;
+      case 'getup':
+        this.player.idle(dt);
+        if (!this.player.inBed) {
+          this.player.rig.setHatVisible(true);
+          this.world.farmhouse.setHatOnChest(false);
+          this.player.setTool(TOOL_VISUAL[this.state!.selectedTool]);
+          this.sleepSeq = null;
+          this.store.patch({ sleeping: 'none' });
+          if (this.mode === 'playing' && this.panel === null) this.input.enabled = true;
+        }
+        break;
+    }
+  }
+
+  /** Moves the farm to the wake time through the shared step, saves, and greets the morning. */
+  private async passTheNight(before: { ready: number; products: number }): Promise<void> {
+    const start = this.clock.now();
+    // Checked again: the walk to bed took a little time.
+    const check = canSleep(start);
+    const plan = sleepPlan(start);
+    const now = check.ok ? this.advanceGameTime(plan.durationMs) : start;
+    await this.saveNow();
+    if (!this.sleepSeq || !this.state) return;
+    const after = this.overnightCounts(now);
     const lines: string[] = [];
-    if (ready > before.ready) lines.push(`${ready - before.ready} ${ready - before.ready === 1 ? 'crop is' : 'crops are'} ready to harvest.`);
-    if (products > before.products) lines.push(`${products - before.products} ${products - before.products === 1 ? 'product is' : 'products are'} waiting to be collected.`);
-    if (lines.length === 0) lines.push('The farm rested with you.');
-    this.store.patch({ wake: { time: plan.wakeLabel, lines } });
+    if (after.ready > before.ready) lines.push(`${after.ready - before.ready} ${after.ready - before.ready === 1 ? 'crop is' : 'crops are'} ready to harvest.`);
+    if (after.products > before.products) lines.push(`${after.products - before.products} ${after.products - before.products === 1 ? 'product is' : 'products are'} waiting to be collected.`);
+    if (lines.length === 0) lines.push(check.ok ? 'The farm rested with you.' : 'You dozed off for a moment.');
+    this.sleepSeq.stage = 'wake';
+    this.sleepSeq.t = 0;
+    this.store.patch({ wake: { time: check.ok ? plan.wakeLabel : plan.nowLabel, lines }, sleeping: 'settling' });
     if (this.wakeTimer) clearTimeout(this.wakeTimer);
     this.wakeTimer = setTimeout(() => this.dismissWake(), 4000);
   }
@@ -1092,7 +1198,37 @@ export class Game implements GameCommands {
     this.wakeTimer = null;
     if (!this.store.get().wake) return;
     this.store.patch({ wake: null });
-    if (this.mode === 'playing' && this.panel === null) this.input.enabled = true;
+    if (this.sleepSeq?.stage === 'wake') {
+      // Up again, beside the bed; control returns once standing.
+      this.sleepSeq.stage = 'getup';
+      this.sleepSeq.t = 0;
+      this.world.farmhouse.setSleeping(false);
+      this.player.getUp(bedSideSpot().yaw);
+    } else if (this.mode === 'playing' && this.panel === null) this.input.enabled = true;
+  }
+
+  /** Leaves any bed or sleep state at once (new game, continue, quitting to the menu). */
+  private resetSleep(): void {
+    this.sleepSeq = null;
+    if (this.wakeTimer) clearTimeout(this.wakeTimer);
+    this.wakeTimer = null;
+    this.player.clearBed();
+    this.player.rig.setHatVisible(true);
+    this.world.farmhouse.setSleeping(false);
+    this.world.farmhouse.setHatOnChest(false);
+    this.store.patch({ sleeping: 'none', wake: null });
+  }
+
+  /**
+   * Which level the farmer is on (interaction targets follow), and whether the farmhouse is
+   * open: roof and upper walls faded while the farmer is up on it or near the top of the steps.
+   */
+  private updateHouseView(): void {
+    const { x, z } = this.player.position;
+    const up = isOnFarmhouse(x, z);
+    this.interaction.level = up ? 'house' : 'ground';
+    const open = up || (farmhouseFloorAt(x, z) ?? 0) > 0.6;
+    if (open !== this.world.farmhouse.isOpen) this.world.farmhouse.setOpen(open);
   }
 
   // ---------------------------------------------------------------- environment
@@ -1448,7 +1584,7 @@ export class Game implements GameCommands {
       else if (status.kind === 'protected') prompt = { label: `${tree ? TREE_SPECIES[tree.species].name : 'Tree'} (protected)`, tool: null, enabled: false, reason: status.note };
     } else if (focus?.kind === 'bed') {
       const check = canSleep(now);
-      prompt = check.ok ? { label: 'Go to bed (inside the farmhouse)', tool: null, enabled: true } : { label: 'Farmhouse door', tool: null, enabled: false, reason: `${check.reason} (in ${formatDuration(check.availableInMs)})` };
+      prompt = check.ok ? { label: 'Sleep in bed', tool: null, enabled: true } : { label: 'Bed', tool: null, enabled: false, reason: `${check.reason} (in ${formatDuration(check.availableInMs)})` };
     } else if (focus?.kind === 'weed') {
       const patch = getWeedPatch(focus.id.slice('weed:'.length));
       if (patch) prompt = { label: `Clear ${WEED_SPECIES[patch.species].localName.toLowerCase()}`, tool: 'sickle', enabled: true };
@@ -1626,6 +1762,7 @@ export class Game implements GameCommands {
     this.plots.sync(state.plots, this.clock.now());
     this.chop = null;
     this.store.patch({ chopSwing: null });
+    this.resetSleep();
     this.backpackOpen = false;
     this.movedDistance = 0;
     this.lookAmount = 0;
@@ -1707,6 +1844,10 @@ export class Game implements GameCommands {
     this.placing = null;
     this.structures.setGhost(null);
     this.structureKey = null;
+    this.chop = null;
+    this.resetSleep();
+    this.world.farmhouse.setOpen(false);
+    this.interaction.level = 'ground';
     this.mode = 'menu';
     this.plots.setFocus(null);
     this.plots.setGuide(null);

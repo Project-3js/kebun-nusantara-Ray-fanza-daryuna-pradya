@@ -11,7 +11,11 @@ export interface InteractionTarget {
   reach: number;
   /** Fixed spot to walk to when selected from afar (used for buildings). */
   stand?: { x: number; z: number };
+  /** Where the target can be reached from: on the ground (default) or up in the farmhouse. */
+  level?: TargetLevel;
 }
+
+export type TargetLevel = 'ground' | 'house';
 
 export interface AutoMoveGoal {
   targetId: string;
@@ -30,6 +34,8 @@ export class InteractionSystem {
   private readonly raycaster = new THREE.Raycaster();
   private byId: Map<string, InteractionTarget>;
   focusedId: string | null = null;
+  /** The level the farmer is on; only targets on the same level can be focused or tapped. */
+  level: TargetLevel = 'ground';
   selectedId: string | null = null;
   goal: AutoMoveGoal | null = null;
   private stuckTimer = 0;
@@ -61,7 +67,11 @@ export class InteractionSystem {
   }
 
   inReach(target: InteractionTarget, px: number, pz: number): boolean {
-    return Math.hypot(target.x - px, target.z - pz) <= target.reach;
+    return this.sameLevel(target) && Math.hypot(target.x - px, target.z - pz) <= target.reach;
+  }
+
+  private sameLevel(target: InteractionTarget): boolean {
+    return (target.level ?? 'ground') === this.level;
   }
 
   /** Raycasts the scene at a tap and returns the interaction target under it, if any. */
@@ -82,7 +92,8 @@ export class InteractionSystem {
   handleTap(ndc: { x: number; y: number }, camera: THREE.Camera, px: number, pz: number): TapOutcome {
     const id = this.pick(ndc, camera);
     const target = this.get(id);
-    if (!id || !target) return { type: 'none' };
+    // Nothing on another level can be reached by walking straight there (the bed from outside).
+    if (!id || !target || !this.sameLevel(target)) return { type: 'none' };
     const near = this.inReach(target, px, pz);
     if (near && this.focusedId === id) return { type: 'confirm', targetId: id };
     this.selectedId = id;
@@ -158,6 +169,7 @@ export class InteractionSystem {
     let best: string | null = null;
     let bestScore = Infinity;
     for (const t of this.targets) {
+      if (!this.sameLevel(t)) continue;
       const dx = t.x - px;
       const dz = t.z - pz;
       const d = Math.hypot(dx, dz);
