@@ -45,6 +45,13 @@ npm run test:e2e      # Playwright, against the production build
 | adaptive.test.ts | Resolution steps down when slow, up after sustained smooth frames, ignores pauses |
 | balance.test.ts | Every crop, recipe and animal profitable; pacing within targets; regions affordable at their level; old-curve XP keeps its level (and writes docs/BALANCE.md on request) |
 | production.test.ts | Queueing takes ingredients (backpack then barn), queue limits, sequential timestamp completion including offline, idempotency, pause when full and resume on collect, partial collect, building and upgrading keep queue and storage |
+| regionPreview.test.ts (v1.2) | A gate's preview lists the region's crops (no rare seeds), the wood and fiber to gather, level and coin requirements with the player's own numbers, and whether each is met |
+| groundAlignment.test.ts (v1.2) | Every scattered kind (ferns, rocks and bushes on slopes included) sits within 6 cm of the lowest ground under its footprint; footprint sampling is never above the centre; facilities stay put on the flat farm |
+| cameraRig.test.ts (v1.2) | Looking down by default; dragging up tilts into the sky with the farmer still on screen and the camera above ground (also on slopes); limits both ways; smooth through the horizon; obstruction pull-in looking up or down; inverted look |
+| skyBodies.test.ts (v1.2) | Sun rises in the east at 06:00, highest at noon, sets in the west at 18:00; the moon on the opposite arc; light from the sun by day and the moon by night; the light turns slowly at dusk and dawn; the same sky for the same time on any day |
+| torchLights.test.ts (v1.2) | Nearest flames within reach get the real lights, at most the budget, with a keep margin; dark by day, dim at dusk; smooth hand-over while walking past a row (no level jumps more than one frame of fade, never all dark); a stored torch lets go at once, a moved one is followed; the pool never changes size and casts no shadows; each light sits in its torch's or lantern's flame at every turn; halos and ground pools only at night, following the ground, fainter where a real light shines; a stored torch takes its glow with it |
+| placementPointer.test.ts (v1.2) | Ray to ground on flat ground, on a hillside, at the sky and past the far limit; a centre-screen tap lands where the game camera looks on the real terrain; snapping a footprint to the grid around a point; grabbing on and near the preview; drags stop at the reach |
+| wateringCan.test.ts (v1.2) | New games start full; one per watering; an empty can pours nothing; filling to the brim and refusing when full; empty-can watering offered disabled with the way to the well and refused by the rules; the Auto tool composts first while empty; v6 saves migrate to a full can; damaged levels are rejected; the well bucket goes down, fills and comes back up |
 
 ### Integration (tests/integration, fake IndexedDB)
 | File | Covers |
@@ -58,6 +65,7 @@ npm run test:e2e      # Playwright, against the production build
 | v5Migration.test.ts | A Phase 4 save mid-level 7 keeps level 7 and its claimed rewards on the new curve |
 | progressionPersistence.test.ts | A real Phase 2 save migrated to v3 with retroactive XP and once-only level rewards; exact round trip of quests, regions, workers and exploration; offline worker rounds happen once across saves and reloads |
 | economyPersistence.test.ts | A real Phase 1 (v1) save migrated to v2 without loss; exact round trip of coins, barn, buildings, queues and orders; production while closed completes once and never again after reload |
+| v12Migration.test.ts (v1.2) | Real saves written by the v1.1 build (tests/fixtures/v1.1-save.json: a corn plot planted and watered) and the v1.0 build load through the save manager with every field unchanged plus a full watering can (v1.0 also gets its nature state); saving writes schema 7; the water level survives save and reload |
 
 ### End-to-end (e2e, Playwright, production build)
 | Project | Test |
@@ -101,6 +109,15 @@ npm run test:e2e      # Playwright, against the production build
 | desktop (v1.1) | Bed by day says when bedtime starts; Stay up cancels; Sleep: controls inert, farmer lies on the mattress (pose checked) through the night, wakes at 06:00 with the save holding the spot beside the bed; gets up beside the bed clear of it; control returns; “Too early for bed”; after reload still morning, farmer standing beside the bed |
 | mobile-landscape (v1.1) | Tap the bed’s action, confirm Sleep, the farmer lies down, tap through the morning, the farmer gets up |
 | mobile-landscape (v1.1) | All seven tools fit between the joystick and the action button at 640×360, 667×375, 844×390 and 932×430 (no overlap, each tool at least 36 px wide, names shown in full or not at all) |
+| desktop (v1.2) | At the highland gate the info card shows the region, its crops, what to gather and the requirements with ✓/✗ against the player; the opened panel lists the same |
+| mobile-landscape (v1.2) | A gate's info card stays clear of the action button at 640×360, 667×375 and 844×390; the full details open with one tap |
+| desktop (v1.2) | Facing the market shows its name and purpose in the info card |
+| desktop and mobile-landscape (v1.2) | Dragging the mouse up (or swiping up with raw touch events) tilts the view up to the sky; dragging down looks down again |
+| desktop (v1.2) | A torch placed at night through the build menu takes a real light at its flame within a second; at noon the light is off |
+| desktop (v1.2) | Clicking the ground puts the placement preview there; walking away leaves it; dragging it moves it without turning the camera; E places it at the dragged spot (saved) |
+| mobile-landscape (v1.2) | Tap the ground (raw touch events) to put the preview there; the hint disappears; the joystick walks without taking it along; dragging the preview moves it, not the camera; a swipe elsewhere still turns the camera; Place saves it at the dragged spot. The placement bar stays clear of the joystick and of the middle of the view at four phone sizes |
+| desktop (v1.2) | With an empty can: the Auto tool offers compost; the Water tool shows 0 and refuses with the way to the well; clicking into the well's mouth walks there; E fills it (the bucket goes down and comes up full), saved at 10; a full can is left alone; back at the plot, watering works and uses one (saved at 9) |
+| mobile-landscape (v1.2) | The same with taps: the action button is disabled with the reason; tap the well, fill with the action button, tap the plot, water |
 
 Economy E2E tests start from a prepared save: a new game is started through the UI, then the save is edited in IndexedDB (with the checksum recomputed in the page) to put the farmer at a facility with known items, and continued.
 
@@ -128,19 +145,19 @@ Under software rendering frames are slow, so a test must wait for the state it n
 
 Wait for a panel’s opening animation to finish before tapping inside it. If a tap is held up (for example by something covering the target), Playwright retries after scrolling the target into view, which can leave a scrolling list a few pixels down; in v1.1 this failed the journal scrolling test once on GitHub’s runner (list 6 px down, exactly the Daily tab’s offset), and never locally.
 
-## Latest results (2026-12-02, v1.1.0 second round on `feature/v1.1-nature-interaction`)
+## Latest results (2026-12-02, v1.2.0 on `feature/v1.2-improvements`)
 
 | Check | Result |
 | --- | --- |
 | Type check (`tsc -b`) | Pass |
 | Lint (`oxlint --format default`) | 0 warnings, 0 errors |
-| Unit + integration | 330 passed, 0 failed (38 files) |
+| Unit + integration | 383 passed, 0 failed (46 files) |
 | Production build (`npm run build`, with service worker) | Pass |
-| End-to-end | 45 passed, 0 failed: 44 distinct flows, the journal flow on both desktop and phone (the 43 skips are each project skipping the other device’s tests) |
-| Visual checks (screenshots, desktop and phone emulation) | Farmhouse from the front and inside with the roof faded; the bed prompt; walking to the bed; lying down (normal and close range: head on the pillow, blanket on the mattress, no floating or clipping seen); night veil; see-through dawn with the farmer still in bed; getting up beside the bed with the hat back on; chop bar and chop ring mid-hold; phone toolbar at 667 and 844 px |
-| Physical devices | Not done (no phone or Safari/Firefox here) |
+| End-to-end | 54 passed, 0 failed in 18.1 minutes: 53 distinct flows, the journal flow on both desktop and phone (the 52 skips are each project skipping the other device’s tests) |
+| Visual checks (screenshots through the DevTools protocol, desktop and phone emulation) | The Highland gate's sign and info card on desktop and phone (the other gates use the same code with their own names); each building plaque, the sambal kitchen site and built; a fern and bushes on a slope after the fix, seen up close (the floating before the fix was measured, not photographed: ferns 0.35–0.44 m up); looking up at the sky (desktop and phone); the sun at 06:20, 07:00, 09:00, 12:00, 17:00 and 17:40, the moon at 19:30, 22:00 and 04:40; torches and lanterns at dusk and night on High (4 real lights) and Low (1 real light), and from above; placing by tap on a phone at 640×360 and 844×390 (bar clear of the joystick and the farmer); the well with the bucket down in the water and back up, the farmer holding out the can; the Water tool at 3 and 10 |
+| Physical devices | Not done (no phone or Safari/Firefox here). Frame rate with torch lights not measured on a real phone |
 
-Earlier v1.1 first-round results (same day): unit + integration 309 passed (36 files); end-to-end 42 passed.
+v1.1.0 second round (same day, for reference): unit + integration 330 passed (38 files); end-to-end 45 passed.
 
 Environment: Node 22.23, headless Chrome for Testing 158 with SwiftShader software WebGL.
 

@@ -2,7 +2,7 @@
 
 A cozy, stylized low-poly 3D farming game set on an Indonesian tropical plantation. Built with React, Three.js and TypeScript on Vite, saving locally to IndexedDB, designed landscape-first for desktop and mobile browsers, and headed for Android and iOS packaging later.
 
-**Version 1.1.0 — “Nature Interaction & Daily Life”** on branch `feature/v1.1-nature-interaction`, built on the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
+**Version 1.2.0 — improvements** on branch `feature/v1.2-improvements`, built on v1.1.0 “Nature Interaction & Daily Life” (branch `feature/v1.1-nature-interaction`) and the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
 
 ## What you can do today
 
@@ -20,7 +20,9 @@ A seed crate by the field gate gives free corn seeds whenever you run low, and a
 
 Nature and daily life (v1.1): hold to chop sengon, teak and pine trees with the axe for wood (old banyans are protected), clear alang-alang and wild scrub with the sickle for fiber, build a log bench, wooden fence or scarecrow from them, and walk into the farmhouse to sleep in its bed from 18:00 until 06:00 while the farm keeps working.
 
-Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act (hold E to chop), B for the backpack, J for the journal, R to rotate while building, 1–7 for tools (press 3 again to cycle seeds; 6 is the axe, 7 the sickle), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button (press and hold it to chop).
+Improvements (v1.2): the watering can holds 10 waterings and is filled at the well; torches and lanterns light their surroundings at night; the sun and moon cross the sky with the farm clock; the camera can look up at the sky; region gates and buildings carry name signs, and walking up to a gate shows what the region offers and what it takes to open; on phones, tap the ground to put a building there and drag it to adjust; trees, rocks and plants no longer float on slopes.
+
+Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera (drag up to look at the sky), scroll to zoom, E to act (hold E to chop), B for the backpack, J for the journal, R to rotate while building, 1–7 for tools (press 3 again to cycle seeds; 6 is the axe, 7 the sickle), Escape to pause. Click or tap a plot to walk to it. While building, click the ground to put the preview there and drag it to slide it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button (press and hold it to chop); while building, tap the ground and drag the preview.
 
 ## Requirements
 
