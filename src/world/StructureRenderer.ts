@@ -5,7 +5,7 @@ import type { PlacedStructure } from '../game/state';
 import { centreOf, footprint, type Rotation } from '../structures/placement';
 import type { Collider } from './colliders';
 import { animalGeometry, structureGeometry } from './structureModels';
-import { terrainHeight } from './terrain';
+import { groundUnderRect } from './terrain';
 import { freeze } from '../rendering/adaptiveResolution';
 
 interface View {
@@ -54,8 +54,10 @@ export class StructureRenderer {
 
   private place(root: THREE.Object3D, kind: string, gx: number, gz: number, rot: Rotation): void {
     const def = getStructure(kind)!;
-    const c = centreOf(footprint(def, gx, gz, rot));
-    root.position.set(c.x, terrainHeight(c.x, c.z), c.z);
+    const rect = footprint(def, gx, gz, rot);
+    const c = centreOf(rect);
+    // On the lowest ground under the footprint, so no corner hangs in the air on a slope.
+    root.position.set(c.x, groundUnderRect(rect.minX, rect.maxX, rect.minZ, rect.maxZ), c.z);
     root.rotation.y = -rot * (Math.PI / 2);
   }
 

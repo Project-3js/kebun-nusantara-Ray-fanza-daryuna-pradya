@@ -217,6 +217,8 @@ export class Game implements GameCommands {
   private queuedInteract = false;
   /** Going to bed, sleeping and getting up again, or null. */
   private sleepSeq: { stage: 'walk' | 'turn' | 'lie' | 'asleep' | 'wake' | 'getup'; t: number; before: { ready: number; products: number }; started: boolean } | null = null;
+  /** Diagnostics only: a fixed camera for visual checks, or null for the normal camera. */
+  private debugView: { from: [number, number, number]; to: [number, number, number] } | null = null;
   /** Chopping in progress while the interact control is held, or null. */
   private chop: ChopHold | null = null;
   private chopSwingSeq = 0;
@@ -447,6 +449,13 @@ export class Game implements GameCommands {
     this.plots.animate(this.elapsed);
     this.world.update(this.elapsed, dt);
     this.renderer.followSun(this.player.position);
+    if (this.debugView) {
+      // Diagnostics only: a free camera for visual checks (see exposeDiagnostics).
+      const cam = this.camera.camera;
+      cam.position.set(...this.debugView.from);
+      cam.lookAt(...this.debugView.to);
+      cam.updateMatrixWorld();
+    }
     this.renderer.render(this.camera.camera);
 
     if (this.mode === 'playing' || this.mode === 'paused') {
@@ -1006,6 +1015,22 @@ export class Game implements GameCommands {
       camera: () => ({ yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom }),
       player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, facing: this.player.facing, pose: this.player.visualPose() }),
       house: () => ({ open: this.world.farmhouse.isOpen, level: this.interaction.level }),
+      view: (from: [number, number, number] | null, to?: [number, number, number]) => {
+        this.debugView = from && to ? { from, to } : null;
+      },
+      /** Positions of the first few instances of a scattered kind (e.g. 'veg:fern'). */
+      instances: (name: string, count = 5) => {
+        const out: Array<[number, number, number]> = [];
+        this.world.root.traverse((o) => {
+          if (!(o instanceof THREE.InstancedMesh) || o.name !== name) return;
+          const m = new THREE.Matrix4();
+          for (let i = 0; i < Math.min(count, o.count); i++) {
+            o.getMatrixAt(i, m);
+            out.push([m.elements[12]!, m.elements[13]!, m.elements[14]!]);
+          }
+        });
+        return out;
+      },
       advanceTime: (ms: number) => this.advanceGameTime(ms),
     };
   }

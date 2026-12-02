@@ -5,6 +5,7 @@ import { mergeParts, paint } from '../rendering/geometry';
 import { sparkleGeometry, sparkleMaterial } from '../rendering/markers';
 import type { Collider } from './colliders';
 import { FACILITY_SITES, type FacilityId, type FacilitySite } from './layout';
+import { groundUnder } from './terrain';
 
 /** Procedural low-poly models for the Phase 2 facilities. Each faces +z before rotation. */
 
@@ -182,7 +183,8 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
   const make = (id: FacilityId, key: string, build: () => THREE.BufferGeometry): THREE.Mesh => {
     const site = FACILITY_SITES[id];
     const root = new THREE.Group();
-    root.position.set(site.x, 0, site.z);
+    // On the lowest ground under the building (flat on today's farm; correct anywhere).
+    root.position.set(site.x, groundUnder(site.x, site.z, Math.max(site.width, site.depth) / 2), site.z);
     root.rotation.y = site.rotY;
     const mesh = new THREE.Mesh(cache.geometry(key, build), mat);
     mesh.castShadow = true;

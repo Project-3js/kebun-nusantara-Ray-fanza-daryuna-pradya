@@ -10,7 +10,7 @@ import { signPanel, signTexture } from '../rendering/signText';
 import { getRegion } from '../config/regions';
 import { sparkleGeometry, sparkleMaterial } from '../rendering/markers';
 import type { Collider } from './colliders';
-import { terrainHeight } from './terrain';
+import { groundUnder, terrainHeight } from './terrain';
 
 /** Region gates, hidden discoveries and forage patches. */
 
@@ -146,7 +146,8 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
     const cx = (r.gate.ax + r.gate.bx) / 2;
     const cz = (r.gate.az + r.gate.bz) / 2;
     const root = new THREE.Group();
-    root.position.set(cx, terrainHeight(cx, cz), cz);
+    // Both posts stand on the ground: take the lower of the two post spots.
+    root.position.set(cx, Math.min(terrainHeight(r.gate.ax, r.gate.az), terrainHeight(r.gate.bx, r.gate.bz), terrainHeight(cx, cz)), cz);
     root.rotation.y = Math.atan2(r.gate.bz - r.gate.az, r.gate.bx - r.gate.ax) * -1;
     const posts = new THREE.Mesh(cache.geometry('gate:posts', gatePostsGeometry), mat);
     const closed = new THREE.Mesh(cache.geometry('gate:closed', () => gatePanel(false)), mat);
@@ -177,7 +178,7 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
   const sparkleMat = cache.material('sparkle', sparkleMaterial);
   for (const d of DISCOVERIES) {
     const root = new THREE.Group();
-    root.position.set(d.x, terrainHeight(d.x, d.z), d.z);
+    root.position.set(d.x, groundUnder(d.x, d.z, 1), d.z);
     root.rotation.y = createRng(d.id.length * 13)() * Math.PI * 2;
     const mesh = new THREE.Mesh(cache.geometry(`discovery:${d.prop}`, () => propGeometry(d.prop)), mat);
     mesh.castShadow = true;
@@ -196,7 +197,7 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
   for (const f of FORAGE_SPOTS) {
     const color = getItem(f.itemId)?.color ?? '#ffffff';
     const root = new THREE.Group();
-    root.position.set(f.x, terrainHeight(f.x, f.z), f.z);
+    root.position.set(f.x, groundUnder(f.x, f.z, 0.8), f.z);
     const full = new THREE.Mesh(cache.geometry(`forage:${color}:full`, () => foragePatch(color, true)), mat);
     const empty = new THREE.Mesh(cache.geometry(`forage:${color}:empty`, () => foragePatch(color, false)), mat);
     for (const m of [full, empty]) {
