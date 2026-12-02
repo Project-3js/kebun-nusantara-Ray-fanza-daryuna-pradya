@@ -46,7 +46,7 @@ import type { EconomyResult } from '../economy/ledgerState';
 import { moveItems, storeHarvest, upgradeWarehouse } from '../economy/warehouse';
 import { getBuilding, getRecipe } from '../config/production';
 import { buildPanelView, facilityActivity, facilityCard, facilityPrompt, itemsView } from './economyView';
-import { claimableCount, gateView, journalView, mainQuestView, npcView } from './worldView';
+import { claimableCount, gateView, journalView, mainQuestView, npcView, regionPreview, type RegionPreview } from './worldView';
 import type { RegionId } from '../config/crops';
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
 import { getNpc, NPCS } from '../config/npcs';
@@ -1574,6 +1574,7 @@ export class Game implements GameCommands {
       const region = getRegion(focus.id.slice(5) as RegionId);
       const open = s.regions.includes(focus.id.slice(5) as RegionId);
       prompt = { label: open ? `Road to the ${region?.name}` : `Gate to the ${region?.name}`, tool: null, enabled: true };
+      plotCard = gateCard(regionPreview(s, focus.id.slice(5) as RegionId));
     } else if (focus?.kind === 'tree') {
       const tree = getNatureTree(focus.id.slice('tree:'.length));
       const status = tree ? treeStatus(s, tree.id, now) : { kind: 'absent' as const };
@@ -1928,4 +1929,21 @@ export class Game implements GameCommands {
       }
     }
   }
+}
+
+/** A list for a small card: the first few, then how many more. */
+function shortList(items: readonly string[], max = 4): string {
+  return items.length <= max ? items.join(', ') : `${items.slice(0, max).join(', ')} +${items.length - max} more`;
+}
+
+/** What lies behind a region gate, shown as soon as the gate is in focus. */
+function gateCard(p: RegionPreview): PlotCardView {
+  const lines: NonNullable<PlotCardView['lines']> = [{ text: `Crops: ${shortList(p.crops)}`, extra: true }];
+  if (p.resources.length > 0) lines.push({ text: `Gather: ${shortList(p.resources, 3)}`, extra: true });
+  if (p.unlocked) lines.push({ text: 'Open: walk on through', tone: 'ok' });
+  else {
+    lines.push({ text: `Level ${p.level} needed (you: ${p.playerLevel})`, tone: p.levelMet ? 'ok' : 'missing' });
+    lines.push({ text: `${p.coins} coins to open`, tone: p.coinsMet ? 'ok' : 'missing' });
+  }
+  return { title: p.name, detail: p.description, progress: null, watered: null, fertilized: null, ready: false, lines, label: 'Region details' };
 }

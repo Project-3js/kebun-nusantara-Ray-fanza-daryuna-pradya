@@ -1,0 +1,80 @@
+import * as THREE from 'three';
+
+/** The interface's typeface, so signs in the world match the HUD. */
+const FONT_FAMILY = '"Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif';
+
+export interface SignTextOptions {
+  title: string;
+  /** A smaller second line (a building's purpose). */
+  subtitle?: string;
+  background: string;
+  ink: string;
+  /** Canvas size in pixels; keep the aspect of the board it goes on. */
+  width?: number;
+  height?: number;
+}
+
+/**
+ * Text for a signboard, drawn on a canvas and used as a texture. The text is fitted to the
+ * board and drawn again once the interface font has loaded. Returns null where there is no
+ * document (unit tests build the world without a browser).
+ */
+export function signTexture(o: SignTextOptions): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  const w = (canvas.width = o.width ?? 1024);
+  const h = (canvas.height = o.height ?? 256);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  const fit = (text: string, weight: number, size: number, maxWidth: number): number => {
+    let px = size;
+    for (; px > 10; px -= 2) {
+      ctx.font = `${weight} ${px}px ${FONT_FAMILY}`;
+      if (ctx.measureText(text).width <= maxWidth) break;
+    }
+    return px;
+  };
+  const draw = (): void => {
+    ctx.fillStyle = o.background;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = o.ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const maxWidth = w * 0.9;
+    if (o.subtitle) {
+      fit(o.title, 800, h * 0.4, maxWidth);
+      ctx.fillText(o.title, w / 2, h * 0.36);
+      fit(o.subtitle, 600, h * 0.22, maxWidth);
+      ctx.globalAlpha = 0.82;
+      ctx.fillText(o.subtitle, w / 2, h * 0.74);
+      ctx.globalAlpha = 1;
+    } else {
+      fit(o.title, 800, h * 0.52, maxWidth);
+      ctx.fillText(o.title, w / 2, h * 0.53);
+    }
+    texture.needsUpdate = true;
+  };
+  draw();
+  void document.fonts?.load(`800 48px ${FONT_FAMILY}`).then(draw, () => undefined);
+  return texture;
+}
+
+/** A flat, lit panel carrying sign text, facing +z; `double` adds the same text on the back. */
+export function signPanel(texture: THREE.Texture, width: number, height: number, double = false): THREE.Group {
+  const group = new THREE.Group();
+  const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.92, metalness: 0 });
+  const geometry = new THREE.PlaneGeometry(width, height);
+  const front = new THREE.Mesh(geometry, material);
+  front.name = 'sign-text';
+  group.add(front);
+  if (double) {
+    const back = new THREE.Mesh(geometry, material);
+    back.rotation.y = Math.PI;
+    back.name = 'sign-text';
+    group.add(back);
+  }
+  return group;
+}

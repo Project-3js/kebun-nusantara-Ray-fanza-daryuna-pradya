@@ -6,6 +6,8 @@ import { getItem } from '../config/items';
 import { REGION_AREAS } from '../config/worldMap';
 import { createRng } from '../core/rng';
 import { mergeParts, paint } from '../rendering/geometry';
+import { signPanel, signTexture } from '../rendering/signText';
+import { getRegion } from '../config/regions';
 import { sparkleGeometry, sparkleMaterial } from '../rendering/markers';
 import type { Collider } from './colliders';
 import { terrainHeight } from './terrain';
@@ -22,7 +24,7 @@ function gatePostsGeometry(): THREE.BufferGeometry {
     paint(new THREE.CylinderGeometry(0.2, 0.24, 3.2, 6), WOOD_DARK, { position: [-3.9, 1.6, 0] }),
     paint(new THREE.CylinderGeometry(0.2, 0.24, 3.2, 6), WOOD_DARK, { position: [3.9, 1.6, 0] }),
     paint(new THREE.BoxGeometry(8.6, 0.26, 0.3), WOOD, { position: [0, 3.15, 0] }),
-    paint(new THREE.BoxGeometry(2.6, 0.7, 0.1), '#f2e3bc', { position: [0, 2.6, 0.16] }),
+    paint(new THREE.BoxGeometry(3.9, 0.86, 0.1), '#f2e3bc', { position: [0, 2.58, 0.16] }),
     paint(new THREE.ConeGeometry(0.5, 0.4, 4), '#8c5a30', { position: [-3.9, 3.45, 0], rotation: [0, Math.PI / 4, 0] }),
     paint(new THREE.ConeGeometry(0.5, 0.4, 4), '#8c5a30', { position: [3.9, 3.45, 0], rotation: [0, Math.PI / 4, 0] }),
   ]);
@@ -155,6 +157,17 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
       root.add(m);
     }
     open.visible = false;
+    // The region's name on the gate's board, readable from both sides.
+    const text = signTexture({ title: getRegion(r.id)?.name ?? '', background: '#f2e3bc', ink: '#4a3220', width: 1024, height: 210 });
+    if (text) {
+      const sign = signPanel(text, 3.8, 0.78);
+      sign.position.set(0, 2.58, 0.215);
+      root.add(sign);
+      const back = signPanel(text, 3.8, 0.78);
+      back.position.set(0, 2.58, 0.105);
+      back.rotation.y = Math.PI;
+      root.add(back);
+    }
     group.add(root);
     pickables.push(root);
     gateLeaves.set(r.id, { closed, open });

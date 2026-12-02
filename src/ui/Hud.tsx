@@ -156,9 +156,19 @@ function PlotCard(): ReactElement | null {
   const backpackOpen = useUi(store, (s) => s.backpackOpen);
   if (!card || backpackOpen) return null;
   return (
-    <section className={`panel plot-card${card.ready ? ' is-ready' : ''}`} aria-label="Plot details">
+    <section className={`panel plot-card${card.ready ? ' is-ready' : ''}${card.lines?.length ? ' plot-card--rich' : ''}`} aria-label={card.label ?? 'Plot details'}>
       <h2 className="plot-card__title">{card.title}</h2>
       <p className="plot-card__detail">{card.detail}</p>
+      {card.lines && card.lines.length > 0 && (
+        <ul className="plot-card__lines">
+          {card.lines.map((l) => (
+            <li key={l.text} className={[l.tone ? `is-${l.tone}` : '', l.extra ? 'is-extra' : ''].join(' ').trim() || undefined}>
+              {l.tone === 'ok' ? '✓ ' : l.tone === 'missing' ? '✗ ' : ''}
+              {l.text}
+            </li>
+          ))}
+        </ul>
+      )}
       {card.progress !== null && (
         <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(card.progress * 100)}>
           <div className="progress__fill" style={{ width: `${Math.round(card.progress * 100)}%` }} />

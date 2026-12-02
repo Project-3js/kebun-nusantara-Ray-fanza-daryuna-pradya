@@ -43,6 +43,13 @@ export interface PlotCardView {
   rain?: boolean;
   fertilized: boolean | null;
   ready: boolean;
+  /**
+   * Extra facts (region previews, building purposes); `tone` marks a met or missing
+   * requirement; `extra` lines are left out on short phone screens.
+   */
+  lines?: Array<{ text: string; tone?: 'ok' | 'missing'; extra?: boolean }>;
+  /** What the card describes, for assistive technology (defaults to plot details). */
+  label?: string;
 }
 
 export interface ItemView {
@@ -205,6 +212,8 @@ export type PanelView =
       levelMet: boolean;
       coinsMet: boolean;
       crops: string[];
+      /** What can be gathered there (wood, fiber, foraging). */
+      resources: string[];
     }
   | {
       kind: 'npc';

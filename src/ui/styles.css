@@ -671,6 +671,24 @@ input[type='range'] {
   color: var(--ink-soft);
 }
 
+.plot-card__lines {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.plot-card__lines .is-ok {
+  color: var(--daun);
+}
+
+.plot-card__lines .is-missing {
+  color: var(--cabai);
+}
+
 .progress {
   margin-top: 10px;
   height: 8px;
@@ -1290,6 +1308,17 @@ input[type='range'] {
   }
   .plot-card {
     padding: 9px 12px;
+  }
+
+  /* Short phone screens: a rich card keeps its title and requirements only, so it stays clear
+     of the action button; the full details are one tap away in the panel. */
+  .hud--touch .plot-card--rich .plot-card__detail,
+  .hud--touch .plot-card__lines .is-extra {
+    display: none;
+  }
+
+  .hud--touch .plot-card--rich .plot-card__lines {
+    margin-top: 4px;
   }
   .plot-card__title {
     font-size: 15px;

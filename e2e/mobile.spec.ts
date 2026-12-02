@@ -119,3 +119,32 @@ test('touch layout: all seven tools fit between the joystick and the action butt
   await page.getByRole('button', { name: 'Axe', exact: true }).tap();
   await expect(page.getByRole('button', { name: 'Axe', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('touch layout: a region gate’s preview card stays clear of the action button', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.highlandGate, coins: 120 });
+  const card = page.getByRole('region', { name: 'Region details' });
+  await expect(card).toContainText('Highland Plantation');
+  await expect(card.locator('li.is-missing')).toHaveText(['✗ Level 5 needed (you: 1)', '✗ 500 coins to open']);
+  type Box = { x: number; y: number; width: number; height: number };
+  const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  for (const size of [
+    { width: 640, height: 360 },
+    { width: 667, height: 375 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(250);
+    const c = (await card.boundingBox())!;
+    for (const sel of ['.action-button', '.action-touch__label']) {
+      const b = (await page.locator(sel).boundingBox())!;
+      expect(overlaps(c, { x: b.x - 8, y: b.y - 8, width: b.width + 16, height: b.height + 16 }), `card over ${sel} at ${size.width}×${size.height}`).toBe(false);
+    }
+  }
+  // The full details are one tap away.
+  await page.locator('.action-button').tap();
+  const dialog = page.getByRole('dialog', { name: 'Highland Plantation' });
+  await expect(dialog).toContainText('Grows here: Strawberry');
+  await expect(dialog).toContainText('To gather: wood (Sumatran pine)');
+  expect(errors).toEqual([]);
+});
