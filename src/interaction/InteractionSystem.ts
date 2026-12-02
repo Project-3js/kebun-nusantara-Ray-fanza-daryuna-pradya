@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { INTERACTION } from '../config/gameConfig';
 
-export type TargetKind = 'plot' | 'seed-crate' | 'compost-bin' | 'facility' | 'gate' | 'npc' | 'discovery' | 'forage' | 'structure';
+export type TargetKind = 'plot' | 'seed-crate' | 'compost-bin' | 'facility' | 'gate' | 'npc' | 'discovery' | 'forage' | 'structure' | 'tree';
 
 export interface InteractionTarget {
   id: string;

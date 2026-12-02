@@ -1,6 +1,6 @@
 import { CROPS } from './crops';
 
-export type ItemKind = 'seed' | 'produce' | 'product' | 'supply';
+export type ItemKind = 'seed' | 'produce' | 'product' | 'supply' | 'material';
 
 export interface ItemDefinition {
   id: string;
@@ -18,6 +18,7 @@ export interface ItemDefinition {
 }
 
 export const FERTILIZER_ITEM_ID = 'fertilizer';
+export const WOOD_ITEM_ID = 'wood';
 
 /** Processed goods made in production buildings (see config/production.ts). */
 const PRODUCTS: ReadonlyArray<Pick<ItemDefinition, 'id' | 'name' | 'localName' | 'color' | 'sellPrice'>> = [
@@ -52,6 +53,8 @@ for (const c of CROPS) {
 }
 for (const p of PRODUCTS) items.push({ ...p, kind: 'product', stackSize: 30, buyPrice: 0 });
 items.push({ id: FERTILIZER_ITEM_ID, name: 'Compost', kind: 'supply', stackSize: 30, color: '#6e4a2c', sellPrice: 3, buyPrice: 10 });
+// v1.1 natural materials
+items.push({ id: WOOD_ITEM_ID, name: 'Wood', localName: 'Kayu', kind: 'material', stackSize: 50, color: '#9a6b3c', sellPrice: 4, buyPrice: 0 });
 
 export const ITEMS: readonly ItemDefinition[] = items;
 const ITEM_INDEX = new Map(ITEMS.map((i) => [i.id, i]));

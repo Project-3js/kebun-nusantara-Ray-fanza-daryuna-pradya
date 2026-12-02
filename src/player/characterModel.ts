@@ -18,7 +18,7 @@ const STRAW = '#ddb86b';
 const STRAW_DARK = '#b08a45';
 const DARK = '#3a2a1c';
 
-export type ToolVisual = 'none' | 'hoe' | 'can' | 'seeds' | 'fertilizer';
+export type ToolVisual = 'none' | 'hoe' | 'can' | 'seeds' | 'fertilizer' | 'axe';
 
 export interface CharacterRig {
   root: THREE.Group;
@@ -149,6 +149,11 @@ export function buildCharacter(cache: AssetCache, look: NpcLook = FARMER_LOOK, k
     fertilizer: toolMesh('tool:fertilizer', () => mergeParts([
       paint(new THREE.BoxGeometry(0.2, 0.26, 0.12), '#6e4a2c', { position: [0, -0.12, 0.08] }),
       paint(new THREE.BoxGeometry(0.21, 0.07, 0.13), '#6aa83e', { position: [0, -0.06, 0.08] }),
+    ])),
+    axe: toolMesh('tool:axe', () => mergeParts([
+      paint(new THREE.CylinderGeometry(0.028, 0.032, 0.95, 6), '#8a5a34', { position: [0, 0, 0.12], rotation: [Math.PI / 2 - 0.15, 0, 0] }),
+      paint(new THREE.BoxGeometry(0.05, 0.2, 0.17), '#7d8a92', { position: [0, -0.02, 0.56], rotation: [0.15, 0, 0] }),
+      paint(new THREE.BoxGeometry(0.02, 0.22, 0.04), '#c9d2d8', { position: [0, -0.02, 0.65], rotation: [0.15, 0, 0] }),
     ])),
   };
 

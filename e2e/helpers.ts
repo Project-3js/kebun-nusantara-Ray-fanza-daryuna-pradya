@@ -144,3 +144,52 @@ export function readSaved(page: Page, field: 'coins' | 'warehouseItems'): Promis
     field,
   );
 }
+
+/**
+ * Moves the farm’s time forward while playing, through the game’s own time advancement
+ * (the same routine sleeping uses). Needs the debug flag; see enableDiagnostics.
+ */
+export async function advanceGameTime(page: Page, ms: number): Promise<void> {
+  await page.evaluate((delta) => (window as unknown as { __kebunDebug: { advanceTime(ms: number): number } }).__kebunDebug.advanceTime(delta), ms);
+}
+
+/** Turns on the read-only diagnostics and the test time skip for every page load. */
+export async function enableDiagnostics(page: Page): Promise<void> {
+  await page.addInitScript(() => window.localStorage.setItem('kebun-debug', '1'));
+}
+
+/**
+ * Simulates time passing while the game is closed: raises the farm clock offset stored in
+ * the save (with its checksum), so the next Continue processes the elapsed time through the
+ * normal load-time catch-up. Call it from the title screen.
+ */
+export async function advanceSavedClock(page: Page, ms: number): Promise<void> {
+  await page.evaluate(async (delta) => {
+    const fnv = (t: string): string => {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < t.length; i++) {
+        h ^= t.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return (h >>> 0).toString(16).padStart(8, '0');
+    };
+    const db = await new Promise<IDBDatabase>((res, rej) => {
+      const r = indexedDB.open('kebun-nusantara');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    const rec = await new Promise<{ data: { clockOffsetMs: number }; checksum: string }>((res) => {
+      const g = db.transaction('saves').objectStore('saves').get('main');
+      g.onsuccess = () => res(g.result);
+    });
+    rec.data.clockOffsetMs += delta;
+    rec.checksum = fnv(JSON.stringify(rec.data));
+    await new Promise<void>((res, rej) => {
+      const tx = db.transaction('saves', 'readwrite');
+      tx.objectStore('saves').put(rec);
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+    });
+    db.close();
+  }, ms);
+}

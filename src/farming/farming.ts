@@ -21,9 +21,9 @@ export interface Plot {
 }
 
 export type FarmAction = 'till' | 'plant' | 'water' | 'fertilize' | 'harvest';
-export type ToolId = 'auto' | 'hoe' | 'seeds' | 'can' | 'fertilizer';
+export type ToolId = 'auto' | 'hoe' | 'seeds' | 'can' | 'fertilizer' | 'axe';
 
-export const TOOLS: readonly ToolId[] = ['auto', 'hoe', 'seeds', 'can', 'fertilizer'];
+export const TOOLS: readonly ToolId[] = ['auto', 'hoe', 'seeds', 'can', 'fertilizer', 'axe'];
 
 export const ACTION_TOOL: Record<FarmAction, ToolId> = {
   till: 'hoe',
@@ -201,6 +201,7 @@ function canPerformWithTool(plot: Plot, tool: ToolId, now: number): boolean {
     case 'fertilizer':
       return s.kind === 'planted' && !s.fertilized && !isReady(plot, now);
     case 'auto':
+    case 'axe':
       return false;
   }
 }

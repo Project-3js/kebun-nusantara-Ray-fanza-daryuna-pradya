@@ -23,7 +23,9 @@ export type GameEvent =
   | { type: 'build'; buildingId: string }
   | { type: 'feed'; animals: number }
   | { type: 'place'; kind: string }
-  | { type: 'buy-animal' };
+  | { type: 'buy-animal' }
+  | { type: 'chop' }
+  | { type: 'fell'; treeId: string };
 
 export function xpForEvent(e: GameEvent): number {
   switch (e.type) {
@@ -65,6 +67,10 @@ export function xpForEvent(e: GameEvent): number {
       return 2;
     case 'buy-animal':
       return 5;
+    case 'chop':
+      return 1;
+    case 'fell':
+      return 6;
   }
 }
 

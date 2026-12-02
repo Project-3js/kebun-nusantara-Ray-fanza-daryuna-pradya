@@ -2,6 +2,24 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [Unreleased] — v1.1 “Nature Interaction & Daily Life” (branch `feature/v1.1-nature-interaction`)
+
+Baseline: tag `v1.0` (app 0.5.2, schema 5). Modules are added one at a time.
+
+### Module 1: Tree cutting
+- **Harvestable trees** with stable ids: a village woodlot south-west of the farm (sengon and teak), Sumatran pines in the highlands, and a few in the spice garden and orchard. Each species takes a set number of axe chops (sengon 3, pine 4, teak 5) and gives wood (3, 4, 6). Chop progress is kept.
+- **Protected trees:** old banyans (beringin) refuse the axe with an explanation. **Decorative trees** remain scenery and are never interactive.
+- **Axe** as tool 6 (key 6, toolbar, tool icon, model in the farmer’s hands, chop swing); like the hoe for tilling, chopping takes up the axe automatically.
+- **Stumps** regrow on a timer (15, 25 and 40 minutes) once their wood is collected. If the backpack is full, the wood waits by the stump; nothing is ever lost.
+- **Wood** (kayu) is a new material: backpack Materials group, barn (Store all includes materials), market (4 coins), and building: a log bench (4 wood) and a wooden fence (2 wood), paid with coins atomically from backpack then barn.
+- Nothing can be built on tree spots. Decorative plants near interactive trees are no longer drawn, without changing the seeded layout of anything else. A tree whose spot is covered by a building placed in v1.0 stays absent, so older farms are never disturbed.
+- XP: 1 per chop, 6 for felling.
+- Save schema 6 (nature state), with migration tested on a real save written by v1.0.
+
+### Groundwork for Module 3 (sleeping)
+- Each farm’s clock can run ahead of the device clock by a saved, forward-only offset (`clockOffsetMs`, schema 6). Game time is the device clock plus the offset and still never goes backwards; switching farms re-bases the clock. A single routine moves farm time forward and runs the normal catch-up (workers, production, animals, orders, daily tasks); crops, weather and daylight follow from the clock.
+- End-to-end tests now skip time through the game’s own clock (in play, behind the debug flag; or in the save, for time passing while closed) instead of shifting the browser’s clock. Three tests that shifted the browser clock had failed intermittently late in long runs; with this change the full suite passes and runs about 25% faster. The workers test still uses a real device-clock jump.
+
 ## [0.5.2] — 2026-12-01 — Scrollable panels on phones (from mobile testing)
 
 ### Fixed

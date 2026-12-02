@@ -92,6 +92,14 @@ Every E2E test that plays fails on any console error or uncaught exception.
 
 Under software rendering, Playwright’s `page.screenshot` sometimes waits indefinitely for a stable frame. End-to-end tests therefore assert on the DOM and on saved data, not on images. For manual visual review, frames are captured through the Chrome DevTools Protocol (`Page.captureScreenshot`). Running more than one software-rendered browser at a time slows everything dramatically; run end-to-end tests with one worker.
 
+## Skipping time in tests
+
+Tests move a farm’s time forward through the game’s own clock: `advanceGameTime` (in play, via the debug-only `advanceTime`, the same routine sleeping uses) and `advanceSavedClock` (raising the saved farm clock offset before Continue, for time passing while the game is closed). Shifting the browser’s clock with `page.clock.setSystemTime` made long runs flaky: late in a run, pages stopped producing frames after the jump. One test (workers) keeps a real device-clock jump so genuine wall-clock catch-up stays covered.
+
+## Linting
+
+This project pins oxlint 1.93.0. In some environments it picks a terse output format when not attached to a terminal and prints nothing when clean; use `npx oxlint --format default` to always get the “Found N warnings and N errors” summary.
+
 ## Touch scrolling in tests
 
 `Input.synthesizeScrollGesture` with a touch source does not scroll anything in headless Chromium (checked on a plain page). Raw `Input.dispatchTouchEvent` touchStart / touchMove / touchEnd sequences are scrolled natively by the browser, like a finger, so `e2e/panels.spec.ts` uses those. It also waits for panels’ opening animations before measuring positions.

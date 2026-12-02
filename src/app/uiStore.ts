@@ -128,6 +128,8 @@ export interface BuildOption {
   unlockLevel: number;
   locked: boolean;
   affordable: boolean;
+  /** Materials needed, e.g. "4 wood" (v1.1). */
+  materials?: string;
 }
 
 export interface AnimalView {

@@ -6,7 +6,7 @@ import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, HammerIcon, JournalIcon, 
 import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
 
-const TOOL_LABEL: Record<ToolId, string> = { auto: 'Auto', hoe: 'Hoe', seeds: 'Seeds', can: 'Water', fertilizer: 'Compost' };
+const TOOL_LABEL: Record<ToolId, string> = { auto: 'Auto', hoe: 'Hoe', seeds: 'Seeds', can: 'Water', fertilizer: 'Compost', axe: 'Axe' };
 
 function TopBar(): ReactElement {
   const { store, commands } = useGame();
@@ -275,9 +275,10 @@ function BackpackPanel(): ReactElement | null {
   const used = useUi(store, (s) => s.backpackUsed);
   const capacity = useUi(store, (s) => s.backpackCapacity);
   if (!open) return null;
-  const groups: Array<{ kind: 'produce' | 'product' | 'seed' | 'supply'; title: string }> = [
+  const groups: Array<{ kind: 'produce' | 'product' | 'seed' | 'supply' | 'material'; title: string }> = [
     { kind: 'produce', title: 'Harvest' },
     { kind: 'product', title: 'Products' },
+    { kind: 'material', title: 'Materials' },
     { kind: 'seed', title: 'Seeds' },
     { kind: 'supply', title: 'Supplies' },
   ];

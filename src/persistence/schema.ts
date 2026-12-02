@@ -19,9 +19,11 @@ import { levelForXp } from '../progression/progression';
 import { BACKPACK_LEVELS, STRUCTURES, getStructure } from '../config/structures';
 import type { PlacedStructure } from '../game/state';
 import { validatePlacement } from '../structures/placement';
+import { NATURE_TREES, TREE_SPECIES } from '../config/nature';
+import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export type SaveSlot = 'main' | 'backup';
 
@@ -95,6 +97,8 @@ export const MIGRATIONS: MigrationTable = {
   },
   /** v4 → v5 (Phase 5 balancing): XP moves to the steeper curve; level and progress are kept. */
   4: (d) => ({ ...d, xp: typeof d.xp === 'number' && Number.isFinite(d.xp) && d.xp >= 0 ? convertLegacyXp(d.xp) : d.xp }),
+  /** v5 → v6 (v1.1): nature state starts empty; every tree stands and nothing is cleared. */
+  5: (d) => ({ ...d, nature: { trees: {}, weeds: {} }, clockOffsetMs: 0 }),
 };
 
 /** FNV-1a 32-bit hash, used to detect damaged save payloads. */
@@ -399,6 +403,34 @@ function validateStructures(v: unknown, seq: unknown, errors: string[]): PlacedS
   return out;
 }
 
+function validateNature(v: unknown, errors: string[]): NatureState | null {
+  if (!isRecord(v) || !isRecord(v.trees) || !isRecord(v.weeds)) {
+    errors.push('nature is malformed');
+    return null;
+  }
+  const trees: Record<string, TreeState> = {};
+  for (const [id, raw] of Object.entries(v.trees)) {
+    const tree = NATURE_TREES.find((t) => t.id === id && t.category === 'harvestable');
+    const species = tree ? TREE_SPECIES[tree.species] : undefined;
+    if (!species || !isRecord(raw) || !Number.isInteger(raw.hits) || !isTimestampOrNull(raw.felledAt) || !Number.isInteger(raw.logs)) {
+      errors.push(`tree ${id} is invalid`);
+      continue;
+    }
+    const hits = raw.hits as number;
+    const logs = raw.logs as number;
+    const standing = raw.felledAt === null && hits >= 0 && hits < species.hits && logs === 0;
+    const felled = raw.felledAt !== null && hits === species.hits && logs >= 0 && logs <= species.wood;
+    if (!standing && !felled) {
+      errors.push(`tree ${id} has an impossible state`);
+      continue;
+    }
+    trees[id] = { hits, felledAt: raw.felledAt as number | null, logs };
+  }
+  // Weed patches arrive with module 2; until then there are none to record.
+  if (Object.keys(v.weeds).length > 0) errors.push('weed patches are invalid');
+  return { trees, weeds: {} };
+}
+
 /**
  * Full structural validation of loaded or about-to-be-saved data. Returns a clean copy
  * built only from validated fields, so unexpected properties never leak into the game.
@@ -439,6 +471,10 @@ export function validateGameState(input: unknown): Validation<GameState> {
   const workers = validateWorkers(input.workers, errors);
   const exploration = validateExploration(input.exploration, errors);
   const structures = validateStructures(input.structures, input.structureSeq, errors);
+  const nature = validateNature(input.nature, errors);
+  const offset = input.clockOffsetMs;
+  // Sleeping moves time forward a day at most per sleep; ten years is far beyond any real farm.
+  if (!Number.isInteger(offset) || (offset as number) < 0 || (offset as number) > 10 * 365 * 24 * 3600_000) errors.push('clock offset is invalid');
   const stored: Record<string, number> = {};
   if (!isRecord(input.storedStructures)) errors.push('stored structures are invalid');
   else
@@ -477,7 +513,7 @@ export function validateGameState(input: unknown): Validation<GameState> {
   const statKeys = ['tilled', 'planted', 'watered', 'fertilized', 'harvested', 'sold', 'ordersDelivered', 'produced', 'foraged', 'discovered', 'questsClaimed'] as const;
   if (!isRecord(st) || !statKeys.every((k) => Number.isInteger(st[k]) && (st[k] as number) >= 0)) errors.push('stats are invalid');
 
-  if (errors.length || !isRecord(p) || !backpack || !tutorial || !isRecord(st) || !warehouse || !buildings || !orders || !regions || !quests || !workers || !exploration || !structures) return { ok: false, errors };
+  if (errors.length || !isRecord(p) || !backpack || !tutorial || !isRecord(st) || !warehouse || !buildings || !orders || !regions || !quests || !workers || !exploration || !structures || !nature) return { ok: false, errors };
 
   const value = {
       createdAt: input.createdAt as number,
@@ -501,6 +537,8 @@ export function validateGameState(input: unknown): Validation<GameState> {
       structureSeq: input.structureSeq as number,
       storedStructures: stored,
       backpackLevel: backpackLevel as number,
+      nature,
+      clockOffsetMs: offset as number,
       selectedTool: tool as ToolId,
       selectedSeedCropId: seed as string | null,
       tutorial,

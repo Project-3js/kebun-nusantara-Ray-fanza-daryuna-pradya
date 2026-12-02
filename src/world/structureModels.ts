@@ -119,6 +119,17 @@ export function structureGeometry(kind: string, w: number, d: number): { body: T
       parts.push(paint(new THREE.BoxGeometry(1.4, 0.04, 1.0), '#c9a35c', { position: [0, 0.68, 0] }));
       break;
     }
+    case 'log-bench': {
+      for (const sx of [-0.6, 0.6]) parts.push(paint(new THREE.CylinderGeometry(0.16, 0.16, 0.38, 7), '#7a5a3a', { position: [sx, 0.19, 0] }, 0.06, rng));
+      parts.push(paint(new THREE.CylinderGeometry(0.17, 0.17, 1.7, 8), '#9a6b3c', { position: [0, 0.48, 0], rotation: [0, 0, Math.PI / 2] }, 0.06, rng));
+      parts.push(paint(new THREE.BoxGeometry(1.6, 0.04, 0.22), '#b88a58', { position: [0, 0.63, 0] }));
+      break;
+    }
+    case 'wood-fence': {
+      for (const sx of [-0.9, 0, 0.9]) parts.push(paint(new THREE.BoxGeometry(0.1, 0.95, 0.1), '#7a5a3a', { position: [sx, 0.47, 0] }, 0.06, rng));
+      for (const y of [0.35, 0.72]) parts.push(paint(new THREE.BoxGeometry(1.95, 0.1, 0.05), '#a8794a', { position: [0, y, 0.06] }, 0.06, rng));
+      break;
+    }
     case 'stone-path': {
       for (let i = 0; i < 3; i++) parts.push(paint(new THREE.CylinderGeometry(0.26 + rng() * 0.08, 0.3, 0.06, 7), '#a8a294', { position: [(rng() - 0.5) * 0.5, 0.03, -0.3 + i * 0.3] }, 0.1, rng));
       break;

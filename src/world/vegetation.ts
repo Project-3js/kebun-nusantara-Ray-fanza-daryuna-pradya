@@ -5,6 +5,7 @@ import { mergeParts, paint } from '../rendering/geometry';
 import type { Collider } from './colliders';
 import { REGION_AREAS } from '../config/worldMap';
 import { GATE_SIGN, POND, isReserved } from './layout';
+import { DECOR_CLEARANCE, NATURE_TREES } from '../config/nature';
 import { terrainHeight } from './terrain';
 
 /** Coconut palm with a gently curved trunk and drooping fronds. */
@@ -306,6 +307,8 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
 
   let parent: THREE.Group = group;
   const instanced = (key: string, build: () => THREE.BufferGeometry, spots: Spot[], opts: { scale: [number, number]; castShadow: boolean; colors?: string[]; collider?: number; sway?: number }): void => {
+    // v1.1: keep interactive tree spots clear without changing where anything else grows.
+    spots = spots.filter((p) => !NATURE_TREES.some((t) => Math.hypot(p.x - t.x, p.z - t.z) < DECOR_CLEARANCE));
     if (spots.length === 0) return;
     const mesh = new THREE.InstancedMesh(cache.geometry(key, build), mat, spots.length);
     mesh.name = key;
