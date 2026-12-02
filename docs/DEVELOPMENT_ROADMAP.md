@@ -4,32 +4,65 @@ Last updated: 2026-12-02.
 
 ## Current: v1.1 — Nature Interaction & Daily Life (branch `feature/v1.1-nature-interaction`)
 
-Built on the user’s instruction on a separate branch from the tagged v1.0 baseline (`v1.0`, app 0.5.2, schema 5). Production (v1.0 on Vercel) is not touched; v1.1 is deployed by the owner only after QA.
+Built on the user’s instructions on a separate branch from the tagged v1.0 baseline (`v1.0`, app 0.5.2, schema 5). Production (v1.0 on Vercel) is not touched; v1.1 is deployed by the owner only after QA.
 
-### Implemented, one module at a time
-1. **Tree cutting:** harvestable trees (sengon, Sumatran pine, teak) with saved chop progress, wood, stumps that regrow, protected banyans, decorative trees untouched; axe tool; wood waits by the stump when the backpack is full.
-2. **Grass and weed clearing:** alang-alang and wild scrub patches with fiber (and compost) rewards, all-or-nothing when the backpack is full, regrowth timers, cleared ground persists and frees building space; decorative grass is never clearable; sickle tool.
-3. **Sleeping:** bed at the farmhouse door (18:00–06:00), confirmation with times, wake at 06:00 through the farm’s own forward-only clock and the shared simulation step (no separate sleep timer), saved before the wake-up screen.
-4. **UI:** axe and sickle in the toolbar (keys 6 and 7), contextual prompts for trees, stumps, weeds and the bed, sleep panel and wake-up screen. On phones the seven tools shrink to fit between the joystick and the action button instead of overlapping them.
-5. **Save compatibility:** schema 6 with a migration from schema 5; tested on a real save written by the v1.0 build; tampered nature state and clock offsets are rejected.
-6. **Tests:** unit, integration and end-to-end tests for each module, desktop and phone.
+### Implemented
+1. **Tree cutting, hold to chop:** harvestable trees (sengon, Sumatran pine, teak) chopped by holding E, the action button or the prompt; repeated swings with a woody knock and a progress ring or bar; release, walking, panels or leaving reach stop at once; landed hits are kept and holding again resumes; felled exactly once; wood waits by the stump when the backpack is full; stumps regrow; protected banyans; decorative trees untouched.
+2. **Grass and weed clearing:** alang-alang and wild scrub with the sickle (a swish sound since this update), fiber (and compost) rewards all-or-nothing against backpack space, regrowth, cleared ground persists and frees building space; decorative grass is never clearable.
+3. **Walk-in farmhouse:** steps, veranda and one room (bed, chest, table, mat); floor heights; solid walls with a door; roof and upper walls fade while the farmer is up on the house.
+4. **Sleeping in the bed:** the prompt is at the bed (inside only); the farmer walks to the bed’s side, lies down on the mattress under the blanket, the farm clock moves to 06:00 once through the shared simulation step and is saved, and the farmer gets up beside the bed. Bed hours 18:00–06:00.
+5. **Interface:** axe and sickle in the toolbar; contextual prompts; sleep panel, night veil and see-through dawn screen; phone toolbar that fits between the joystick and the action button; toasts that don’t take taps meant for an open panel.
+6. **Save compatibility:** schema 6 with a migration from schema 5, tested on a real v1.0 save. The hold-to-chop and bed work added no save fields.
 
 ### Acceptance criteria
 
 | Criterion | Status | Evidence |
 | --- | --- | --- |
-| v1.0 features preserved | Verified in automation | All v1.0 end-to-end flows and unit/integration tests still pass (see TESTING.md) |
-| v1.0 saves load in v1.1 | Verified | `tests/integration/v11Migration.test.ts` loads a save captured from the v1.0 build, migrates it to schema 6 and plays it |
-| Trees, weeds and sleep persist across reloads | Verified | Unit and integration tests; browser tests reload the page and check the stump, the cleared patch and the morning |
-| Sleep advances time exactly once, never backwards | Verified | `tests/unit/sleep.test.ts`, `tests/unit/clock.test.ts`, `tests/integration/sleepPersistence.test.ts` |
-| No item duplication; full backpack is safe | Verified | Unit tests for chopping, stump pickup and clearing with a full backpack |
-| Phone layout: no overlapping controls | Verified in emulation | Browser test measures toolbar, joystick and action button at 640×360, 667×375, 844×390 and 932×430 |
-| Typecheck, lint, unit, integration, E2E, production build | Verified | Type check and build pass; lint 0/0; 309 unit and integration tests; 42 end-to-end runs (desktop and Pixel 7 landscape), 0 failures (TESTING.md) |
+| v1.0 features preserved | Browser-tested | All v1.0 end-to-end flows and unit/integration tests pass (TESTING.md) |
+| v1.0 saves load in v1.1 | Integration-tested | `tests/integration/v11Migration.test.ts` loads a save captured from the v1.0 build |
+| Holding chops; releasing stops; re-holding resumes; harvested once | Unit- and browser-tested | `tests/unit/chopHold.test.ts`; `e2e/trees.spec.ts` (keyboard, mouse, touch) |
+| Camera doesn’t move or interrupt chopping | Browser-tested | Touch hold leaves camera yaw and pitch unchanged (`e2e/trees.spec.ts`) |
+| Bed used at the bed, from inside only | Unit- and browser-tested | `tests/unit/farmhouse.test.ts`; `e2e/sleep.spec.ts` (outside west of the house: no bed prompt) |
+| Farmer walks to the bed, lies on the mattress, stays there, wakes beside it | Browser-tested and visually verified | `e2e/sleep.spec.ts` checks the pose (pitch −90°, over the bed) through the night and the standing spot after; screenshots checked at normal and close range (head on the pillow, no floating or clipping seen) |
+| Time-dependent systems advance once while sleeping | Unit- and integration-tested | `tests/unit/sleep.test.ts`, `tests/integration/sleepPersistence.test.ts` |
+| Save/load reliable around sleep | Browser-tested | Reload after waking: morning kept, farmer standing beside the bed (never restored lying) |
+| Phone layout: no overlapping controls | Browser-tested (emulation) | Toolbar test at 640×360, 667×375, 844×390, 932×430 |
+| Typecheck, lint, unit, integration, E2E, build | Verified | Type check and build pass; lint 0/0; 330 unit and integration tests; 45 end-to-end runs (desktop and Pixel 7 landscape emulation), 0 failures (TESTING.md) |
 
 ### Known limitations
-- Same as v1.0: no physical-device, Safari or Firefox testing from here.
-- The farmhouse has no walkable interior, so the bed is used from the door.
+- Not tested on physical phones, Safari or Firefox (Chromium emulation only).
+- Rain particles keep falling inside the room while its roof is faded.
+- The farmer leans into and out of bed in one smooth motion (no separate sit-down animation); the door has no opening animation.
+- Villagers never enter the house; workers don’t sleep.
 - Game time runs at one game hour per real minute; a night’s sleep is 8–12 real minutes of farm time, so long crops keep growing after waking.
+
+## Investigations (Priority B), not implemented in v1.1
+
+| Reported problem | Root cause found | Proposed correction | Status |
+| --- | --- | --- | --- |
+| Torches and lanterns glow but don’t light their surroundings | Placed torches and lanterns have only an emissive “glow” mesh whose brightness rises at night (`StructureRenderer`, `glowMat`); emissive materials colour the object itself and never light other surfaces, and there is no bloom. The only point light in the scene is the warm lamp that follows the farmer (`GameRenderer.lantern`). Not a parenting, clock or renderer fault. | A small fixed pool (2–4, by quality) of shadowless point lights assigned each moment to the torches and lanterns nearest the camera, intensity from the same night factor (off by day); a cheap additive light-pool disc under every torch for distant ones. A fixed pool avoids shader recompiles; lights follow moved structures and are released when put away. | Code inspection. Not fixed. Needs night-time visual checks and a phone frame-rate check |
+| Camera can’t look up at the sky | `CameraRig` keeps the camera between 10° and 72° above the farmer (`MIN_PITCH = 0.18` rad, `MAX_PITCH = 1.25`); it always looks down at a point just above the farmer, so the sky can only appear at the top edge. | Allow pitch below the farmer (about −20°) with the existing ground clamp and obstruction pull-in, and raise the aim point as pitch goes below zero so the view tilts up into the sky. Same for mouse and swipe. | Code inspection. Not fixed |
+| Objects float above the ground | Every object takes the terrain height at one point (its centre), and models sit on their own origin. Measured over all scattered plants (numbers computed from the real placement code, not visually checked): **all 56 ferns float 0.35–0.44 m** because the fern model starts its fronds 0.35 m up with no stem (`fernGeometry`, a model-origin bug); on slopes, 6 of 25 rocks, 6 of 64 bushes and a few hill trees have a downhill edge more than 10 cm above the ground (up to 0.34 m). Palms, bananas, fruit trees, tea, salak and canopy trees are within 5 cm. Facilities sit at height 0, which is right on today’s flat farm but would not follow terrain elsewhere. | Fix the fern model (fronds from the ground, a small base). For rigid objects (rocks, bushes, stumps, placed buildings) sink to the lowest terrain point under their footprint and add a short skirt or plinth, or tilt small rocks to the slope. Place facilities at the terrain height of their site. No single global offset. | Numeric audit and code inspection. Not fixed. Needs a visual pass from several angles |
+| Functional well | Watering has no quantity: the watering can waters any plot without limit (`farming.ts`). The well is decoration only. | A water level for the can (state, schema 7 migration), shown on the Water tool, used up per watering, refilled at the well with feedback when full; rain could top it up. A real balance change. | Code inspection. Not designed in detail |
+| Region gates only explain themselves after interacting | The gate panel already shows real data (description, level and coin requirements, crops) but only once opened; approaching shows just “Gate to the …”. | Show the same data in the info card as soon as the gate is focused, and a sign with the region’s name at each gate. All data exists in `config/regions.ts` and the crop catalog. | Code inspection. Small and safe; not done without approval |
+| Buildings have no visible names | Prompts and panel titles name the buildings, but only the market stall has a signboard. Buildings that exist: farmhouse, barn (the warehouse), market stall, order board, corn mill, sambal kitchen, worker hut. There is no separate warehouse or workshop. | Small low-poly signboards (name plus one line of purpose) in one consistent style, text from a localization table. | Code inspection. Not done |
+| Building placement on phones | The preview always sits a few metres in front of the farmer (`Game.updatePlacement`), so placing means walking the farmer; one-finger drags turn the camera. | In placement mode, tap or drag on the terrain to move the preview (raycast to the ground, snapped to the grid, existing validation unchanged); two fingers or the joystick for the camera and farmer; keep the Rotate, Place and Cancel bar. | Code inspection. Not done |
+| Day/night and sky | Everything follows the authoritative farm clock: light colour, intensity and direction, sky, stars, weather and ambience are recomputed from `dayPhase(now)` twice a second, so sleeping, reloading and returning stay consistent. There is no visible sun or moon; the one directional light becomes moonlight at night and never sets below the horizon. | Sun and moon discs on the sky dome along the same arc as the light, colours from the same phase; no second timer. | Code inspection. Not done |
+
+## v1.2 backlog (planned, not started)
+
+- Enterable building interiors (the farmhouse is walk-in since v1.1; mill, sambal kitchen, barn and others not).
+- NPC daily life and routines on the shared farm clock.
+- Torch and lantern lighting (see Investigations).
+- Interactive guided tutorial with device-aware highlights and arrows.
+- Bahasa Indonesia and English localization (default Bahasa Indonesia).
+- Camera vertical rotation (see Investigations).
+- World object ground-alignment fixes (see Investigations).
+- Region gate information and previews.
+- Building names and descriptions on signs.
+- Functional well with a water level.
+- Mobile building placement by touch on the terrain.
+- Sunrise, sunset and moon movement.
 
 ## Phase 5 — Polishing & Deployment (complete; tagged `v1.0`)
 

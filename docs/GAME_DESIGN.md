@@ -152,7 +152,7 @@ Backpack 12/16/20/24 slots (150, 400, 800 coins). Production buildings: level 2 
 | Sumatran pine (tusam) | Highland Plantation | 4 | 4 | 25 min |
 | Banyan (beringin) | Village; spice garden | Protected: never cut | — | — |
 
-Every other tree is decorative scenery and not interactive. Each chop is one swing of the axe; the last fells the tree and leaves a stump. Wood goes to the backpack; whatever doesn’t fit waits by the stump until collected. A stump grows back once its wood is collected and the time has passed. Tree spots can’t be built on.
+Every other tree is decorative scenery and not interactive. **Chopping is press-and-hold**: hold E, the action button (touch) or the prompt (mouse) and the farmer swings again and again; each swing lands one hit (a woody knock) at the moment the blade meets the trunk. A ring around the action button (or a bar under the desktop prompt) fills toward the next hit in time with the swing. Letting go, walking, opening a panel or the backpack, or moving out of reach stops at once; a swing that hasn't landed does nothing, and the hits already landed are kept (the prompt shows them, e.g. 1/3), so holding again carries on. The last hit fells the tree, exactly once, and leaves a stump. A press too short to land a hit explains how to chop. Wood goes to the backpack; whatever doesn’t fit waits by the stump until collected (a press picks it up). A stump grows back once its wood is collected and the time has passed. Tree spots can’t be built on.
 
 ### Weeds
 | Weed | Gives | Regrows |
@@ -166,7 +166,9 @@ Nine patches grow in a meadow just south and east of the farm and two in each ou
 Wood (kayu) and fiber (serat) are materials: they appear under Materials in the backpack, go to the barn with Store all, and sell at the market (4 and 2 coins). New buildables use them: log bench (4 wood, 10 coins), wooden fence (2 wood, 2 coins) and scarecrow (3 fiber and 1 wood, 5 coins). Materials are taken from the backpack first, then the barn, together with the coins or not at all.
 
 ### Sleeping
-At the farmhouse door, from 18:00 to 06:00, “Go to bed” opens a confirmation showing the time now, the wake time and how long you’ll sleep, with Stay up and Sleep. Sleeping moves the farm’s time to 06:00 and everything time-based catches up once: crops grow, rain still waters them, workers work, animals and buildings finish their jobs, the order board and daily tasks refresh. A dawn screen sums up what finished. Sleep is optional, there is no energy system, nothing is lost or harmed, and one sleep skips at most 12 game hours.
+The farmhouse (a rumah panggung on stilts) can be entered: up the steps, across the veranda and through the door into one room with a bed, a chest, a low table with an oil lamp and a woven mat. While the farmer is up on the house, the roof and the upper half of the walls fade so the room can be seen; walking back down the steps restores them. The house is solid from the ground (no walking under it) and its walls hold.
+
+In the room, from 18:00 to 06:00, the bed offers “Sleep in bed” (only from inside the house; by day it says when bedtime starts). A confirmation shows the time now, the wake time and how long you’ll sleep, with Stay up and Sleep. On Sleep the farmer walks to the bed’s side, puts the caping on the chest, lies down on the mattress under the batik blanket, and night falls over the screen. The farm’s time moves to 06:00 and everything time-based catches up once: crops grow, rain still waters them, workers work, animals and buildings finish their jobs, the order board and daily tasks refresh. The farm is saved. A see-through dawn screen sums up what finished while the farmer is still in bed; tap it (or wait) and the farmer gets up beside the bed and play continues. Controls are paused throughout. Sleep is optional, there is no energy system, nothing is lost or harmed, and one sleep skips at most 12 game hours.
 
 XP: 1 per chop, 6 per tree felled, 2 per weed patch cleared.
 
@@ -199,6 +201,7 @@ Growth times range from 90 seconds (corn) to 90 minutes (durian). Rare varieties
 | Walk / run | W A S D or arrows, Shift to run | Drag on the left side (push to the edge to run) |
 | Camera | Drag to orbit, wheel to zoom | Swipe to orbit, pinch to zoom |
 | Act | E, or click the focused target again | Round action button, or tap the focused target again |
+| Chop a tree (hold) | Hold E, or hold the prompt with the mouse | Press and hold the action button |
 | Close a panel | Escape or the close button | Close button |
 | Select / walk to | Click a plot or prop | Tap a plot or prop |
 | Tools | 1–7 (6 axe, 7 sickle); 3 again cycles seeds | Tap the toolbar; tap Seeds again to choose |

@@ -18,9 +18,9 @@ The game is an installable, offline-first PWA: after one visit it starts with no
 
 A seed crate by the field gate gives free corn seeds whenever you run low, and a compost bin turns spare harvest into fertilizer, so you can never get stuck. A ten-step interactive tutorial teaches the basics and can be skipped or replayed.
 
-Nature and daily life (v1.1): chop sengon, teak and pine trees with the axe for wood (old banyans are protected), clear alang-alang and wild scrub with the sickle for fiber, build a log bench, wooden fence or scarecrow from them, and go to bed in the farmhouse from 18:00 to sleep until 06:00 while the farm keeps working.
+Nature and daily life (v1.1): hold to chop sengon, teak and pine trees with the axe for wood (old banyans are protected), clear alang-alang and wild scrub with the sickle for fiber, build a log bench, wooden fence or scarecrow from them, and walk into the farmhouse to sleep in its bed from 18:00 until 06:00 while the farm keeps working.
 
-Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act, B for the backpack, J for the journal, R to rotate while building, 1–7 for tools (press 3 again to cycle seeds; 6 is the axe, 7 the sickle), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button.
+Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera, scroll to zoom, E to act (hold E to chop), B for the backpack, J for the journal, R to rotate while building, 1–7 for tools (press 3 again to cycle seeds; 6 is the axe, 7 the sickle), Escape to pause. Click or tap a plot to walk to it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button (press and hold it to chop).
 
 ## Requirements
 
