@@ -24,7 +24,7 @@ Built on the user’s instruction on a separate branch from the tagged v1.0 base
 | Sleep advances time exactly once, never backwards | Verified | `tests/unit/sleep.test.ts`, `tests/unit/clock.test.ts`, `tests/integration/sleepPersistence.test.ts` |
 | No item duplication; full backpack is safe | Verified | Unit tests for chopping, stump pickup and clearing with a full backpack |
 | Phone layout: no overlapping controls | Verified in emulation | Browser test measures toolbar, joystick and action button at 640×360, 667×375, 844×390 and 932×430 |
-| Typecheck, lint, unit, integration, E2E, production build | See TESTING.md | Results of the final run are recorded there |
+| Typecheck, lint, unit, integration, E2E, production build | Verified | Type check and build pass; lint 0/0; 309 unit and integration tests; 42 end-to-end runs (desktop and Pixel 7 landscape), 0 failures (TESTING.md) |
 
 ### Known limitations
 - Same as v1.0: no physical-device, Safari or Firefox testing from here.

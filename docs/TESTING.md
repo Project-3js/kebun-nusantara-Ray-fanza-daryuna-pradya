@@ -121,17 +121,22 @@ This project pins oxlint 1.93.0. In some environments it picks a terse output fo
 
 Under software rendering frames are slow, so a test must wait for the state it needs before acting: for play to resume after Continue (the toolbar is visible), and for a panel to close before pressing gameplay keys. On a phone viewport, dialogs scroll; bring an element into view before a forced click. Three tests were tightened this way in 0.5.1 after intermittent failures; the game itself was verified to accept keys immediately after resuming.
 
-## Latest results (2026-12-01, Phase 5)
+## Latest results (2026-12-02, v1.1.0 on `feature/v1.1-nature-interaction`)
 
 | Check | Result |
 | --- | --- |
 | Type check (`tsc -b`) | Pass |
-| Lint (oxlint) | 0 warnings, 0 errors |
-| Unit + integration | 268 passed, 0 failed (31 files) |
-| Production build | Pass |
-| End-to-end | 34 passed, 0 failed (the skips are each project skipping the other device’s tests) |
+| Lint (`oxlint --format default`) | 0 warnings, 0 errors |
+| Unit + integration | 309 passed, 0 failed (36 files) |
+| Production build (`npm run build`, with service worker) | Pass |
+| End-to-end | 42 passed, 0 failed: 41 distinct flows, the journal flow on both desktop and phone (the 40 skips are each project skipping the other device’s tests) |
 
-Environment: Node 22, headless Chromium 157 with SwiftShader software WebGL.
+The new phone toolbar test was also run against the previous layout to confirm it fails there (toolbar over the joystick at 640×360; cut-off names when labels are forced on).
+
+Environment: Node 22.23, headless Chrome for Testing 158 with SwiftShader software WebGL.
+
+### Phase 5 results (2026-12-01, for reference)
+Type check pass; lint 0/0; unit + integration 268 passed (31 files); build pass; end-to-end 34 passed.
 
 ## Not yet covered
 - Physical devices, hardware GPUs, Safari and Firefox (see the roadmap).
