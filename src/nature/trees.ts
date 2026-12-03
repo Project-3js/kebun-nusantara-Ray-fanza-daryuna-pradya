@@ -5,6 +5,7 @@ import { applyToState } from '../economy/ledgerState';
 import { freeSpaceFor } from '../inventory/inventory';
 import type { GameState, TreeState } from '../game/state';
 import { footprint } from '../structures/placement';
+import { t } from '../i18n/i18n';
 
 /**
  * Tree cutting (v1.1). Each harvestable tree takes a number of axe chops; the last one fells
@@ -79,32 +80,37 @@ function takeWood(state: GameState, logs: number): { state: GameState; moved: nu
  */
 export function chopTree(state: GameState, id: string, now: number): ChopResult {
   const tree = getNatureTree(id);
-  if (!tree) return { ok: false, message: 'There is no tree there.' };
+  if (!tree) return { ok: false, message: t('There is no tree there.') };
   const status = treeStatus(state, id, now);
-  if (status.kind === 'absent') return { ok: false, message: 'There is no tree there.' };
+  if (status.kind === 'absent') return { ok: false, message: t('There is no tree there.') };
   if (status.kind === 'protected') return { ok: false, message: status.note };
   const species = TREE_SPECIES[tree.species];
   const current = effectiveTree(state, tree, now);
 
   if (status.kind === 'stump') {
-    if (status.logs === 0) return { ok: false, message: 'Only a stump is left. It will grow back.' };
+    if (status.logs === 0) return { ok: false, message: t('Only a stump is left. It will grow back.') };
     const taken = takeWood(state, status.logs);
-    if (taken.moved === 0) return { ok: false, message: 'Your backpack is full. The wood is safe here until you make room.' };
+    if (taken.moved === 0) return { ok: false, message: t('Your backpack is full. The wood is safe here until you make room.') };
     const left = status.logs - taken.moved;
     const next = withTree(taken.state, id, { ...current, logs: left });
-    return { ok: true, state: next, felled: false, wood: taken.moved, message: left > 0 ? `Picked up ${taken.moved} wood. ${left} more waiting here.` : `Picked up ${taken.moved} wood.` };
+    return { ok: true, state: next, felled: false, wood: taken.moved, message: left > 0 ? t('Picked up {n} wood. {left} more waiting here.', { n: taken.moved, left }) : t('Picked up {n} wood.', { n: taken.moved }) };
   }
 
   const hits = current.hits + 1;
   if (hits < species.hits) {
-    return { ok: true, state: withTree(state, id, { hits, felledAt: null, logs: 0 }), felled: false, wood: 0, message: `Chop! ${species.hits - hits} more to fell the ${species.name.toLowerCase()}.` };
+    return { ok: true, state: withTree(state, id, { hits, felledAt: null, logs: 0 }), felled: false, wood: 0, message: t("Chop! {hits} more to fell the {name}.", { hits: species.hits - hits, name: t(species.name).toLowerCase() }) };
   }
   // Felled: wood into the backpack, the rest stays at the stump.
   const felled = withTree(state, id, { hits: species.hits, felledAt: now, logs: species.wood });
   const taken = takeWood(felled, species.wood);
   const left = species.wood - taken.moved;
   const next = withTree(taken.state, id, { hits: species.hits, felledAt: now, logs: left });
-  const message = left === 0 ? `Timber! You got ${species.wood} wood.` : taken.moved > 0 ? `Timber! ${taken.moved} wood in your backpack; ${left} left by the stump.` : `Timber! Your backpack is full, so the ${species.wood} wood is waiting by the stump.`;
+  const message =
+    left === 0
+      ? t('Timber! You got {n} wood.', { n: species.wood })
+      : taken.moved > 0
+        ? t('Timber! {n} wood in your backpack; {left} left by the stump.', { n: taken.moved, left })
+        : t('Timber! Your backpack is full, so the {n} wood is waiting by the stump.', { n: species.wood });
   return { ok: true, state: next, felled: true, wood: taken.moved, message };
 }
 

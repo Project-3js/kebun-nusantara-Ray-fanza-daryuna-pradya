@@ -24,7 +24,8 @@ test('touch layout: joystick, action button and touch farming', async ({ page })
 test('touch layout: dragging the joystick walks and advances the tutorial', async ({ page }) => {
   await startNewGame(page);
   const tutorial = page.getByLabel('Tutorial');
-  await expect(tutorial).toContainText('Take a walk');
+  await tutorial.getByRole('button', { name: 'Start' }).tap();
+  await expect(tutorial).toContainText('Walk');
   const zone = page.getByLabel('Movement area: press and drag to walk');
   const box = (await zone.boundingBox())!;
   const x = box.x + box.width * 0.4;
@@ -36,10 +37,10 @@ test('touch layout: dragging the joystick walks and advances the tutorial', asyn
   await page.mouse.up();
 });
 
-test('portrait orientation shows the rotate-device message', async ({ page }) => {
+test('portrait orientation shows the rotate-device message (in Bahasa Indonesia, the default)', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 860 });
   await page.goto('/');
-  await expect(page.getByRole('alert')).toContainText('Turn your phone sideways');
+  await expect(page.getByRole('alert')).toContainText('Miringkan HP-mu untuk bermain.');
 });
 
 test('touch layout: open the order board with the action button', async ({ page }) => {

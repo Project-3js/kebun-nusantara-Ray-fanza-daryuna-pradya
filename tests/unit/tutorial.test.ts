@@ -1,10 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { TUTORIAL_STEPS, createTutorialState, currentTutorialStep, recordTutorialEvent, restartTutorial, skipTutorial } from '../../src/tutorial/tutorial';
+import {
+  TUTORIAL_STEPS,
+  V12_STEP_TO_V13,
+  acknowledgeTutorialStep,
+  createTutorialState,
+  currentTutorialStep,
+  recordTutorialEvent,
+  restartTutorial,
+  skipTutorial,
+  type TutorialEvent,
+  type TutorialState,
+} from '../../src/tutorial/tutorial';
+
+const ids = (): string[] => TUTORIAL_STEPS.map((s) => s.id);
+
+/** Plays the tutorial: Next on info steps, the activity on action steps. */
+function playUntil(id: string): TutorialState {
+  let s = createTutorialState();
+  for (let guard = 0; guard < 40; guard++) {
+    const step = currentTutorialStep(s);
+    if (!step || step.id === id) return s;
+    s = step.kind === 'info' ? acknowledgeTutorialStep(s) : recordTutorialEvent(s, step.event);
+  }
+  throw new Error(`never reached ${id}`);
+}
 
 describe('tutorial', () => {
-  it('advances one step per completed activity in order', () => {
+  it('welcomes first, then walks through buttons and places in a sensible order', () => {
+    expect(ids()).toEqual(['intro', 'move', 'camera', 'till', 'plant', 'tools', 'water', 'well', 'status', 'harvest', 'backpack', 'store', 'sell', 'journal', 'build', 'pause']);
+    expect(currentTutorialStep(createTutorialState())?.id).toBe('intro');
+  });
+
+  it('info steps move on with Next; action steps only when the player does the thing', () => {
     let s = createTutorialState();
+    s = acknowledgeTutorialStep(s);
     expect(currentTutorialStep(s)?.id).toBe('move');
+    // Next does nothing on an action step.
+    expect(acknowledgeTutorialStep(s)).toBe(s);
     s = recordTutorialEvent(s, 'moved');
     expect(currentTutorialStep(s)?.id).toBe('camera');
   });
@@ -13,32 +45,69 @@ describe('tutorial', () => {
     let s = createTutorialState();
     s = recordTutorialEvent(s, 'tilled');
     s = recordTutorialEvent(s, 'planted');
-    expect(currentTutorialStep(s)?.id).toBe('move');
+    expect(currentTutorialStep(s)?.id).toBe('intro');
+    s = acknowledgeTutorialStep(s);
     s = recordTutorialEvent(s, 'moved');
     s = recordTutorialEvent(s, 'camera');
+    // Till and plant are passed over; the explanation of the tools is next.
+    expect(currentTutorialStep(s)?.id).toBe('tools');
+    // Picking a tool early, opening the build menu or pausing counts for those explanations.
+    s = recordTutorialEvent(s, 'tools');
     expect(currentTutorialStep(s)?.id).toBe('water');
   });
 
   it('completes after every step and then ignores further events', () => {
     let s = createTutorialState();
-    for (const step of TUTORIAL_STEPS) s = recordTutorialEvent(s, step.event);
+    for (const step of TUTORIAL_STEPS) s = step.kind === 'info' ? acknowledgeTutorialStep(s) : recordTutorialEvent(s, step.event);
     expect(s.status).toBe('completed');
     expect(currentTutorialStep(s)).toBeNull();
     expect(recordTutorialEvent(s, 'moved')).toBe(s);
+    expect(acknowledgeTutorialStep(s)).toBe(s);
   });
 
-  it('can be skipped and replayed from the start', () => {
-    const skipped = skipTutorial(recordTutorialEvent(createTutorialState(), 'moved'));
+  it('can be skipped at any step and replayed from the start', () => {
+    const skipped = skipTutorial(playUntil('harvest'));
     expect(skipped.status).toBe('skipped');
     expect(currentTutorialStep(skipped)).toBeNull();
-    const again = restartTutorial();
-    expect(again).toEqual({ status: 'active', stepIndex: 0, seen: [] });
+    expect(acknowledgeTutorialStep(skipped)).toBe(skipped);
+    expect(restartTutorial()).toEqual({ status: 'active', stepIndex: 0, seen: [] });
   });
 
-  it('has device-specific instructions for every step', () => {
+  it('every step says something for keyboard and for touch, and points at something sensible', () => {
+    const events = new Set<TutorialEvent>();
     for (const step of TUTORIAL_STEPS) {
-      expect(step.desktop.length).toBeGreaterThan(10);
-      expect(step.touch.length).toBeGreaterThan(10);
+      expect(step.title.length, step.id).toBeGreaterThan(2);
+      expect(step.desktop.length, step.id).toBeGreaterThan(20);
+      expect(step.touch.length, step.id).toBeGreaterThan(20);
+      // One step per activity, or a remembered activity would skip two steps at once.
+      expect(events.has(step.event), step.id).toBe(false);
+      events.add(step.event);
     }
+    const target = (id: string) => TUTORIAL_STEPS.find((s) => s.id === id)!.target;
+    // Only the welcome points at nothing on both devices; it is in the middle of the screen.
+    expect(TUTORIAL_STEPS.filter((s) => !s.target.desktop && !s.target.touch).map((s) => s.id)).toEqual(['intro']);
+    expect(target('move')).toEqual({ desktop: 'farmer', touch: 'joystick' });
+    expect(target('camera')).toEqual({ desktop: null, touch: 'look-area' });
+    for (const id of ['till', 'plant', 'water', 'harvest']) expect(target(id)).toEqual({ desktop: 'plot', touch: 'plot' });
+    expect(target('store').touch).toBe('barn');
+    expect(target('sell').touch).toBe('market');
+    expect(target('well').touch).toBe('well');
+    // Touch texts talk about tapping, desktop texts about keys or the mouse.
+    for (const step of TUTORIAL_STEPS) expect(step.touch, step.id).not.toMatch(/\bpress E\b|\bclick\b/i);
+  });
+
+  it('a farm in the middle of the v1.2 tutorial carries on at the same place (schema 7 → 8)', () => {
+    const v12: TutorialEvent[] = ['moved', 'camera', 'tilled', 'planted', 'watered', 'harvested', 'backpack', 'stored', 'sold', 'journal'];
+    expect(V12_STEP_TO_V13).toHaveLength(v12.length + 1);
+    expect(V12_STEP_TO_V13[v12.length]).toBe(TUTORIAL_STEPS.length);
+    v12.forEach((event, i) => {
+      const at = V12_STEP_TO_V13[i]!;
+      const same = TUTORIAL_STEPS.findIndex((s) => s.event === event);
+      // At the step itself, or at one of the new explanations just before it…
+      expect(at, event).toBeLessThanOrEqual(same);
+      expect(TUTORIAL_STEPS.slice(at, same).every((s) => s.kind === 'info'), event).toBe(true);
+      // …but never before the step the player had already finished.
+      if (i > 0) expect(at, event).toBeGreaterThan(TUTORIAL_STEPS.findIndex((s) => s.event === v12[i - 1]));
+    });
   });
 });

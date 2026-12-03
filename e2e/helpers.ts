@@ -12,11 +12,15 @@ export function watchErrors(page: Page): string[] {
 
 /**
  * Opens the title screen. Low graphics quality keeps software-rendered CI browsers
- * responsive; it is a real player-facing setting, chosen through the real UI.
+ * responsive; it is a real player-facing setting, chosen through the real UI. The game
+ * starts in Bahasa Indonesia; these tests check its English texts, so English is chosen
+ * with the language switch on the title screen first (tests/i18n.spec.ts covers Indonesian).
  */
 export async function openMenuOnLowQuality(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Kebun\s*Nusantara/ })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('radio', { name: 'English' }).click();
+  await expect(page.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('radio', { name: 'Low' }).click();
   await expect(page.getByRole('radio', { name: 'Low' })).toHaveAttribute('aria-checked', 'true');

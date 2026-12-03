@@ -13,6 +13,7 @@ import { playerLevel } from '../progression/progression';
 import { COMPOST_BIN_POS, FACILITY_SITES, FENCE, HOUSE, POND, SEED_CRATE_POS, WELL } from '../world/layout';
 import { terrainHeight } from '../world/terrain';
 import { constrainToWorld } from '../world/walkable';
+import { t } from '../i18n/i18n';
 
 /**
  * Placement rules for buildings, decorations, paths and fences. Everything is on a 1 m
@@ -86,12 +87,12 @@ export interface PlacementOptions {
 
 export function validatePlacement(state: GameState, kind: string, gx: number, gz: number, rot: Rotation, options: PlacementOptions = {}): PlacementCheck {
   const def = getStructure(kind);
-  if (!def) return { ok: false, reason: 'Unknown building.' };
-  if (!Number.isInteger(gx) || !Number.isInteger(gz) || ![0, 1, 2, 3].includes(rot)) return { ok: false, reason: 'Not on the grid.' };
+  if (!def) return { ok: false, reason: t('Unknown building.') };
+  if (!Number.isInteger(gx) || !Number.isInteger(gz) || ![0, 1, 2, 3].includes(rot)) return { ok: false, reason: t('Not on the grid.') };
   const rect = footprint(def, gx, gz, rot);
   const centre = centreOf(rect);
   const region = regionAt(centre.x, centre.z);
-  if (!state.regions.includes(region)) return { ok: false, reason: 'That region isn’t open yet.' };
+  if (!state.regions.includes(region)) return { ok: false, reason: t('That region isn’t open yet.') };
 
   const corners = [
     { x: rect.minX, z: rect.minZ },
@@ -102,26 +103,26 @@ export function validatePlacement(state: GameState, kind: string, gx: number, gz
   ];
   for (const c of corners) {
     const p = constrainToWorld(c);
-    if (Math.abs(p.x - c.x) > 1e-6 || Math.abs(p.z - c.z) > 1e-6) return { ok: false, reason: 'Too close to the edge of the farm.' };
+    if (Math.abs(p.x - c.x) > 1e-6 || Math.abs(p.z - c.z) > 1e-6) return { ok: false, reason: t('Too close to the edge of the farm.') };
   }
   for (const r of REGION_AREAS) {
     if (r.corridor) {
       const d = Math.min(...corners.map((c) => distanceToSegment(c.x, c.z, r.corridor!).d));
       const inCorridor = d < r.corridor.halfWidth + 1.2 && Math.hypot(centre.x - r.cx, centre.z - r.cz) > r.radius - 2;
-      if (inCorridor) return { ok: false, reason: 'That would block the road.' };
+      if (inCorridor) return { ok: false, reason: t('That would block the road.') };
     }
   }
 
   const heights = corners.map((c) => terrainHeight(c.x, c.z));
-  if (Math.max(...heights) - Math.min(...heights) > 0.8) return { ok: false, reason: 'The ground is too steep here.' };
+  if (Math.max(...heights) - Math.min(...heights) > 0.8) return { ok: false, reason: t('The ground is too steep here.') };
 
-  for (const b of FIXED.rects) if (overlaps(rect, b)) return { ok: false, reason: 'Something is already there.' };
-  for (const c of [...FIXED.circles, ...(options.extraCircles ?? [])]) if (rectNearPoint(rect, c.x, c.z, c.r)) return { ok: false, reason: 'Something is already there.' };
+  for (const b of FIXED.rects) if (overlaps(rect, b)) return { ok: false, reason: t('Something is already there.') };
+  for (const c of [...FIXED.circles, ...(options.extraCircles ?? [])]) if (rectNearPoint(rect, c.x, c.z, c.r)) return { ok: false, reason: t('Something is already there.') };
 
   for (const s of state.structures) {
     if (s.id === options.ignoreId) continue;
     const other = getStructure(s.kind);
-    if (other && overlaps(rect, footprint(other, s.gx, s.gz, s.rot))) return { ok: false, reason: `It overlaps the ${other.name.toLowerCase()}.` };
+    if (other && overlaps(rect, footprint(other, s.gx, s.gz, s.rot))) return { ok: false, reason: t("It overlaps the {name}.", { name: t(other.name).toLowerCase() }) };
   }
   return { ok: true };
 }
@@ -146,8 +147,8 @@ function newHouse(def: StructureDefinition) {
 /** Places a structure, using a stored one if available, otherwise paying for it. */
 export function placeStructure(state: GameState, kind: string, gx: number, gz: number, rot: Rotation, options: PlacementOptions = {}): EconomyResult {
   const def = getStructure(kind);
-  if (!def) return { ok: false, message: 'Unknown building.' };
-  if (def.unlockLevel > playerLevel(state)) return { ok: false, message: `Unlocks at level ${def.unlockLevel}.` };
+  if (!def) return { ok: false, message: t('Unknown building.') };
+  if (def.unlockLevel > playerLevel(state)) return { ok: false, message: t("Unlocks at level {unlockLevel}.", { unlockLevel: def.unlockLevel }) };
   const check = validatePlacement(state, kind, gx, gz, rot, options);
   if (!check.ok) return { ok: false, message: check.reason };
   const stored = state.storedStructures[kind] ?? 0;
@@ -161,36 +162,36 @@ export function placeStructure(state: GameState, kind: string, gx: number, gz: n
     const ops: LedgerOp[] = [];
     for (const m of def.materials ?? []) {
       const take = planTake(ledgerOf(state), m.itemId, m.quantity, ['backpack', 'warehouse']);
-      if (!take) return { ok: false, message: `You need ${m.quantity} ${getItem(m.itemId)?.name.toLowerCase() ?? m.itemId} (backpack or barn).` };
+      if (!take) return { ok: false, message: t('You need {quantity} {name} (backpack or barn).', { quantity: m.quantity, name: t(getItem(m.itemId)?.name ?? m.itemId).toLowerCase() }) };
       ops.push(...take);
     }
     const paid = applyToState(state, ops, -def.cost);
-    if (!paid.ok) return { ok: false, message: `That costs ${def.cost} coins.` };
+    if (!paid.ok) return { ok: false, message: t("That costs {cost} coins.", { cost: def.cost }) };
     next = paid.state;
   }
   const seq = state.structureSeq + 1;
   const placed: PlacedStructure = { id: `structure-${seq}`, kind, gx, gz, rot, ...(def.animal ? { house: newHouse(def) } : {}) };
-  return { ok: true, state: { ...next, structures: [...next.structures, placed], structureSeq: seq }, message: `${def.name} placed.` };
+  return { ok: true, state: { ...next, structures: [...next.structures, placed], structureSeq: seq }, message: t("{name} placed.", { name: t(def.name) }) };
 }
 
 export function moveStructure(state: GameState, id: string, gx: number, gz: number, rot: Rotation, options: PlacementOptions = {}): EconomyResult {
   const s = state.structures.find((x) => x.id === id);
-  if (!s) return { ok: false, message: 'Nothing to move.' };
+  if (!s) return { ok: false, message: t('Nothing to move.') };
   const check = validatePlacement(state, s.kind, gx, gz, rot, { ...options, ignoreId: id });
   if (!check.ok) return { ok: false, message: check.reason };
-  return { ok: true, state: { ...state, structures: state.structures.map((x) => (x.id === id ? { ...x, gx, gz, rot } : x)) }, message: 'Moved.' };
+  return { ok: true, state: { ...state, structures: state.structures.map((x) => (x.id === id ? { ...x, gx, gz, rot } : x)) }, message: t('Moved.') };
 }
 
 /** Puts a structure away to place again later. Animal houses must be empty first. */
 export function storeStructure(state: GameState, id: string): EconomyResult {
   const s = state.structures.find((x) => x.id === id);
-  if (!s) return { ok: false, message: 'Nothing to put away.' };
-  if (s.house && (s.house.animals.length > 0 || s.house.storage.stacks.length > 0)) return { ok: false, message: 'Move the animals and collect everything first.' };
+  if (!s) return { ok: false, message: t('Nothing to put away.') };
+  if (s.house && (s.house.animals.length > 0 || s.house.storage.stacks.length > 0)) return { ok: false, message: t('Move the animals and collect everything first.') };
   const def = getStructure(s.kind)!;
-  if (s.house && s.house.level > 1) return { ok: false, message: 'Upgraded animal houses stay where they are.' };
+  if (s.house && s.house.level > 1) return { ok: false, message: t('Upgraded animal houses stay where they are.') };
   return {
     ok: true,
     state: { ...state, structures: state.structures.filter((x) => x.id !== id), storedStructures: { ...state.storedStructures, [s.kind]: (state.storedStructures[s.kind] ?? 0) + 1 } },
-    message: `${def.name} put away. Place it again for free from the build menu.`,
+    message: t("{name} put away. Place it again for free from the build menu.", { name: t(def.name) }),
   };
 }

@@ -5,6 +5,7 @@ import { applyDeltas, countItem, type Container } from '../inventory/inventory';
 import { growthProgress, harvestOutcome, type HarvestOutcome } from './growth';
 import { rainedOn } from '../environment/environment';
 import { CAN_EMPTY_MESSAGE } from './wateringCan';
+import { t } from '../i18n/i18n';
 
 /**
  * Pure farming rules. Each action validates the plot and the backpack, then returns new
@@ -217,32 +218,33 @@ function planFor(action: FarmAction, plot: Plot, ctx: ActionContext): ActionPlan
   const tool = ACTION_TOOL[action];
   switch (action) {
     case 'till':
-      return { action, tool, label: 'Till soil', enabled: true };
+      return { action, tool, label: t('Till soil'), enabled: true };
     case 'plant': {
       const seed = chooseSeed(ctx.backpack, ctx.selectedSeedCropId, plot.id);
       if (!seed) {
         const slot = slotFor(plot.id);
         const reason = slot?.type === 'orchard'
-          ? 'This is a tree slot. Plant a sapling here; the market sells saplings once you reach their level.'
+          ? t('This is a tree slot. Plant a sapling here; the market sells saplings once you reach their level.')
           : slot && slot.region !== 'tropical-lowland'
-            ? 'You have no seeds that grow in this region. Check the market.'
-            : 'You’re out of seeds. The seed crate by the gate has free corn seeds.';
-        return { action, tool, label: 'Plant', enabled: false, reason };
+            ? t('You have no seeds that grow in this region. Check the market.')
+            : t('You’re out of seeds. The seed crate by the gate has free corn seeds.');
+        return { action, tool, label: t('Plant'), enabled: false, reason };
       }
-      return { action, tool, label: `Plant ${seed.displayName.toLowerCase()}`, enabled: true };
+      return { action, tool, label: t('Plant {crop}', { crop: t(seed.displayName).toLowerCase() }), enabled: true };
     }
     case 'water':
-      return ctx.canWater > 0 ? { action, tool, label: 'Water', enabled: true } : { action, tool, label: 'Water', enabled: false, reason: CAN_EMPTY_MESSAGE };
+      return ctx.canWater > 0 ? { action, tool, label: t('Water'), enabled: true } : { action, tool, label: t('Water'), enabled: false, reason: t(CAN_EMPTY_MESSAGE) };
     case 'fertilize': {
       const has = countItem(ctx.backpack, FERTILIZER_ITEM_ID) > 0;
       return has
-        ? { action, tool, label: 'Add compost', enabled: true }
-        : { action, tool, label: 'Add compost', enabled: false, reason: 'You have no compost. Turn spare harvest into compost at the bin.' };
+        ? { action, tool, label: t('Add compost'), enabled: true }
+        : { action, tool, label: t('Add compost'), enabled: false, reason: t('You have no compost. Turn spare harvest into compost at the bin.') };
     }
     case 'harvest': {
       const cropId = plot.state.kind === 'planted' ? plot.state.cropId : '';
-      const name = getCrop(cropId)?.displayName.toLowerCase() ?? 'crop';
-      return { action, tool, label: `Harvest ${name}`, enabled: true };
+      const crop = getCrop(cropId);
+      const name = crop ? t(crop.displayName).toLowerCase() : t('crop');
+      return { action, tool, label: t('Harvest {crop}', { crop: name }), enabled: true };
     }
   }
 }
@@ -260,7 +262,7 @@ export function recommendAction(plot: Plot, ctx: ActionContext): ActionPlan {
     return planFor('water', plot, ctx);
   }
   if (canCompost) return planFor('fertilize', plot, ctx);
-  return { action: null, tool: null, label: 'Growing', enabled: false };
+  return { action: null, tool: null, label: t('Growing'), enabled: false };
 }
 
 /**

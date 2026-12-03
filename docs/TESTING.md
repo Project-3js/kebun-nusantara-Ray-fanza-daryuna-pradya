@@ -21,10 +21,11 @@ npm run test:e2e      # Playwright, against the production build
 | inventory.test.ts | Stacking, capacity, insufficient items, invalid deltas, atomic multi-item changes, 2,000-step conservation fuzz test (no duplication, never negative) |
 | farming.test.ts | Every plot transition, invalid actions change nothing, single watering, compost spending, full backpack keeps the crop, inputs never mutated, hybrid tool resolution |
 | farmProps.test.ts | Seed crate softlock prevention and abuse limits, compost recipe |
-| tutorial.test.ts | Order, early events remembered, completion, skip and replay |
+| tutorial.test.ts | Sixteen steps in order starting with the welcome; Next only on explanation steps; early events remembered; completion; skip at any step and replay; every step has keyboard and touch texts and a sensible target per device; the v1.2 step mapping keeps a farm at the same point (v1.3) |
+| i18n.test.ts (v1.3) | Bahasa Indonesia is the default (also for settings saved before v1.3); every text passed to `t()`/`mark()`/`translate()` in the source and every name, description, quest, villager line, sign and tutorial text in the game data has a translation; placeholders match; no unused entries; none empty; switching, placeholders and English fallback |
 | clock.test.ts | Monotonic clock, rollback, restore |
 | colliders.test.ts | Circle, box, segment and world-boundary push-out |
-| schema.test.ts | Save validation (52 corruption and tampering cases, including forged capacities, duplicate job ids and impossible orders), stripping unknown fields, migrations, checksums, settings sanitization, new-game state |
+| schema.test.ts | Schema 7 → 8 (v1.3): only the tutorial step moves, finished and skipped tutorials stay so, odd values are left to validation. Save validation (52 corruption and tampering cases, including forged capacities, duplicate job ids and impossible orders), stripping unknown fields, migrations, checksums, settings sanitization, new-game state |
 | ledger.test.ts | Item-limited production storage, upgrades keep contents, atomic transfers across storages, coins never negative, take-planning across backpack and barn, 1,500-step conservation fuzz test |
 | economy.test.ts | Prices and recipe margins, selling (backpack then barn), shop, buying with barn fallback, barn moves, store-all with partial fit, barn upgrade, order generation only from obtainable items (300 seeds), delivery, set aside, refill |
 | progression.test.ts | XP curve, level from XP, level rewards paid once (also after migration), many XP sources, region crops never unlock before the region |
@@ -65,6 +66,7 @@ npm run test:e2e      # Playwright, against the production build
 | v5Migration.test.ts | A Phase 4 save mid-level 7 keeps level 7 and its claimed rewards on the new curve |
 | progressionPersistence.test.ts | A real Phase 2 save migrated to v3 with retroactive XP and once-only level rewards; exact round trip of quests, regions, workers and exploration; offline worker rounds happen once across saves and reloads |
 | economyPersistence.test.ts | A real Phase 1 (v1) save migrated to v2 without loss; exact round trip of coins, barn, buildings, queues and orders; production while closed completes once and never again after reload |
+| v13Migration.test.ts (v1.3) | A real save written by the v1.2 build (tests/fixtures/v1.2-save.json: step 5 of the old tutorial, corn planted) loads with every field unchanged except the tutorial step, which continues at the new tools explanation and then watering; saving writes schema 8 and a reload keeps it; the v1.1 and v1.0 saves start at the welcome |
 | v12Migration.test.ts (v1.2) | Real saves written by the v1.1 build (tests/fixtures/v1.1-save.json: a corn plot planted and watered) and the v1.0 build load through the save manager with every field unchanged plus a full watering can (v1.0 also gets its nature state); saving writes schema 7; the water level survives save and reload |
 
 ### End-to-end (e2e, Playwright, production build)
@@ -72,11 +74,11 @@ npm run test:e2e      # Playwright, against the production build
 | --- | --- |
 | desktop (1280×720) | Continue disabled without a save |
 | desktop | Till → plant → water → time passes → harvest → save verified in IndexedDB → reload → Continue → harvest still there |
-| desktop | WASD walking and mouse-drag camera advance the tutorial; skip tutorial |
+| desktop | WASD walking (also before pressing Start) and mouse-drag camera advance the tutorial; skip tutorial |
 | desktop | New game asks before replacing a farm |
 | mobile-landscape (Pixel 7) | Joystick and action button present, touch farming, no desktop key hints |
-| mobile-landscape | Dragging the joystick walks |
-| mobile-landscape | Portrait shows the rotate message |
+| mobile-landscape | Dragging the joystick walks and advances the tutorial |
+| mobile-landscape | Portrait shows the rotate message (in Indonesian, the default) |
 | desktop | Market: sell all corn, buy seeds; coins verified in IndexedDB |
 | desktop | Corn mill: queue two jobs, close the game, return three minutes later, see the summary, collect |
 | desktop | Barn: store all harvest, take one back; barn contents verified in IndexedDB |
@@ -118,6 +120,11 @@ npm run test:e2e      # Playwright, against the production build
 | mobile-landscape (v1.2) | Tap the ground (raw touch events) to put the preview there; the hint disappears; the joystick walks without taking it along; dragging the preview moves it, not the camera; a swipe elsewhere still turns the camera; Place saves it at the dragged spot. The placement bar stays clear of the joystick and of the middle of the view at four phone sizes |
 | desktop (v1.2) | With an empty can: the Auto tool offers compost; the Water tool shows 0 and refuses with the way to the well; clicking into the well's mouth walks there; E fills it (the bucket goes down and comes up full), saved at 10; a full can is left alone; back at the plot, watering works and uses one (saved at 9) |
 | mobile-landscape (v1.2) | The same with taps: the action button is disabled with the reason; tap the well, fill with the action button, tap the plot, water |
+| mobile-landscape (v1.3) | Placing by finger: a one-finger drag anywhere (raw touch events) moves the building with the finger, two fingers turn the camera without moving it, Place saves it where it was dragged; the joystick is hidden while placing and back after Cancel |
+| desktop (v1.3) | Languages: Bahasa Indonesia by default on the title screen; English by the switch, remembered after reload; back to Indonesian in Settings (“Bahasa / Language”); tools, prompt and plot card in Indonesian in play; switching in the middle of play changes them at once |
+| mobile-landscape (v1.3) | The touch controls in Indonesian: action button and its label, the movement area |
+| desktop (v1.3) | Guided tutorial: the welcome in the middle with no ring; Start; the ring on the farmer; no ring for the mouse camera step; a ring or edge arrow for the plot; the ring round the whole toolbar, Next; with the well behind the camera an edge arrow, “Show me” turns the camera until the ring is on the well; the ring on Pause, no Skip on the last step, Finish ends it with a message |
+| mobile-landscape (v1.3) | Guided tutorial by touch: the ring round the joystick with the card clear of it; the swipe area for the camera; the ring on the action button for tilling and planting (tapped for real); the ring round the toolbar, Next; a panel hides the tutorial and closing it brings it back; Skip |
 
 Economy E2E tests start from a prepared save: a new game is started through the UI, then the save is edited in IndexedDB (with the checksum recomputed in the page) to put the farmer at a facility with known items, and continued.
 

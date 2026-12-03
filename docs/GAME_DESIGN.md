@@ -215,9 +215,34 @@ Growth times range from 90 seconds (corn) to 90 minutes (durian). Rare varieties
 
 Manual movement always cancels auto-walk. There are no permanent on-screen action buttons beyond the single contextual one.
 
-## Tutorial (Built)
+## Tutorial (Built; guided since v1.3)
 
-Ten interactive steps: walk, look around, till, plant, water, harvest, open the backpack, store in the barn, sell at the market, open the journal. Instructions match the device. Steps done early are remembered, so the player is never stuck on an old step. A floating arrow points at the relevant plot. Skippable, saved, replayable from the pause menu. The journal step introduces quests, daily tasks and level unlocks.
+Sixteen steps, each about one thing a new player does not know yet, shown with a pulsing ring around it and a short card next to it saying what it is for:
+
+| # | Step | Ring around (computer / phone) | Moves on when |
+| --- | --- | --- | --- |
+| 1 | Welcome | nothing; the card is in the middle | Start |
+| 2 | Walk | the farmer / the joystick | the farmer walks |
+| 3 | Look around | nothing (the card says drag and scroll) / the side of the screen to swipe | the camera turns |
+| 4 | Till the soil | the nearest grassy plot, then the prompt / action button when standing on it | a plot is tilled |
+| 5 | Plant a seed | the plot, then the prompt / action button | a seed is planted |
+| 6 | Your tools | the toolbar | Next (or picking a tool) |
+| 7 | Water it | the plot, then the prompt / action button | a crop is watered |
+| 8 | The well | the well | Next (or filling the can) |
+| 9 | Level, coins and time | the status bar | Next |
+| 10 | Harvest | the ripe plot, then the prompt / action button | a harvest |
+| 11 | Your backpack | the backpack button | the backpack opens |
+| 12 | The barn | the barn, then the prompt / action button | something is stored |
+| 13 | The market | the market stall, then the prompt / action button | something is sold |
+| 14 | Your journal | the journal button | the journal opens |
+| 15 | Build | the build button | Next (or opening the build menu) |
+| 16 | Pause and settings | the pause button | Finish (or pausing) |
+
+A place in the farm that is off the screen gets an arrow on the screen's edge instead; tapping it turns the camera there. The 3D arrow over the plot, barn, market or well is kept. Instructions match the device. Activities done early are remembered, so the player is never stuck on an old step. The card keeps clear of the ring, of other controls where it can and of the middle of the view (where the farmer is), and hides while a panel is open. Skippable at every step, saved, replayable from the pause menu.
+
+## Languages (v1.3)
+
+Bahasa Indonesia is the default; English is one tap away on the title screen and in Settings. The choice is a device setting (remembered on the device), applies at once, also in the middle of play, and covers everything including the signs drawn in the world. Regional names the game already used (lumbung, warung, sambal, wedang jahe, Nanas Madu, Kopi Gayo) stay as they are.
 
 ## Planned systems
 

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { rememberedLanguage } from '../i18n/i18n';
 import type { ItemKind } from '../config/items';
 import type { ToolId } from '../farming/farming';
 import type { InputDevice } from '../input/InputManager';
@@ -266,11 +267,19 @@ export interface SeedOption {
   color: string;
 }
 
+/**
+ * The current tutorial step and what its glowing ring points at: a button on the screen (by
+ * its data-tour name), a place in the farm (the game projects it onto the screen every frame,
+ * see `tutorialAnchor`), or nothing.
+ */
 export interface TutorialView {
+  id: string;
   title: string;
   body: string;
   step: number;
   total: number;
+  kind: 'info' | 'action';
+  target: { kind: 'hud'; key: string } | { kind: 'world' } | null;
 }
 
 export interface PwaState {
@@ -366,7 +375,7 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   panel: null,
   tutorial: null,
   toasts: [],
-  settings: DEFAULT_SETTINGS,
+  settings: { ...DEFAULT_SETTINGS, language: rememberedLanguage() },
   saving: 'idle',
   autoWalking: false,
 };

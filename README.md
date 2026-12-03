@@ -16,7 +16,9 @@ Build on a 1 m grid from the hammer menu: a chicken coop, duck pen and goat shed
 
 The game is an installable, offline-first PWA: after one visit it starts with no connection, and new versions are offered with your farm saved first. Export a save file from Settings at any time; import one from the title screen.
 
-A seed crate by the field gate gives free corn seeds whenever you run low, and a compost bin turns spare harvest into fertilizer, so you can never get stuck. A ten-step interactive tutorial teaches the basics and can be skipped or replayed.
+A seed crate by the field gate gives free corn seeds whenever you run low, and a compost bin turns spare harvest into fertilizer, so you can never get stuck. A guided tutorial puts a glowing ring around each button and place a new player needs, with a short explanation next to it; it can be skipped or replayed.
+
+The game speaks Bahasa Indonesia by default, and English with one tap (title screen or Settings).
 
 Nature and daily life (v1.1): hold to chop sengon, teak and pine trees with the axe for wood (old banyans are protected), clear alang-alang and wild scrub with the sickle for fiber, build a log bench, wooden fence or scarecrow from them, and walk into the farmhouse to sleep in its bed from 18:00 until 06:00 while the farm keeps working.
 
@@ -85,6 +87,7 @@ pwa/sw-template.js              Service worker; the build fills in the file list
   assets/       Shared geometry/material cache
   persistence/  IndexedDB save manager, schema validation, migrations
   tutorial/     Tutorial steps and state machine
+  i18n/         Bahasa Indonesia and English (English text is the key; id.ts holds the translations)
 tests/unit, tests/integration   Vitest suites
 e2e/                            Playwright suites (desktop and phone landscape)
 docs/                           Architecture, design, roadmap, decisions, testing, credits

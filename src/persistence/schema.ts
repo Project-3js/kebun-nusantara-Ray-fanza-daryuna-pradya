@@ -1,8 +1,9 @@
 import { getCrop } from '../config/crops';
+import { isLanguage } from '../i18n/i18n';
 import { plotLayout } from '../config/gameConfig';
 import { TOOLS, type Plot, type PlotState, type ToolId } from '../farming/farming';
 import { validateContainer, type Container } from '../inventory/inventory';
-import { TUTORIAL_STEPS, type TutorialEvent, type TutorialState } from '../tutorial/tutorial';
+import { TUTORIAL_STEPS, V12_STEP_TO_V13, type TutorialEvent, type TutorialState } from '../tutorial/tutorial';
 import { ORDERS, STARTING_COINS, WAREHOUSE_LEVELS } from '../config/economy';
 import { getItem } from '../config/items';
 import { BUILDINGS, getRecipe } from '../config/production';
@@ -24,7 +25,7 @@ import { fullCan, isValidCan } from '../farming/wateringCan';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export type SaveSlot = 'main' | 'backup';
 
@@ -105,6 +106,16 @@ export const MIGRATIONS: MigrationTable = {
    * nobody loads into a farm they suddenly cannot water.
    */
   6: (d) => ({ ...d, wateringCan: fullCan() }),
+  /**
+   * v7 → v8 (v1.3): the guided tutorial has more steps (info steps between the old ones), so
+   * the step a farm was on moves to the same step in the new list. Nothing else changes.
+   */
+  7: (d) => {
+    const tut = d.tutorial;
+    if (!isRecord(tut) || !Number.isInteger(tut.stepIndex)) return d;
+    const mapped = V12_STEP_TO_V13[tut.stepIndex as number];
+    return mapped === undefined ? d : { ...d, tutorial: { ...tut, stepIndex: mapped } };
+  },
 };
 
 /** FNV-1a 32-bit hash, used to detect damaged save payloads. */
@@ -592,5 +603,7 @@ export function sanitizeSettings(input: unknown): GameSettings {
     ambienceVolume: isFiniteNumber(input.ambienceVolume) ? Math.min(1, Math.max(0, input.ambienceVolume)) : DEFAULT_SETTINGS.ambienceVolume,
     muted: typeof input.muted === 'boolean' ? input.muted : DEFAULT_SETTINGS.muted,
     showStats: typeof input.showStats === 'boolean' ? input.showStats : DEFAULT_SETTINGS.showStats,
+    // Settings saved before v1.3 have no language: they get the default, Bahasa Indonesia.
+    language: isLanguage(input.language) ? input.language : DEFAULT_SETTINGS.language,
   };
 }

@@ -280,6 +280,23 @@ kbd {
   color: var(--santan);
 }
 
+.menu__language {
+  position: absolute;
+  z-index: 2;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  grid-template-columns: repeat(2, auto);
+  background: rgb(250 244 230 / 0.92);
+  color: var(--ink);
+  box-shadow: 0 2px 10px rgb(20 34 16 / 0.25);
+}
+
+.segmented--small button {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
 .menu__scrim {
   position: absolute;
   inset: 0;
@@ -627,29 +644,257 @@ input[type='range'] {
   pointer-events: none;
 }
 
-.tutorial {
-  padding: 14px 16px 12px;
-  border-left: 5px solid var(--kunyit);
-  animation: rise 240ms ease-out;
-}
-
+/* The small label above a quest's title in the tracker. */
 .tutorial__step {
   font-size: 12px;
   font-weight: 700;
   color: var(--ink-soft);
 }
 
-.tutorial__title {
+/* ---------- guided tutorial: glowing ring + card (v1.3) ---------- */
+
+.hud > .coach {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.coach__ring,
+.coach__edge,
+.coach__card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+/* The ring and the edge arrow are shown and hidden every frame with the hidden attribute. */
+.coach [hidden] {
+  display: none;
+}
+
+.coach__ring {
+  border: 3px solid var(--kunyit);
+  border-radius: 18px;
+  animation: coach-glow 1.5s ease-in-out infinite;
+}
+
+.coach__ring.is-round {
+  border-radius: 50%;
+}
+
+/* A second ring that grows and fades, like a ripple, so the eye finds it at once. It grows
+   by the same few pixels on every side, so a wide ring (the toolbar) does not balloon. */
+.coach__ring::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--kunyit);
+  border-radius: inherit;
+  animation: coach-ripple 1.5s ease-out infinite;
+}
+
+.coach__ring.is-round::after {
+  border-radius: 50%;
+}
+
+.coach__ring--area {
+  border-style: dashed;
+  border-radius: 24px;
+  background: rgba(242, 181, 49, 0.08);
+}
+
+/* A finger dot that swipes across the camera area. */
+.coach__swipe {
+  position: absolute;
+  top: 50%;
+  left: 18%;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 50%;
+  background: var(--santan);
+  box-shadow: 0 0 0 4px rgba(242, 181, 49, 0.55), 0 4px 12px rgba(0, 0, 0, 0.3);
+  animation: coach-swipe 1.8s ease-in-out infinite;
+}
+
+.coach__edge {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--kunyit);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  animation: coach-glow 1.5s ease-in-out infinite;
+}
+
+.coach__edge:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.coach__edge-arrow {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: #2b2118;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(var(--angle, 0rad));
+}
+
+.coach__card {
+  width: min(300px, calc(100% - 28px));
+  padding: 12px 14px 10px;
+  border: 2px solid var(--kunyit);
+  box-shadow: var(--shadow), 0 0 20px rgba(242, 181, 49, 0.35);
+  pointer-events: auto;
+}
+
+/* Hidden until its first frame has put it next to what it talks about. */
+.coach__card:not([data-ready]) {
+  visibility: hidden;
+}
+
+.coach__card--welcome {
+  width: min(380px, calc(100% - 28px));
+  padding: 18px 20px 14px;
+  text-align: center;
+}
+
+.coach__step {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.coach__title {
   margin-top: 2px;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.01em;
 }
 
-.tutorial__body {
+.coach__card--welcome .coach__title {
+  font-size: 20px;
+}
+
+.coach__body {
   margin-top: 4px;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.45;
+}
+
+.coach__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+
+.coach__actions:empty {
+  display: none;
+}
+
+.coach__actions .link-button {
+  padding-top: 0;
+}
+
+.coach__card--welcome .coach__actions {
+  justify-content: center;
+}
+
+/* The little point on the card's edge, towards the ring. */
+.coach__tail {
+  display: none;
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  background: var(--panel);
+  border: 2px solid var(--kunyit);
+  transform: rotate(45deg);
+}
+
+.coach__card[data-side='below'] .coach__tail {
+  display: block;
+  top: -9px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.coach__card[data-side='above'] .coach__tail {
+  display: block;
+  bottom: -9px;
+  border-left: none;
+  border-top: none;
+}
+
+.coach__card[data-side='left'] .coach__tail,
+.coach__card[data-side='right'] .coach__tail {
+  display: block;
+  margin: -7px 0 0;
+}
+
+.coach__card[data-side='left'] .coach__tail {
+  right: -9px;
+  border-left: none;
+  border-bottom: none;
+}
+
+.coach__card[data-side='right'] .coach__tail {
+  left: -9px;
+  border-right: none;
+  border-top: none;
+}
+
+@keyframes coach-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(242, 181, 49, 0.22), 0 0 12px 2px rgba(242, 181, 49, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(242, 181, 49, 0.3), 0 0 26px 8px rgba(242, 181, 49, 0.8);
+  }
+}
+
+@keyframes coach-ripple {
+  from {
+    inset: -3px;
+    opacity: 0.85;
+  }
+  to {
+    inset: -16px;
+    opacity: 0;
+  }
+}
+
+@keyframes coach-swipe {
+  0%,
+  12% {
+    left: 18%;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  75% {
+    left: 70%;
+    opacity: 1;
+  }
+  90%,
+  100% {
+    left: 70%;
+    opacity: 0;
+  }
 }
 
 .plot-card {
@@ -1322,14 +1567,26 @@ input[type='range'] {
     top: 58px;
     width: min(250px, 34vw);
   }
-  .tutorial {
-    padding: 10px 12px;
+  .coach__card {
+    width: min(280px, 44vw);
+    padding: 9px 12px 8px;
   }
-  .tutorial__title {
+  .coach__card--welcome {
+    width: min(360px, 64vw);
+    padding: 12px 16px 10px;
+  }
+  .coach__title {
     font-size: 15px;
   }
-  .tutorial__body {
+  .coach__card--welcome .coach__title {
+    font-size: 17px;
+  }
+  .coach__body {
     font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .coach__actions {
+    margin-top: 7px;
   }
   .hud__right {
     top: 58px;

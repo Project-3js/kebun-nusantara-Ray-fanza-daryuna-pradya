@@ -4,6 +4,7 @@ import type { EconomyResult } from '../economy/ledgerState';
 import { applyToState } from '../economy/ledgerState';
 import type { GameState } from '../game/state';
 import { playerLevel } from '../progression/progression';
+import { t } from '../i18n/i18n';
 
 export function isRegionUnlocked(state: GameState, id: RegionId): boolean {
   return state.regions.includes(id);
@@ -31,11 +32,11 @@ export function unlockStatus(state: GameState, id: RegionId): UnlockStatus {
 
 export function unlockRegion(state: GameState, id: RegionId): EconomyResult {
   const def = getRegion(id);
-  if (!def) return { ok: false, message: 'Unknown region.' };
+  if (!def) return { ok: false, message: t('Unknown region.') };
   const status = unlockStatus(state, id);
-  if (status.unlocked) return { ok: false, message: `${def.name} is already open.` };
-  if (!status.levelMet) return { ok: false, message: `Reach level ${def.unlock.level} first.` };
+  if (status.unlocked) return { ok: false, message: t("{name} is already open.", { name: t(def.name) }) };
+  if (!status.levelMet) return { ok: false, message: t("Reach level {level} first.", { level: def.unlock.level }) };
   const paid = applyToState(state, [], -def.unlock.coins);
-  if (!paid.ok) return { ok: false, message: `Opening the gate costs ${def.unlock.coins} coins.` };
-  return { ok: true, state: { ...paid.state, regions: [...paid.state.regions, id] }, message: `The gate to the ${def.name} is open!` };
+  if (!paid.ok) return { ok: false, message: t("Opening the gate costs {coins} coins.", { coins: def.unlock.coins }) };
+  return { ok: true, state: { ...paid.state, regions: [...paid.state.regions, id] }, message: t("The gate to the {name} is open!", { name: t(def.name) }) };
 }
