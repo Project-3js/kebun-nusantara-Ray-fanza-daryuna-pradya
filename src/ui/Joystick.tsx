@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 
 const RADIUS = 56;
@@ -19,6 +19,8 @@ export function Joystick(): ReactElement {
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const pointer = useRef<number | null>(null);
+  // Hidden mid-walk (for instance when placing starts): stop walking.
+  useEffect(() => () => commands.setStick(0, 0), [commands]);
 
   const update = (e: PointerEvent<HTMLDivElement>, o: Origin): void => {
     let dx = e.clientX - o.clientX;

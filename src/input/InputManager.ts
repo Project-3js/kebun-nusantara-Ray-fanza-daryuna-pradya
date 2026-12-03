@@ -65,9 +65,13 @@ export class InputManager {
   enabled = false;
   /**
    * Asked when a single finger or the left mouse button goes down on the game view: true
-   * grabs what is under it (the building preview), so the drag moves that instead of the camera.
+   * grabs it for the building preview, so the drag moves the preview instead of the camera.
    */
-  grab: ((ndc: { x: number; y: number }) => boolean) | null = null;
+  grab: ((ndc: { x: number; y: number }, pointerType: string) => boolean) | null = null;
+  /** Where the two fingers' midpoint was, for turning the camera with two fingers. */
+  private pairMid: { x: number; y: number } | null = null;
+  /** A finger left over from a two-finger gesture: ignored until lifted (no surprise drag or turn). */
+  private readonly spent = new Set<number>();
 
   private readonly element: HTMLElement;
 
@@ -131,11 +135,12 @@ export class InputManager {
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, startTime: performance.now(), moved: false, type: e.pointerType });
     if (this.pointers.size === 2) {
       this.pinchDistance = this.currentPinchDistance();
-      // A second finger means pinch-zoom: let go of whatever was grabbed.
+      this.pairMid = this.currentMidpoint();
+      // A second finger means pinch-zoom or a two-finger turn: let go of whatever was grabbed.
       this.dragPointer = null;
     }
     const primary = e.pointerType !== 'mouse' || e.button === 0;
-    if (this.enabled && primary && this.pointers.size === 1 && this.grab?.(this.ndc(e))) this.dragPointer = e.pointerId;
+    if (this.enabled && primary && this.pointers.size === 1 && this.grab?.(this.ndc(e), e.pointerType)) this.dragPointer = e.pointerId;
   }
 
   private onPointerMove(e: PointerEvent): void {
@@ -151,11 +156,19 @@ export class InputManager {
     if (Math.hypot(p.x - p.startX, p.y - p.startY) > TAP_MAX_MOVE) p.moved = true;
     if (!this.enabled) return;
     if (this.pointers.size >= 2) {
+      // Spreading or pinching zooms; moving both fingers together turns the camera.
       const d = this.currentPinchDistance();
       if (this.pinchDistance !== null && d !== null) this.zoom -= (d - this.pinchDistance) * 2.2;
       this.pinchDistance = d;
+      const mid = this.currentMidpoint();
+      if (this.pairMid && mid) {
+        this.look.x += (mid.x - this.pairMid.x) * TOUCH_LOOK_SCALE;
+        this.look.y += (mid.y - this.pairMid.y) * TOUCH_LOOK_SCALE;
+      }
+      this.pairMid = mid;
       return;
     }
+    if (this.spent.has(e.pointerId)) return;
     if (e.pointerId === this.dragPointer) {
       if (p.moved) this.drag = this.ndc(e);
       return;
@@ -169,10 +182,17 @@ export class InputManager {
 
   private onPointerUp(e: PointerEvent, cancelled = false): void {
     const p = this.pointers.get(e.pointerId);
+    const wasPair = this.pointers.size >= 2;
     this.pointers.delete(e.pointerId);
-    if (this.pointers.size < 2) this.pinchDistance = null;
+    if (this.pointers.size < 2) {
+      this.pinchDistance = null;
+      this.pairMid = null;
+    }
+    // The finger still down after a two-finger gesture does nothing until it is lifted too.
+    if (wasPair) for (const id of this.pointers.keys()) this.spent.add(id);
+    const wasSpent = this.spent.delete(e.pointerId);
     if (e.pointerId === this.dragPointer) this.dragPointer = null;
-    if (!p || cancelled || !this.enabled) return;
+    if (!p || cancelled || !this.enabled || wasSpent || wasPair) return;
     const isTap = !p.moved && performance.now() - p.startTime < TAP_MAX_MS && (p.type !== 'mouse' || e.button === 0);
     if (isTap && this.pointers.size === 0) this.tap = this.ndc(e);
   }
@@ -186,6 +206,11 @@ export class InputManager {
   private currentPinchDistance(): number | null {
     const [a, b] = [...this.pointers.values()];
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : null;
+  }
+
+  private currentMidpoint(): { x: number; y: number } | null {
+    const [a, b] = [...this.pointers.values()];
+    return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null;
   }
 
   /** Called by the on-screen joystick. Values are clamped to the unit circle. */
@@ -208,7 +233,9 @@ export class InputManager {
   reset(): void {
     this.keys.clear();
     this.pointers.clear();
+    this.spent.clear();
     this.pinchDistance = null;
+    this.pairMid = null;
     this.stick = { x: 0, y: 0 };
     this.heldControls.clear();
     this.look = { x: 0, y: 0 };

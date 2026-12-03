@@ -68,9 +68,9 @@ test('touch layout: the build menu and placement controls work by tap', async ({
   const bar = page.getByRole('region', { name: 'Placement' });
   await expect(bar.getByRole('button', { name: 'Rotate' })).toBeVisible();
   await expect(page.locator('.action-button')).toHaveCount(0);
-  // The bar stays clear of the joystick and of the middle of the view, on small and large phones.
-  type Box = { x: number; y: number; width: number; height: number };
-  const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  // No joystick while placing (a finger anywhere moves the building); the bar stays clear of
+  // the middle of the view and of the joystick's corner, on small and large phones.
+  await expect(page.locator('.joystick-zone')).toHaveCount(0);
   for (const size of [
     { width: 640, height: 360 },
     { width: 667, height: 375 },
@@ -80,8 +80,6 @@ test('touch layout: the build menu and placement controls work by tap', async ({
     await page.setViewportSize(size);
     await page.waitForTimeout(200);
     const b = (await bar.boundingBox())!;
-    const stick = (await page.locator('.joystick').boundingBox())!;
-    expect(overlaps(b, stick), `placement bar over joystick at ${size.width}×${size.height}`).toBe(false);
     expect(b.x, `bar clear of the middle at ${size.width}`).toBeGreaterThan(size.width / 2 - 20);
     expect(b.x + b.width).toBeLessThanOrEqual(size.width);
     expect(b.y + b.height).toBeLessThanOrEqual(size.height);
@@ -89,9 +87,11 @@ test('touch layout: the build menu and placement controls work by tap', async ({
   await bar.getByRole('button', { name: 'Cancel' }).tap();
   await expect(bar).toHaveCount(0);
   await expect(page.locator('.action-button')).toBeVisible();
+  // The joystick is back for walking.
+  await expect(page.locator('.joystick-zone')).toHaveCount(1);
 });
 
-test('touch layout: tap the ground to put a building there, drag it, and place it', async ({ page }) => {
+test('touch layout: tap the ground to put a building there, drag it with a finger anywhere, turn the camera with two, and place it', async ({ page }) => {
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.meadow, coins: 500 });
@@ -103,12 +103,14 @@ test('touch layout: tap the ground to put a building there, drag it, and place i
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0): Promise<unknown> =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: Math.round(x), y: Math.round(y) }] });
+  const twoFingers = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Array<{ x: number; y: number }> = []): Promise<unknown> =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ x: Math.round(p.x), y: Math.round(p.y), id })) });
 
   await page.getByRole('button', { name: 'Build' }).tap();
   await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).tap();
   await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).tap();
   const bar = page.getByRole('region', { name: 'Placement' });
-  await expect(bar).toContainText('Tap the ground to put it there, or drag it.');
+  await expect(bar).toContainText('Drag to move it. Two fingers turn the camera.');
   expect(await placing()).toMatchObject({ anchored: false });
   await page.waitForTimeout(600);
   type Box = { x: number; y: number; width: number; height: number };
@@ -122,35 +124,32 @@ test('touch layout: tap the ground to put a building there, drag it, and place i
   await touch('touchEnd');
   await expect.poll(placing).toMatchObject({ gx: 24, gz: -8, anchored: true, valid: true });
   // The hint has done its job.
-  await expect(bar).not.toContainText('Tap the ground');
+  await expect(bar).not.toContainText('Drag to move it');
+  // No joystick while placing: a finger on the left side moves the building too.
+  await expect(page.locator('.joystick-zone')).toHaveCount(0);
 
-  // Walking with the joystick leaves it there.
-  const zone = page.getByLabel('Movement area: press and drag to walk');
-  const box = (await zone.boundingBox())!;
-  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6 + 50, { steps: 3 });
-  await page.waitForTimeout(400);
-  await page.mouse.up();
-  await page.waitForTimeout(700);
-  expect(await placing()).toMatchObject({ gx: 24, gz: -8, anchored: true });
-
-  // Drag: pressing on the preview and sliding moves it, and the camera stays put.
+  // Drag with one finger somewhere else on the screen (not on the building): the building
+  // follows the finger's movement, and the camera stays put.
   const before = await yaw();
   const from = await toScreen(24.5, -7.5);
   const to = await toScreen(26.5, -9.5);
-  expect(inside(to, (await bar.boundingBox())!)).toBe(false);
-  await touch('touchStart', from.x, from.y);
-  for (let i = 1; i <= 10; i++) await touch('touchMove', from.x + ((to.x - from.x) * i) / 10, from.y + ((to.y - from.y) * i) / 10);
+  const size = page.viewportSize()!;
+  const start = { x: size.width * 0.22, y: size.height * 0.45 };
+  expect(Math.hypot(start.x - from.x, start.y - from.y), 'the finger starts away from the building').toBeGreaterThan(100);
+  await touch('touchStart', start.x, start.y);
+  for (let i = 1; i <= 10; i++) await touch('touchMove', start.x + ((to.x - from.x) * i) / 10, start.y + ((to.y - from.y) * i) / 10);
   await touch('touchEnd');
   await expect.poll(placing).toMatchObject({ gx: 26, gz: -10, valid: true });
   expect(Math.abs((await yaw()) - before)).toBeLessThan(1e-6);
 
-  // A swipe away from the preview still turns the camera, and the preview stays.
-  const size = page.viewportSize()!;
-  await touch('touchStart', size.width * 0.75, size.height * 0.18);
-  for (let i = 1; i <= 8; i++) await touch('touchMove', size.width * (0.75 - i * 0.03), size.height * 0.18);
-  await touch('touchEnd');
+  // Two fingers moving together turn the camera; the building stays.
+  const pair = (dx: number): Array<{ x: number; y: number }> => [
+    { x: size.width * 0.55 + dx, y: size.height * 0.3 },
+    { x: size.width * 0.7 + dx, y: size.height * 0.3 },
+  ];
+  await twoFingers('touchStart', pair(0));
+  for (let i = 1; i <= 8; i++) await twoFingers('touchMove', pair(-i * 20));
+  await twoFingers('touchEnd');
   await expect.poll(async () => Math.abs((await yaw()) - before)).toBeGreaterThan(0.2);
   expect(await placing()).toMatchObject({ gx: 26, gz: -10 });
 

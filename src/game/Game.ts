@@ -213,8 +213,8 @@ export class Game implements GameCommands {
     anchor: { x: number; z: number } | null;
     checked: { ok: boolean; reason: string } | null;
   } | null = null;
-  /** While the preview is dragged: its centre minus the ground point under the finger. */
-  private grabOffset: { x: number; z: number } | null = null;
+  /** While the preview is dragged: where the finger started, and where the preview's centre was on screen then (both normalized device coordinates). */
+  private grabStart: { finger: { x: number; y: number }; preview: { x: number; y: number } } | null = null;
   private readonly pointerRay = new THREE.Raycaster();
   /**
    * The open panel, gameplay input pauses while one is: a facility id, 'journal',
@@ -320,7 +320,7 @@ export class Game implements GameCommands {
     this.camera = new CameraRig(1);
     this.applySettings();
     this.input = new InputManager(this.renderer.canvas);
-    this.input.grab = (ndc) => this.grabPlacement(ndc);
+    this.input.grab = (ndc, pointerType) => this.grabPlacement(ndc, pointerType);
     this.input.onDeviceChange = (device) => this.store.patch({ inputDevice: device });
 
     this.adaptive = new AdaptiveResolution(Math.min(0.75, quality.pixelRatio), quality.pixelRatio);
@@ -1555,34 +1555,51 @@ export class Game implements GameCommands {
     return rot % 2 === 1 ? { w: def.d, d: def.w } : { w: def.w, d: def.d };
   }
 
-  /** Where a point on the screen (normalized device coordinates) meets the ground. */
+  /**
+   * Where a point on the screen (normalized device coordinates) meets the ground; past the
+   * far edge of the terrain, a level plane at the farmer's height stands in for it.
+   */
   private groundAtScreen(ndc: { x: number; y: number }): { x: number; z: number } | null {
     this.pointerRay.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), this.camera.camera);
     const { origin, direction } = this.pointerRay.ray;
-    return groundOnRay(origin, direction, (x, z) => this.world.heightAt(x, z));
+    const hit = groundOnRay(origin, direction, (x, z) => this.world.heightAt(x, z));
+    if (hit || direction.y >= -1e-3) return hit;
+    const t = (this.player.position.y - origin.y) / direction.y;
+    return t > 0 ? { x: origin.x + direction.x * t, z: origin.z + direction.z * t } : null;
   }
 
-  /** A press on (or right around) the preview grabs it, so dragging moves it. */
-  private grabPlacement(ndc: { x: number; y: number }): boolean {
-    this.grabOffset = null;
+  /**
+   * Starts dragging the preview. On a touch screen one finger anywhere does it (two fingers
+   * turn the camera instead); with a mouse only a press on or right around the preview does,
+   * and a drag elsewhere turns the camera as usual.
+   */
+  private grabPlacement(ndc: { x: number; y: number }, pointerType: string): boolean {
+    this.grabStart = null;
     const p = this.placing;
     if (!p || !Number.isFinite(p.gx)) return false;
-    const ground = this.groundAtScreen(ndc);
-    if (!ground) return false;
     const rect = footprint(getStructure(p.kind)!, p.gx, p.gz, p.rot);
-    if (!grabsPreview(ground.x, ground.z, rect)) return false;
+    if (pointerType === 'mouse') {
+      const ground = this.groundAtScreen(ndc);
+      if (!ground || !grabsPreview(ground.x, ground.z, rect)) return false;
+    }
     const centre = centreOf(rect);
-    this.grabOffset = { x: centre.x - ground.x, z: centre.z - ground.z };
+    const onScreen = new THREE.Vector3(centre.x, this.world.heightAt(centre.x, centre.z), centre.z).project(this.camera.camera);
+    this.grabStart = { finger: ndc, preview: { x: onScreen.x, y: onScreen.y } };
     return true;
   }
 
-  /** Dragging the preview: it follows the finger over the ground, up to the farmer's reach. */
+  /**
+   * Dragging: the preview moves as if the finger were on it, wherever the finger is. Its
+   * centre goes to the spot on the ground that the finger's movement points at, up to the
+   * farmer's reach.
+   */
   private dragPlacement(ndc: { x: number; y: number }): void {
     const p = this.placing;
-    const ground = this.groundAtScreen(ndc);
-    if (!p || !ground || !this.grabOffset) return;
-    const anchor = withinReach(ground.x + this.grabOffset.x, ground.z + this.grabOffset.z, this.player.position);
-    this.placing = { ...p, anchor };
+    const g = this.grabStart;
+    if (!p || !g) return;
+    const ground = this.groundAtScreen({ x: g.preview.x + ndc.x - g.finger.x, y: g.preview.y + ndc.y - g.finger.y });
+    if (!ground) return;
+    this.placing = { ...p, anchor: withinReach(ground.x, ground.z, this.player.position) };
   }
 
   /** A tap or click on the ground puts the preview there. */

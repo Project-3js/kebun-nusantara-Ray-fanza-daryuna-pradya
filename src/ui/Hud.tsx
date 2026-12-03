@@ -104,7 +104,7 @@ function PlacementBar(): ReactElement | null {
       </p>
       <p className="placement__status">{placing.reason}</p>
       {/* Shown until the player has put the preview somewhere once. */}
-      {!placing.anchored && <p className="placement__hint">{touch ? 'Tap the ground to put it there, or drag it.' : 'Click the ground to put it there, or walk with it.'}</p>}
+      {!placing.anchored && <p className="placement__hint">{touch ? 'Drag to move it. Two fingers turn the camera.' : 'Click the ground to put it there, or walk with it.'}</p>}
       <div className="button-row">
         <button className="btn btn--secondary btn--small" onClick={() => commands.rotatePlacement()} aria-label="Rotate">
           <RotateArrowIcon size={18} /> Turn
@@ -457,7 +457,8 @@ export function Hud(): ReactElement {
   const sleeping = useUi(store, (s) => s.sleeping);
   return (
     <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}`}>
-      {device === 'touch' && <Joystick />}
+      {/* While placing on a touch screen, a finger anywhere moves the building, so no joystick. */}
+      {device === 'touch' && !placing && <Joystick />}
       <TopBar />
       <div className="hud__left">
         <TutorialCard />
