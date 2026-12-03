@@ -69,9 +69,9 @@ test('touch layout: the build menu and placement controls work by tap', async ({
   const bar = page.getByRole('region', { name: 'Placement' });
   await expect(bar.getByRole('button', { name: 'Rotate' })).toBeVisible();
   await expect(page.locator('.action-button')).toHaveCount(0);
-  // No joystick while placing (a finger anywhere moves the building); the bar stays clear of
-  // the middle of the view and of the joystick's corner, on small and large phones.
-  await expect(page.locator('.joystick-zone')).toHaveCount(0);
+  // The joystick stays while placing, to walk the farmer; the bar stays clear of the middle of
+  // the view and of the joystick, on small and large phones.
+  await expect(page.locator('.joystick-zone')).toHaveCount(1);
   for (const size of [
     { width: 640, height: 360 },
     { width: 667, height: 375 },
@@ -81,6 +81,8 @@ test('touch layout: the build menu and placement controls work by tap', async ({
     await page.setViewportSize(size);
     await page.waitForTimeout(200);
     const b = (await bar.boundingBox())!;
+    const stick = (await page.locator('.joystick').boundingBox())!;
+    expect(b.x, `bar clear of the joystick at ${size.width}`).toBeGreaterThan(stick.x + stick.width);
     expect(b.x, `bar clear of the middle at ${size.width}`).toBeGreaterThan(size.width / 2 - 20);
     expect(b.x + b.width).toBeLessThanOrEqual(size.width);
     expect(b.y + b.height).toBeLessThanOrEqual(size.height);
@@ -88,19 +90,20 @@ test('touch layout: the build menu and placement controls work by tap', async ({
   await bar.getByRole('button', { name: 'Cancel' }).tap();
   await expect(bar).toHaveCount(0);
   await expect(page.locator('.action-button')).toBeVisible();
-  // The joystick is back for walking.
+  // The joystick is still there for walking.
   await expect(page.locator('.joystick-zone')).toHaveCount(1);
 });
 
-test('touch layout: tap the ground to put a building there, drag it with a finger anywhere, turn the camera with two, and place it', async ({ page }) => {
+test('touch layout: tap the ground to put a building there, drag it with a finger, walk with the joystick meanwhile, turn the camera with two, and place it', async ({ page }) => {
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.meadow, coins: 500 });
   type Placing = { gx: number; gz: number; valid: boolean; reason: string; anchored: boolean } | null;
-  type Debug = { placing(): Placing; toScreen(x: number, z: number): { x: number; y: number }; camera(): { yaw: number } };
+  type Debug = { placing(): Placing; toScreen(x: number, z: number): { x: number; y: number }; camera(): { yaw: number }; player(): { x: number; z: number } };
   const placing = (): Promise<Placing> => page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.placing());
   const toScreen = (x: number, z: number): Promise<{ x: number; y: number }> => page.evaluate(([px, pz]) => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.toScreen(px!, pz!), [x, z]);
   const yaw = (): Promise<number> => page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.camera().yaw);
+  const farmer = (): Promise<{ x: number; z: number }> => page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.player());
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0): Promise<unknown> =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: Math.round(x), y: Math.round(y) }] });
@@ -111,23 +114,39 @@ test('touch layout: tap the ground to put a building there, drag it with a finge
   await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).tap();
   await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).tap();
   const bar = page.getByRole('region', { name: 'Placement' });
-  await expect(bar).toContainText('Drag to move it. Two fingers turn the camera.');
+  await expect(bar).toContainText('Drag on the screen to move it. The joystick walks; two fingers turn the camera.');
   expect(await placing()).toMatchObject({ anchored: false });
   await page.waitForTimeout(600);
   type Box = { x: number; y: number; width: number; height: number };
   const inside = (p: { x: number; y: number }, b: Box): boolean => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
   const barBox = (await bar.boundingBox())!;
+  const zone = (await page.locator('.joystick-zone').boundingBox())!;
 
   // Tap: the preview jumps to the tapped spot.
   const a = await toScreen(24.5, -7.5);
   expect(inside(a, barBox), 'the spot is not under the placement bar').toBe(false);
+  expect(inside(a, zone), 'the spot is not on the joystick').toBe(false);
   await touch('touchStart', a.x, a.y);
   await touch('touchEnd');
   await expect.poll(placing).toMatchObject({ gx: 24, gz: -8, anchored: true, valid: true });
   // The hint has done its job.
-  await expect(bar).not.toContainText('Drag to move it');
-  // No joystick while placing: a finger on the left side moves the building too.
-  await expect(page.locator('.joystick-zone')).toHaveCount(0);
+  await expect(bar).not.toContainText('Drag on the screen');
+
+  // The joystick is still there and walks the farmer; the building stays where it was put.
+  await expect(page.locator('.joystick-zone')).toHaveCount(1);
+  const walkedFrom = await farmer();
+  const stick = (await page.locator('.joystick').boundingBox())!;
+  const knob = { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 };
+  await page.mouse.move(knob.x, knob.y);
+  await page.mouse.down();
+  await page.mouse.move(knob.x + 4, knob.y + 40, { steps: 6 });
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect.poll(async () => {
+    const now = await farmer();
+    return Math.hypot(now.x - walkedFrom.x, now.z - walkedFrom.z);
+  }).toBeGreaterThan(0.4);
+  expect(await placing()).toMatchObject({ gx: 24, gz: -8, anchored: true });
 
   // Drag with one finger somewhere else on the screen (not on the building): the building
   // follows the finger's movement, and the camera stays put.
@@ -135,7 +154,19 @@ test('touch layout: tap the ground to put a building there, drag it with a finge
   const from = await toScreen(24.5, -7.5);
   const to = await toScreen(26.5, -9.5);
   const size = page.viewportSize()!;
-  const start = { x: size.width * 0.22, y: size.height * 0.45 };
+  // On the view itself (not on the joystick, which walks the farmer, nor on a card or the bar),
+  // as far from the building as possible.
+  const candidates = [
+    { x: size.width * 0.62, y: size.height * 0.3 },
+    { x: size.width * 0.75, y: size.height * 0.45 },
+    { x: size.width * 0.5, y: size.height * 0.22 },
+    { x: size.width * 0.55, y: size.height * 0.5 },
+  ];
+  const onView = await page.evaluate((ps) => ps.map((p) => document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS'), candidates);
+  const start = candidates
+    .filter((_, i) => onView[i])
+    .sort((p, q) => Math.hypot(q.x - from.x, q.y - from.y) - Math.hypot(p.x - from.x, p.y - from.y))[0]!;
+  expect(inside(start, zone), 'the finger starts off the joystick').toBe(false);
   expect(Math.hypot(start.x - from.x, start.y - from.y), 'the finger starts away from the building').toBeGreaterThan(100);
   await touch('touchStart', start.x, start.y);
   for (let i = 1; i <= 10; i++) await touch('touchMove', start.x + ((to.x - from.x) * i) / 10, start.y + ((to.y - from.y) * i) / 10);

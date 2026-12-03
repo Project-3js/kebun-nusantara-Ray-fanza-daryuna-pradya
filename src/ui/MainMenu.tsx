@@ -25,7 +25,7 @@ function LanguageSwitch(): ReactElement {
   const t = useT();
   const current = useUi(store, (s) => s.settings.language);
   return (
-    <div className="segmented segmented--small menu__language" role="radiogroup" aria-label={t('Language')}>
+    <div className="segmented menu__language" role="radiogroup" aria-label={t('Language')}>
       {LANGUAGES.map((l) => (
         <button key={l} role="radio" lang={l} aria-checked={current === l} className={current === l ? 'is-on' : ''} onClick={() => void commands.updateSettings({ language: l })}>
           {LANGUAGE_NAMES[l]}

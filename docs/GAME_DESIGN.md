@@ -111,7 +111,7 @@ Levels 1–3: a round every 90, 60 or 40 seconds with 2, 3 or 4 tasks; training 
 ### Building
 Placeables on a 1 m grid, rotatable in quarter turns. Fixed farm buildings (house, barn, market, mill, kitchen, worker hut) stay where they are and carry a name plaque (v1.2); facing one shows its name and purpose in the info card.
 
-Placing (v1.2): the preview starts in front of the farmer. A tap or click on the ground puts it there, and it stays while the farmer walks; pressing on the preview and dragging slides it over the ground (a drag anywhere else still turns the camera, two fingers still zoom). Taps more than 25 m from the farmer are refused. E or Place confirms. On phones the placement bar sits bottom right, clear of the joystick and the farmer.
+Placing (v1.2): the preview starts in front of the farmer. A tap or click on the ground puts it there, and it stays while the farmer walks; pressing on the preview and dragging slides it over the ground (a drag anywhere else still turns the camera, two fingers still zoom). Taps more than 25 m from the farmer are refused. E or Place confirms. On phones the placement bar sits bottom right, clear of the joystick and the farmer. Since v1.3, on phones a finger dragged anywhere on the view (not on the joystick) moves the building as if the finger were on it, the joystick keeps walking the farmer, and two fingers turn and zoom the camera.
 
 | Item | Size | Cost | Level |
 | --- | --- | --- | --- |

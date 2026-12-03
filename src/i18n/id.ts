@@ -104,7 +104,7 @@ export const ID: Readonly<Record<string, string>> = {
   "Placement": "Penempatan",
   "Moving: {name}": "Memindahkan: {name}",
   "Placing: {name}": "Menaruh: {name}",
-  "Drag to move it. Two fingers turn the camera.": "Geser untuk memindahkan. Dua jari untuk memutar kamera.",
+  "Drag on the screen to move it. The joystick walks; two fingers turn the camera.": "Geser layar untuk memindahkan bangunan. Joystick untuk berjalan; dua jari untuk memutar kamera.",
   "Click the ground to put it there, or walk with it.": "Klik tanah untuk menaruhnya di sana, atau bawa sambil berjalan.",
   "Rotate": "Putar",
   "Turn": "Putar",

@@ -90,7 +90,7 @@ The root causes below were found in v1.1; v1.2 implements the proposed correctio
 
 ## v1.3 — Bahasa Indonesia, guided tutorial, placing by finger (done; branch `feature/v1.3-bahasa-tutorial`, not deployed)
 
-Asked for after the first test of the v1.2 preview on a phone. Done: Bahasa Indonesia as the default with an English switch; a guided tutorial with a glowing ring around buttons and places and an explanation of each; on phones, a building being placed follows the finger and the joystick is hidden. Verified with unit, integration and end-to-end tests and screenshots in desktop and phone emulation (Pixel 7 landscape); not yet on a real phone.
+Asked for after the first test of the v1.2 preview on a phone. Done: Bahasa Indonesia as the default with an English switch; a guided tutorial with a glowing ring around buttons and places and an explanation of each; on phones, a building being placed follows the finger while the joystick keeps walking the farmer. Verified with unit, integration and end-to-end tests and screenshots in desktop and phone emulation (Pixel 7 landscape); the first preview was tried on a real phone by the owner, which led to the compact language switch and to keeping the joystick.
 
 ## Backlog (planned, not started)
 

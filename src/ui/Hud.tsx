@@ -94,7 +94,7 @@ function PlacementBar(): ReactElement | null {
       <p className="placement__title">{placing.moving ? t('Moving: {name}', { name: placing.name }) : t('Placing: {name}', { name: placing.name })}</p>
       <p className="placement__status">{placing.reason}</p>
       {/* Shown until the player has put the preview somewhere once. */}
-      {!placing.anchored && <p className="placement__hint">{touch ? t('Drag to move it. Two fingers turn the camera.') : t('Click the ground to put it there, or walk with it.')}</p>}
+      {!placing.anchored && <p className="placement__hint">{touch ? t('Drag on the screen to move it. The joystick walks; two fingers turn the camera.') : t('Click the ground to put it there, or walk with it.')}</p>}
       <div className="button-row">
         <button className="btn btn--secondary btn--small" onClick={() => commands.rotatePlacement()} aria-label={t('Rotate')}>
           <RotateArrowIcon size={18} /> {t('Turn')}
@@ -453,8 +453,8 @@ export function Hud(): ReactElement {
   const sleeping = useUi(store, (s) => s.sleeping);
   return (
     <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}`}>
-      {/* While placing on a touch screen, a finger anywhere moves the building, so no joystick. */}
-      {device === 'touch' && !placing && <Joystick />}
+      {/* Also while placing: the joystick walks the farmer, a finger elsewhere moves the building. */}
+      {device === 'touch' && <Joystick />}
       <TopBar />
       <div className="hud__left">
         <QuestTracker />

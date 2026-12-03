@@ -280,21 +280,46 @@ kbd {
   color: var(--santan);
 }
 
-.menu__language {
+/* The language switch on the title screen: a small pill, only as wide as its two names, in
+   the colours of the menu (it sits on the dark scrim in light and dark themes alike). The
+   .menu prefix keeps it ahead of the general .segmented rules further down. */
+.menu .menu__language {
   position: absolute;
   z-index: 2;
   top: max(14px, env(safe-area-inset-top));
   right: max(16px, env(safe-area-inset-right));
-  grid-template-columns: repeat(2, auto);
-  background: rgb(250 244 230 / 0.92);
-  color: var(--ink);
-  box-shadow: 0 2px 10px rgb(20 34 16 / 0.25);
+  display: flex;
+  gap: 2px;
+  width: auto;
+  padding: 3px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: var(--r-pill);
+  background: rgb(20 34 16 / 0.62);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(6px);
 }
 
-.segmented--small button {
-  min-height: 36px;
-  padding: 0 12px;
+.menu .menu__language button {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: rgb(255 255 255 / 0.86);
   font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.menu .menu__language button.is-on {
+  background: var(--kunyit);
+  color: #2b2118;
+  font-weight: 800;
+}
+
+.menu .menu__language button:focus-visible {
+  outline: 2px solid var(--santan);
+  outline-offset: 1px;
 }
 
 .menu__scrim {

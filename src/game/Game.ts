@@ -1670,9 +1670,10 @@ export class Game implements GameCommands {
   }
 
   /**
-   * Starts dragging the preview. On a touch screen one finger anywhere does it (two fingers
-   * turn the camera instead); with a mouse only a press on or right around the preview does,
-   * and a drag elsewhere turns the camera as usual.
+   * Starts dragging the preview. On a touch screen one finger anywhere on the view does it
+   * (the joystick is a control of its own and keeps walking the farmer; two fingers turn the
+   * camera instead); with a mouse only a press on or right around the preview does, and a
+   * drag elsewhere turns the camera as usual.
    */
   private grabPlacement(ndc: { x: number; y: number }, pointerType: string): boolean {
     this.grabStart = null;
