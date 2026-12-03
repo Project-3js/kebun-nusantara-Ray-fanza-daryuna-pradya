@@ -1,5 +1,6 @@
-import { useRef, useState, type PointerEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
+import { useT } from './useT';
 
 const RADIUS = 56;
 
@@ -19,6 +20,9 @@ export function Joystick(): ReactElement {
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const pointer = useRef<number | null>(null);
+  const t = useT();
+  // Hidden mid-walk (for instance when placing starts): stop walking.
+  useEffect(() => () => commands.setStick(0, 0), [commands]);
 
   const update = (e: PointerEvent<HTMLDivElement>, o: Origin): void => {
     let dx = e.clientX - o.clientX;
@@ -42,7 +46,7 @@ export function Joystick(): ReactElement {
   return (
     <div
       className="joystick-zone"
-      aria-label="Movement area: press and drag to walk"
+      aria-label={t('Movement area: press and drag to walk')}
       onPointerDown={(e) => {
         if (pointer.current !== null) return;
         pointer.current = e.pointerId;
@@ -58,7 +62,7 @@ export function Joystick(): ReactElement {
       onPointerUp={(e) => e.pointerId === pointer.current && end()}
       onPointerCancel={(e) => e.pointerId === pointer.current && end()}
     >
-      <div className={`joystick${origin ? ' is-active' : ''}`} style={origin ? { left: origin.left, top: origin.top } : undefined}>
+      <div className={`joystick${origin ? ' is-active' : ''}`} data-tour="joystick" style={origin ? { left: origin.left, top: origin.top } : undefined}>
         <div className="joystick__knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
       </div>
     </div>

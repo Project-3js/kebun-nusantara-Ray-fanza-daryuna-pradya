@@ -1,9 +1,11 @@
 import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { CloseIcon } from './icons';
+import { useT } from './useT';
 
 /** Accessible modal panel used for confirmations, settings and about. */
 export function Dialog({ title, onClose, children, actions, wide, headerExtra }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean; headerExtra?: ReactNode }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
+  const t = useT();
   // The latest close handler, so the setup below runs once per opening. Callers pass a new
   // function on every render; re-running the setup each time used to pull keyboard focus
   // back to the first button several times a second in panels that update live.
@@ -33,7 +35,7 @@ export function Dialog({ title, onClose, children, actions, wide, headerExtra }:
         <div className="dialog__head">
           <h2 id="dialog-title">{title}</h2>
           {headerExtra && <span className="dialog__extra">{headerExtra}</span>}
-          <button className="icon-button" onClick={onClose} aria-label="Close">
+          <button className="icon-button" onClick={onClose} aria-label={t('Close')}>
             <CloseIcon size={20} />
           </button>
         </div>

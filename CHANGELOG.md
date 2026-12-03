@@ -2,6 +2,24 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.3.0] — 2026-12-03 — Bahasa Indonesia, a guided tutorial, placing by finger (branch `feature/v1.3-bahasa-tutorial`, on top of v1.2.0; not yet deployed)
+
+From the first test of the v1.2 preview on a phone: there was no Indonesian, the tutorial was only text in the top-left corner, and placing a building on a phone should follow the finger rather than the joystick.
+
+### Added
+- **Bahasa Indonesia (the default) and English.** A language switch on the title screen and in Settings (“Bahasa / Language”). Everything the game shows is translated: menus, the HUD, prompts and messages, panels, item, crop, animal and building names, quests, villagers, regions, the building plaques and gate signs drawn in the world, and the tutorial. Switching applies at once, also in the middle of play, and is remembered on the device. Local names that are already Indonesian (lumbung, sambal, wedang jahe) are kept as they are.
+- **A guided tutorial with a glowing ring.** Sixteen steps (was ten): a welcome, then each step puts a pulsing ring around the thing it is about and a small card next to it saying what it is for: the joystick (phone) or the farmer (computer), the side of the screen that turns the camera, the plot to work on and then the action button, the toolbar, the well, the status bar (level, region, coins, time and weather), the backpack, the barn, the market, the journal, the build button and the pause button. When a place in the farm is off the screen, an arrow on the screen's edge shows which way it is, and tapping it turns the camera there. Explanations have a Next button; actions move on when the player does them, also when done early. The card stays clear of the ring, of the other controls where it can and of the middle of the view; it hides while a panel is open. Skippable at every step and replayable from the pause menu, as before.
+- **Placing buildings by finger on phones**: while placing or moving, the building follows a finger dragged anywhere on the view, keeping the offset from where the finger went down. The joystick stays and walks the farmer meanwhile (a first version hid it; after testing on a real phone it is back). Two fingers turn the camera (drag) and zoom (pinch). On a computer, click and drag as in v1.2.
+- The language switch on the title screen is a small pill as wide as its two names, with the chosen one in yellow (a first version stretched across half the screen on a real phone, because a later general rule overrode its width and colours).
+
+### Save compatibility
+- Schema 8. The only change is the tutorial's step number: a farm that was in the middle of the old ten-step tutorial carries on at the same point of the new one (at the new explanation just before it, where there is one); a finished or skipped tutorial stays finished or skipped. Nothing else in the save changes. Tested with a save captured from the real v1.2 build. The language is a device setting, not part of the farm save. App version 1.3.0.
+
+### Tests and tools
+- Unit tests for the translations (every text in the source and in the game data has a translation, placeholders match, no unused entries, switching), the new tutorial (order, Next, early events, skipping, the v1.2 step mapping) and the schema 7 → 8 migration; an integration test loading a real v1.2 save.
+- End-to-end tests for the language switch (title screen, settings, in the middle of play; phone controls in Indonesian), the guided tutorial on a computer (the welcome, the ring on the farmer, Next, the edge arrow turning the camera, Finish) and on a phone (rings round the joystick, the action button and the toolbar, the card never covering them, hiding behind panels, Skip), and placing with one and two fingers.
+- Debug-only hook to jump to a tutorial step.
+
 ## [1.2.0] — 2026-12-02 — v1.2 improvements (branch `feature/v1.2-improvements`, on top of v1.1.0; not yet deployed)
 
 The eight problems investigated in v1.1 (see `docs/DEVELOPMENT_ROADMAP.md`) are fixed, one at a time, each with tests and a visual check. The larger backlog items (other building interiors, villager routines, a guided tutorial, Bahasa Indonesia) are not part of this release.

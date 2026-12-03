@@ -15,6 +15,7 @@ import type { FacilityId } from '../world/layout';
 import type { GameState } from './state';
 import { workersView } from './worldView';
 import { maxWorkers } from '../workers/workers';
+import { mark, t } from '../i18n/i18n';
 
 /** Pure builders that turn game state into what the facility panels and cards display. */
 
@@ -22,7 +23,7 @@ export function itemView(itemId: string, quantity: number): ItemView {
   const item = getItem(itemId);
   return {
     itemId,
-    name: item?.name ?? itemId,
+    name: t(item?.name ?? itemId),
     ...(item?.localName ? { localName: item.localName } : {}),
     quantity,
     kind: item?.kind ?? 'supply',
@@ -101,9 +102,9 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
       return {
         kind: 'building',
         id: panel,
-        name: def.name,
+        name: t(def.name),
         localName: def.localName,
-        description: def.description,
+        description: t(def.description),
         owned: b.owned,
         buildCost: def.buildCost,
         level: b.level,
@@ -122,60 +123,62 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
 }
 
 const FACILITY_TITLES: Record<FacilityId, string> = {
-  barn: 'Barn (lumbung)',
-  market: 'Market stall',
-  'order-board': 'Order board',
-  'corn-mill': 'Corn mill',
-  'sambal-kitchen': 'Sambal kitchen',
-  'worker-hut': 'Worker hut',
+  barn: mark('Barn (lumbung)'),
+  market: mark('Market stall'),
+  'order-board': mark('Order board'),
+  'corn-mill': mark('Corn mill'),
+  'sambal-kitchen': mark('Sambal kitchen'),
+  'worker-hut': mark('Worker hut'),
 };
 
 export function facilityPrompt(state: GameState, id: FacilityId): PromptView {
   switch (id) {
     case 'barn':
-      return { label: 'Open the barn', tool: null, enabled: true };
+      return { label: t('Open the barn'), tool: null, enabled: true };
     case 'market':
-      return { label: 'Visit the market', tool: null, enabled: true };
+      return { label: t('Visit the market'), tool: null, enabled: true };
     case 'order-board':
-      return { label: 'Read the orders', tool: null, enabled: true };
+      return { label: t('Read the orders'), tool: null, enabled: true };
     case 'corn-mill':
-      return { label: 'Use the corn mill', tool: null, enabled: true };
+      return { label: t('Use the corn mill'), tool: null, enabled: true };
     case 'sambal-kitchen':
-      return getBuildingState(state, id)?.owned ? { label: 'Use the sambal kitchen', tool: null, enabled: true } : { label: 'Look at the building site', tool: null, enabled: true };
+      return getBuildingState(state, id)?.owned ? { label: t('Use the sambal kitchen'), tool: null, enabled: true } : { label: t('Look at the building site'), tool: null, enabled: true };
     case 'worker-hut':
-      return { label: 'Visit the worker hut', tool: null, enabled: true };
+      return { label: t('Visit the worker hut'), tool: null, enabled: true };
   }
 }
 
 export function facilityCard(state: GameState, id: FacilityId, now: number): PlotCardView {
-  const base = { title: FACILITY_TITLES[id], progress: null, watered: null, fertilized: null, ready: false, label: 'Building details', lines: [{ text: BUILDING_INFO[id].purpose }] };
+  const base = { title: t(FACILITY_TITLES[id]), progress: null, watered: null, fertilized: null, ready: false, label: 'Building details', lines: [{ text: t(BUILDING_INFO[id].purpose) }] };
   switch (id) {
     case 'barn':
-      return { ...base, detail: `${usedSlots(state.warehouse.storage)} of ${state.warehouse.storage.capacity} slots used` };
+      return { ...base, detail: t("{storage} of {capacity} slots used", { storage: usedSlots(state.warehouse.storage), capacity: state.warehouse.storage.capacity }) };
     case 'market':
-      return { ...base, detail: 'Sell your harvest. Buy seeds and compost.' };
+      return { ...base, detail: t('Sell your harvest. Buy seeds and compost.') };
     case 'worker-hut': {
       const max = maxWorkers(state);
-      return { ...base, detail: max === 0 ? 'Hiring opens at level 3' : `${state.workers.list.length} of ${max} workers hired` };
+      return { ...base, detail: max === 0 ? t('Hiring opens at level 3') : t('{n} of {max} workers hired', { n: state.workers.list.length, max }) };
     }
     case 'order-board': {
       const ready = state.orders.active.filter((o) => orderProgress(state, o).every((l) => l.have >= l.need)).length;
-      return { ...base, detail: ready > 0 ? `${ready} ${ready === 1 ? 'order is' : 'orders are'} ready to deliver` : `${state.orders.active.length} open orders`, ready: ready > 0 };
+      const detail = ready === 1 ? t('1 order is ready to deliver') : ready > 1 ? t('{n} orders are ready to deliver', { n: ready }) : t('{n} open orders', { n: state.orders.active.length });
+      return { ...base, detail, ready: ready > 0 };
     }
     case 'corn-mill':
     case 'sambal-kitchen': {
       const b = getBuildingState(state, id)!;
-      if (!b.owned) return { ...base, detail: `Build it for ${getBuilding(id)!.buildCost} coins.` };
+      if (!b.owned) return { ...base, detail: t("Build it for {buildCost} coins.", { buildCost: getBuilding(id)!.buildCost }) };
       const status = productionStatus(b, now);
       const stored = totalItems(b.storage);
-      const making = status.activeRecipeId ? getItem(getRecipe(status.activeRecipeId)!.output.itemId)?.name.toLowerCase() : null;
+      const outputName = status.activeRecipeId ? getItem(getRecipe(status.activeRecipeId)!.output.itemId)?.name : undefined;
+      const making = outputName ? t(outputName).toLowerCase() : null;
       const detail = status.paused
-        ? 'Storage full: production paused'
+        ? t('Storage full: production paused')
         : making
-          ? `Making ${making}, ${formatDuration(status.remainingMs)} left`
+          ? t('Making {item}, {time} left', { item: making, time: formatDuration(status.remainingMs) })
           : stored > 0
-            ? `${stored} ready to collect`
-            : 'Idle';
+            ? t('{n} ready to collect', { n: stored })
+            : t('Idle');
       return { ...base, detail, progress: making && !status.paused ? status.progress : null, ready: stored > 0 };
     }
   }

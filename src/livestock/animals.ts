@@ -4,6 +4,8 @@ import { applyDeltas, freeSpaceFor, summarize, withCapacity } from '../inventory
 import { countAcross, planTake, type LedgerOp } from '../inventory/ledger';
 import { applyToState, ledgerMessage, ledgerOf, type EconomyResult } from '../economy/ledgerState';
 import type { AnimalHouseState, GameState, PlacedStructure } from '../game/state';
+import { t } from '../i18n/i18n';
+import { getItem } from '../config/items';
 
 /**
  * Livestock. Feeding an animal starts one production cycle; when it ends, one product is
@@ -63,12 +65,12 @@ function findHouse(state: GameState, id: string): PlacedStructure | undefined {
 export function buyAnimal(state: GameState, id: string): EconomyResult {
   const s = findHouse(state, id);
   const animal = s && animalOf(s);
-  if (!s || !animal) return { ok: false, message: 'That isn’t an animal house.' };
-  if (s.house!.animals.length >= houseLevel(s).capacity) return { ok: false, message: 'The house is full. Upgrade it for more room.' };
+  if (!s || !animal) return { ok: false, message: t('That isn’t an animal house.') };
+  if (s.house!.animals.length >= houseLevel(s).capacity) return { ok: false, message: t('The house is full. Upgrade it for more room.') };
   const paid = applyToState(state, [], -animal.price);
-  if (!paid.ok) return { ok: false, message: `A ${animal.name.toLowerCase()} costs ${animal.price} coins.` };
+  if (!paid.ok) return { ok: false, message: t("A {name} costs {price} coins.", { name: t(animal.name).toLowerCase(), price: animal.price }) };
   const house: AnimalHouseState = { ...s.house!, animals: [...s.house!.animals, { fedAt: null }] };
-  return { ok: true, state: replace(paid.state, { ...s, house }), message: `A new ${animal.name.toLowerCase()} moved in.` };
+  return { ok: true, state: replace(paid.state, { ...s, house }), message: t("A new {name} moved in.", { name: t(animal.name).toLowerCase() }) };
 }
 
 /** Feeds every hungry animal there is feed for, from the backpack first, then the barn. */
@@ -76,26 +78,26 @@ export function feedAnimals(state: GameState, id: string, now: number): EconomyR
   const before = advanceAllHouses(state, now).state;
   const s = findHouse(before, id);
   const animal = s && animalOf(s);
-  if (!s || !animal) return { ok: false, message: 'That isn’t an animal house.' };
+  if (!s || !animal) return { ok: false, message: t('That isn’t an animal house.') };
   const hungry = s.house!.animals.map((a, i) => (a.fedAt === null ? i : -1)).filter((i) => i >= 0);
-  if (s.house!.animals.length === 0) return { ok: false, message: 'No animals yet. Buy one first.' };
-  if (hungry.length === 0) return { ok: false, message: 'Everyone is already fed.' };
+  if (s.house!.animals.length === 0) return { ok: false, message: t('No animals yet. Buy one first.') };
+  if (hungry.length === 0) return { ok: false, message: t('Everyone is already fed.') };
   const have = countAcross(ledgerOf(before), animal.feed.itemId, ['backpack', 'warehouse']);
   const canFeed = Math.min(hungry.length, Math.floor(have / animal.feed.quantity));
-  if (canFeed === 0) return { ok: false, message: `They eat ${animal.feed.itemId.replace('-', ' ')}. You have none.` };
+  if (canFeed === 0) return { ok: false, message: t('They eat {feed}. You have none.', { feed: t(getItem(animal.feed.itemId)?.name ?? animal.feed.itemId).toLowerCase() }) };
   const ops: LedgerOp[] = planTake(ledgerOf(before), animal.feed.itemId, canFeed * animal.feed.quantity, ['backpack', 'warehouse']) ?? [];
   const paid = applyToState(before, ops);
   if (!paid.ok) return { ok: false, message: ledgerMessage(paid.result.error, paid.result.storage, paid.result.itemId) };
   const fed = new Set(hungry.slice(0, canFeed));
   const fresh = paid.state.structures.find((x) => x.id === id)!;
   const house: AnimalHouseState = { ...fresh.house!, animals: fresh.house!.animals.map((a, i) => (fed.has(i) ? { fedAt: now } : a)) };
-  return { ok: true, state: replace(paid.state, { ...fresh, house }), message: `Fed ${canFeed} ${canFeed === 1 ? animal.name.toLowerCase() : animal.name.toLowerCase() + 's'}.` };
+  return { ok: true, state: replace(paid.state, { ...fresh, house }), message: canFeed === 1 ? t('Fed 1 {animal}.', { animal: t(animal.name).toLowerCase() }) : t('Fed {n} {animal}s.', { n: canFeed, animal: t(animal.name).toLowerCase() }) };
 }
 
 export function collectAnimalProducts(state: GameState, id: string, destination: 'backpack' | 'warehouse', now: number): EconomyResult {
   const before = advanceAllHouses(state, now).state;
   const s = findHouse(before, id);
-  if (!s || s.house!.storage.stacks.length === 0) return { ok: false, message: 'Nothing to collect yet.' };
+  if (!s || s.house!.storage.stacks.length === 0) return { ok: false, message: t('Nothing to collect yet.') };
   let target = ledgerOf(before).storages[destination]!;
   let storage = s.house!.storage;
   const ops: LedgerOp[] = [];
@@ -116,21 +118,21 @@ export function collectAnimalProducts(state: GameState, id: string, destination:
   if (!paid.ok) return { ok: false, message: ledgerMessage(paid.result.error, paid.result.storage, paid.result.itemId) };
   const fresh = paid.state.structures.find((x) => x.id === id)!;
   const resumed = advanceAllHouses(replace(paid.state, { ...fresh, house: { ...fresh.house!, storage } }), now).state;
-  return { ok: true, state: resumed, message: `Collected ${moved}.` };
+  return { ok: true, state: resumed, message: t("Collected {moved}.", { moved }) };
 }
 
 export function upgradeHouse(state: GameState, id: string): EconomyResult {
   const s = findHouse(state, id);
   const def = s && getStructure(s.kind);
-  if (!s || !def?.levels) return { ok: false, message: 'That isn’t an animal house.' };
+  if (!s || !def?.levels) return { ok: false, message: t('That isn’t an animal house.') };
   const current = houseLevel(s);
   const next = def.levels[s.house!.level];
-  if (current.upgradeCost === null || !next) return { ok: false, message: 'Already at the highest level.' };
+  if (current.upgradeCost === null || !next) return { ok: false, message: t('Already at the highest level.') };
   const paid = applyToState(state, [], -current.upgradeCost);
-  if (!paid.ok) return { ok: false, message: `Upgrading costs ${current.upgradeCost} coins.` };
+  if (!paid.ok) return { ok: false, message: t("Upgrading costs {upgradeCost} coins.", { upgradeCost: current.upgradeCost }) };
   const fresh = paid.state.structures.find((x) => x.id === id)!;
   const house: AnimalHouseState = { ...fresh.house!, level: fresh.house!.level + 1, storage: withCapacity(fresh.house!.storage, fresh.house!.storage.capacity, next.storageItems) };
-  return { ok: true, state: replace(paid.state, { ...fresh, house }), message: `${def.name} upgraded to level ${house.level}.` };
+  return { ok: true, state: replace(paid.state, { ...fresh, house }), message: t("{name} upgraded to level {level}.", { name: t(def.name), level: house.level }) };
 }
 
 export type AnimalStatus = { kind: 'hungry' } | { kind: 'producing'; remainingMs: number; progress: number } | { kind: 'waiting' };

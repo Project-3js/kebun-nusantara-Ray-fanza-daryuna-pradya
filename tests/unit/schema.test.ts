@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../../src/game/state';
 import { plotLayout } from '../../src/config/gameConfig';
 import { SCHEMA_VERSION, checksum, checksumOf, migrate, sanitizeSettings, validateGameState } from '../../src/persistence/schema';
+import { TUTORIAL_STEPS, V12_STEP_TO_V13, currentTutorialStep } from '../../src/tutorial/tutorial';
 
 const T0 = 1_700_000_000_000;
 
@@ -99,6 +100,30 @@ describe('schema migration', () => {
     expect(migrate({}, 0).ok).toBe(false);
   });
 
+  it('schema 7 → 8 (v1.3): only the tutorial step moves, to the same place in the new tutorial', () => {
+    expect(SCHEMA_VERSION).toBe(8);
+    const base = createNewGameState(T0);
+    // v1.2 step 4 was "Water it": it carries on at the new explanation of the tools, just before watering.
+    const v12 = { ...base, tutorial: { status: 'active', stepIndex: 4, seen: ['moved', 'camera', 'tilled', 'planted'] } };
+    const out = migrate(structuredClone(v12), 7);
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    const { tutorial, ...rest } = out.data as typeof base;
+    const { tutorial: _old, ...restBefore } = v12;
+    expect(rest).toEqual(restBefore);
+    expect(tutorial).toEqual({ status: 'active', stepIndex: V12_STEP_TO_V13[4], seen: ['moved', 'camera', 'tilled', 'planted'] });
+    expect(currentTutorialStep(tutorial)?.id).toBe('tools');
+    expect(validateGameState(out.data).ok).toBe(true);
+    // A finished or skipped v1.2 tutorial stays finished or skipped.
+    const done = migrate({ ...base, tutorial: { status: 'completed', stepIndex: 10, seen: [] } }, 7);
+    expect(done.ok && (done.data as typeof base).tutorial).toEqual({ status: 'completed', stepIndex: TUTORIAL_STEPS.length, seen: [] });
+    const skipped = migrate({ ...base, tutorial: { status: 'skipped', stepIndex: 2, seen: ['moved'] } }, 7);
+    expect(skipped.ok && currentTutorialStep((skipped.data as typeof base).tutorial)).toBeNull();
+    // Anything odd is left for validation to judge, not guessed at.
+    const odd = migrate({ ...base, tutorial: { status: 'active', stepIndex: 99, seen: [] } }, 7);
+    expect(odd.ok && (odd.data as typeof base).tutorial.stepIndex).toBe(99);
+  });
+
   it('does not mutate the input while migrating', () => {
     const input = { a: 1 };
     migrate(input, 1, { 1: (d) => Object.assign(d, { b: 2 }) }, 2);
@@ -114,10 +139,12 @@ describe('checksums and settings', () => {
   });
 
   it('sanitizes settings and falls back to defaults', () => {
-    const audio = { masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false };
+    const audio = { masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false, language: 'id' };
     expect(sanitizeSettings(null)).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 1, invertCameraY: false, ...audio });
     expect(sanitizeSettings({ graphicsQuality: 'ultra', cameraSensitivity: 99, invertCameraY: 'yes', masterVolume: 7, muted: 'no' })).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 2, invertCameraY: false, ...audio, masterVolume: 1 });
-    expect(sanitizeSettings({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true })).toEqual({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true });
+    expect(sanitizeSettings({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en' })).toEqual({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en' });
+    // Settings saved before v1.3 (no language) or with an unknown one get Bahasa Indonesia.
+    expect(sanitizeSettings({ language: 'fr' }).language).toBe('id');
   });
 });
 

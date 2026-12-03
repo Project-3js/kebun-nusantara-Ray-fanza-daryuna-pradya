@@ -88,12 +88,15 @@ The root causes below were found in v1.1; v1.2 implements the proposed correctio
 | Building placement on phones | The preview always sits a few metres in front of the farmer (`Game.updatePlacement`), so placing means walking the farmer; one-finger drags turn the camera. | In placement mode, tap or drag on the terrain to move the preview (raycast to the ground, snapped to the grid, existing validation unchanged); two fingers or the joystick for the camera and farmer; keep the Rotate, Place and Cancel bar. | Fixed in v1.2 |
 | Day/night and sky | Everything follows the authoritative farm clock: light colour, intensity and direction, sky, stars, weather and ambience are recomputed from `dayPhase(now)` twice a second, so sleeping, reloading and returning stay consistent. There is no visible sun or moon; the one directional light becomes moonlight at night and never sets below the horizon. | Sun and moon discs on the sky dome along the same arc as the light, colours from the same phase; no second timer. | Fixed in v1.2 |
 
+## v1.3 — Bahasa Indonesia, guided tutorial, placing by finger (done; branch `feature/v1.3-bahasa-tutorial`, not deployed)
+
+Asked for after the first test of the v1.2 preview on a phone. Done: Bahasa Indonesia as the default with an English switch; a guided tutorial with a glowing ring around buttons and places and an explanation of each; on phones, a building being placed follows the finger while the joystick keeps walking the farmer. Verified with unit, integration and end-to-end tests and screenshots in desktop and phone emulation (Pixel 7 landscape); the first preview was tried on a real phone by the owner, which led to the compact language switch and to keeping the joystick.
+
 ## Backlog (planned, not started)
 
 - Enterable building interiors (the farmhouse is walk-in since v1.1; mill, sambal kitchen, barn and others not).
 - NPC daily life and routines on the shared farm clock.
-- Interactive guided tutorial with device-aware highlights and arrows.
-- Bahasa Indonesia and English localization (default Bahasa Indonesia), including the signs added in v1.2.
+- Furniture and interiors to buy and place inside buildings (placing them would use the same finger-drag placement as buildings).
 - Frame-rate check of torch lighting on real mid-range phones.
 
 ## Phase 5 — Polishing & Deployment (complete; tagged `v1.0`)

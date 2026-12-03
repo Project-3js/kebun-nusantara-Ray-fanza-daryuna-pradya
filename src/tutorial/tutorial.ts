@@ -1,31 +1,221 @@
 /**
- * Interactive first-time tutorial. Each step completes when the player actually does the
- * thing it teaches. Events are remembered even if they happen early, so a player who
- * tills before walking never gets stuck on an old step.
+ * Guided first-time tutorial (v1.3). Each step points at one thing with a glowing ring, a
+ * button on the screen or a place in the farm, and says in a line or two what it is for.
+ * Action steps finish when the player actually does the thing; info steps when they tap
+ * Next. Events are remembered even if they happen early, so a player who tills before
+ * walking never gets stuck on an old step.
  */
 
-export type TutorialEvent = 'moved' | 'camera' | 'tilled' | 'planted' | 'watered' | 'harvested' | 'backpack' | 'stored' | 'sold' | 'journal';
+export type TutorialEvent =
+  | 'intro'
+  | 'moved'
+  | 'camera'
+  | 'tilled'
+  | 'planted'
+  | 'tools'
+  | 'watered'
+  | 'well'
+  | 'status'
+  | 'harvested'
+  | 'backpack'
+  | 'stored'
+  | 'sold'
+  | 'journal'
+  | 'build'
+  | 'pause';
+
+/**
+ * What the ring points at. Buttons on the screen: the joystick, the side of the screen that
+ * turns the camera, the action button (or prompt), the tools, the top-left status pills and
+ * the top-right buttons. Places in the farm: the farmer, the plot to work on, the barn, the
+ * market and the well. A place becomes the action button once the farmer is standing at it.
+ */
+export type TutorialSpot =
+  | 'joystick'
+  | 'look-area'
+  | 'action'
+  | 'toolbar'
+  | 'status'
+  | 'backpack'
+  | 'journal'
+  | 'build'
+  | 'pause'
+  | 'farmer'
+  | 'plot'
+  | 'barn'
+  | 'market'
+  | 'well';
 
 export interface TutorialStep {
   id: string;
   event: TutorialEvent;
+  /** Info steps finish with the Next button; action steps when the player does the thing. */
+  kind: 'info' | 'action';
+  /** What the glowing ring points at on a computer and on a touch screen (null: nothing). */
+  target: { desktop: TutorialSpot | null; touch: TutorialSpot | null };
   title: string;
   desktop: string;
   touch: string;
 }
 
+const both = (spot: TutorialSpot | null): { desktop: TutorialSpot | null; touch: TutorialSpot | null } => ({ desktop: spot, touch: spot });
+
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
-  { id: 'move', event: 'moved', title: 'Take a walk', desktop: 'Use W A S D to walk. Hold Shift to run.', touch: 'Press and drag anywhere on the left side of the screen to walk.' },
-  { id: 'camera', event: 'camera', title: 'Look around', desktop: 'Drag with the mouse to turn the camera. Scroll to zoom.', touch: 'Swipe on the right side to turn the camera. Pinch to zoom.' },
-  { id: 'till', event: 'tilled', title: 'Prepare the soil', desktop: 'Stand next to a grassy plot and press E to till it with your hoe.', touch: 'Stand next to a grassy plot and tap the action button to till it.' },
-  { id: 'plant', event: 'planted', title: 'Plant corn', desktop: 'Press E again on the tilled soil to plant a seed. Corn grows fastest.', touch: 'Tap the action button again to plant a seed. Corn grows fastest.' },
-  { id: 'water', event: 'watered', title: 'Water it', desktop: 'Watering is optional, but it adds extra produce. Press E to water.', touch: 'Watering is optional, but it adds extra produce. Tap the action button.' },
-  { id: 'harvest', event: 'harvested', title: 'Harvest when it sparkles', desktop: 'Corn takes about a minute and a half. Crops keep growing even when the game is closed.', touch: 'Corn takes about a minute and a half. Crops keep growing even when the game is closed.' },
-  { id: 'backpack', event: 'backpack', title: 'Check your backpack', desktop: 'Press B or the backpack button to see your harvest and seeds.', touch: 'Tap the backpack button to see your harvest and seeds.' },
-  { id: 'store', event: 'stored', title: 'Store it in the barn', desktop: 'The lumbung (rice barn) is west of the field. Walk up to it, press E, and move some harvest into the barn.', touch: 'The lumbung (rice barn) is west of the field. Tap it, then tap the action button and move some harvest inside.' },
-  { id: 'sell', event: 'sold', title: 'Sell at the market', desktop: 'The market stall stands beside the barn. Press E there and sell something for coins.', touch: 'The market stall stands beside the barn. Open it and sell something for coins.' },
-  { id: 'journal', event: 'journal', title: 'Your journal', desktop: 'Press J or the book button to see quests, daily tasks and what your next level unlocks.', touch: 'Tap the book button to see quests, daily tasks and what your next level unlocks.' },
+  {
+    id: 'intro',
+    event: 'intro',
+    kind: 'info',
+    target: both(null),
+    title: 'Welcome to Kebun Nusantara!',
+    desktop: 'This short tour shows you the buttons and places you need. Follow the glowing circle. You can skip it at any time.',
+    touch: 'This short tour shows you the buttons and places you need. Follow the glowing circle. You can skip it at any time.',
+  },
+  {
+    id: 'move',
+    event: 'moved',
+    kind: 'action',
+    target: { desktop: 'farmer', touch: 'joystick' },
+    title: 'Walk',
+    desktop: 'This is you, the farmer. Walk with W A S D or the arrow keys; hold Shift to run.',
+    touch: 'This is the joystick. Press and drag anywhere on the left side to walk; drag all the way out to run.',
+  },
+  {
+    id: 'camera',
+    event: 'camera',
+    kind: 'action',
+    target: { desktop: null, touch: 'look-area' },
+    title: 'Look around',
+    desktop: 'Drag with the mouse to turn the camera (drag up to look at the sky), and scroll to zoom.',
+    touch: 'Swipe on this side of the screen to turn the camera. Pinch with two fingers to zoom.',
+  },
+  {
+    id: 'till',
+    event: 'tilled',
+    kind: 'action',
+    target: both('plot'),
+    title: 'Till the soil',
+    desktop: 'Walk to a grassy plot in the field. When the prompt says “Till soil”, press E.',
+    touch: 'Walk to a grassy plot in the field. The round action button shows what you can do there: tap it to till.',
+  },
+  {
+    id: 'plant',
+    event: 'planted',
+    kind: 'action',
+    target: both('plot'),
+    title: 'Plant a seed',
+    desktop: 'Press E again to plant corn. The prompt always shows what E will do where you stand.',
+    touch: 'Tap the action button again to plant corn. It always shows what you can do where you stand.',
+  },
+  {
+    id: 'tools',
+    event: 'tools',
+    kind: 'info',
+    target: both('toolbar'),
+    title: 'Your tools',
+    desktop: 'Auto picks the right step for you. Or choose a tool with 1 to 7: hoe, seeds, watering can (the blue number is the water left), compost, axe for trees and sickle for wild grass.',
+    touch: 'Auto picks the right step for you. Or tap a tool: hoe, seeds, watering can (the blue number is the water left), compost, axe for trees and sickle for wild grass.',
+  },
+  {
+    id: 'water',
+    event: 'watered',
+    kind: 'action',
+    target: both('plot'),
+    title: 'Water it',
+    desktop: 'Press E to water the crop. Watering is optional, but it gives a bigger harvest.',
+    touch: 'Tap the action button to water the crop. Watering is optional, but it gives a bigger harvest.',
+  },
+  {
+    id: 'well',
+    event: 'well',
+    kind: 'info',
+    target: both('well'),
+    title: 'The well',
+    desktop: 'Every watering uses some of the water in your can. When it runs out, come to this well and press E to fill it up.',
+    touch: 'Every watering uses some of the water in your can. When it runs out, come to this well and tap the action button to fill it up.',
+  },
+  {
+    id: 'status',
+    event: 'status',
+    kind: 'info',
+    target: both('status'),
+    title: 'Level, coins and time',
+    desktop: 'Your level and XP, the region you are in, your coins, and the time and weather. A day lasts 24 minutes, and crops keep growing while the game is closed.',
+    touch: 'Your level and XP, the region you are in, your coins, and the time and weather. A day lasts 24 minutes, and crops keep growing while the game is closed.',
+  },
+  {
+    id: 'harvest',
+    event: 'harvested',
+    kind: 'action',
+    target: both('plot'),
+    title: 'Harvest',
+    desktop: 'Corn takes about a minute and a half. When it sparkles, stand next to it and press E to harvest.',
+    touch: 'Corn takes about a minute and a half. When it sparkles, stand next to it and tap the action button to harvest.',
+  },
+  {
+    id: 'backpack',
+    event: 'backpack',
+    kind: 'action',
+    target: both('backpack'),
+    title: 'Your backpack',
+    desktop: 'Your harvest goes into your backpack. Press B or this button to look inside.',
+    touch: 'Your harvest goes into your backpack. Tap this button to look inside.',
+  },
+  {
+    id: 'store',
+    event: 'stored',
+    kind: 'action',
+    target: both('barn'),
+    title: 'The barn',
+    desktop: 'This is the lumbung, the barn. Walk up to it, press E and store some harvest: it holds much more than your backpack.',
+    touch: 'This is the lumbung, the barn. Walk up to it, tap the action button and store some harvest: it holds much more than your backpack.',
+  },
+  {
+    id: 'sell',
+    event: 'sold',
+    kind: 'action',
+    target: both('market'),
+    title: 'The market',
+    desktop: 'Sell your harvest at the market stall for coins, and buy new seeds. Walk up to it and press E.',
+    touch: 'Sell your harvest at the market stall for coins, and buy new seeds. Walk up to it and tap the action button.',
+  },
+  {
+    id: 'journal',
+    event: 'journal',
+    kind: 'action',
+    target: both('journal'),
+    title: 'Your journal',
+    desktop: 'Quests, daily tasks and their rewards are in the journal. Press J or this button.',
+    touch: 'Quests, daily tasks and their rewards are in the journal. Tap this button.',
+  },
+  {
+    id: 'build',
+    event: 'build',
+    kind: 'info',
+    target: both('build'),
+    title: 'Build',
+    desktop: 'Build coops, torches and decorations here. Click the ground to put a building there, and drag it to slide it.',
+    touch: 'Build coops, torches and decorations here. While placing, drag on the screen to move the building.',
+  },
+  {
+    id: 'pause',
+    event: 'pause',
+    kind: 'info',
+    target: both('pause'),
+    title: 'Pause and settings',
+    desktop: 'Pause the game here. Settings for language, sound and graphics are inside, and so is this tutorial if you want it again. Happy farming!',
+    touch: 'Pause the game here. Settings for language, sound and graphics are inside, and so is this tutorial if you want it again. Happy farming!',
+  },
 ];
+
+/**
+ * Where a farm that was in the middle of the v1.2 tutorial (ten action steps: moved, camera,
+ * tilled, planted, watered, harvested, backpack, stored, sold, journal) carries on in this one,
+ * for saves made before v1.3 (schema 7 → 8). Each v1.2 step maps to the step right after the
+ * one before it, so the new explanations in between (tools, the well, the status bar) are not
+ * skipped; steps whose activity the save has already seen are passed over as usual. The last
+ * entry is "finished".
+ */
+export const V12_STEP_TO_V13: readonly number[] = [0, 2, 3, 4, 5, 7, 10, 11, 12, 13, TUTORIAL_STEPS.length];
 
 export interface TutorialState {
   status: 'active' | 'completed' | 'skipped';
@@ -52,6 +242,13 @@ export function recordTutorialEvent(state: TutorialState, event: TutorialEvent):
   if (state.status !== 'active') return state;
   const seen = state.seen.includes(event) ? state.seen : [...state.seen, event];
   return settle({ ...state, seen });
+}
+
+/** The Next button of an info step. Does nothing on an action step: those need the action. */
+export function acknowledgeTutorialStep(state: TutorialState): TutorialState {
+  const step = currentTutorialStep(state);
+  if (!step || step.kind !== 'info') return state;
+  return recordTutorialEvent(state, step.event);
 }
 
 export function skipTutorial(state: TutorialState): TutorialState {

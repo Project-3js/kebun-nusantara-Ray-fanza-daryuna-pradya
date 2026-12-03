@@ -81,7 +81,7 @@ describe('saving the watering can', () => {
     if (!migrated.ok) return;
     expect(migrated.data).toEqual({ ...v6, wateringCan: { water: CAN_CAPACITY } });
     expect(validateGameState(migrated.data).ok).toBe(true);
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(7);
   });
 
   it('keeps the water level through a save, and rejects a damaged one', () => {

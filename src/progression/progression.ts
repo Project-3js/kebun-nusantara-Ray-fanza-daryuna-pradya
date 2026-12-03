@@ -2,6 +2,7 @@ import { CROPS, harvestXp, getCrop } from '../config/crops';
 import { REGIONS } from '../config/regions';
 import { MAX_LEVEL, XP, levelRewardCoins, workerSlots, xpForLevel } from '../config/progression';
 import type { GameState } from '../game/state';
+import { t } from '../i18n/i18n';
 
 /** Levels are derived from total XP, so they can never disagree with it. */
 export function levelForXp(xp: number): number {
@@ -45,10 +46,10 @@ export function addXp(state: GameState, amount: number): { state: GameState; lev
 /** What a level unlocks, shown in the level-up message and the journal. */
 export function unlocksAtLevel(level: number): string[] {
   const out: string[] = [];
-  const crops = CROPS.filter((c) => !c.rare && c.unlockLevel === level).map((c) => (c.plotType === 'orchard' ? `${c.displayName} saplings` : `${c.displayName} seeds`));
+  const crops = CROPS.filter((c) => !c.rare && c.unlockLevel === level).map((c) => (c.plotType === 'orchard' ? t('{crop} saplings', { crop: t(c.displayName) }) : t('{crop} seeds', { crop: t(c.displayName) })));
   if (crops.length) out.push(...crops);
-  for (const r of REGIONS) if (!r.startUnlocked && r.unlock.level === level) out.push(`the ${r.name} gate`);
-  if (workerSlots(level) > workerSlots(level - 1)) out.push(workerSlots(level - 1) === 0 ? 'hiring workers' : 'another worker');
+  for (const r of REGIONS) if (!r.startUnlocked && r.unlock.level === level) out.push(t('the {region} gate', { region: t(r.name) }));
+  if (workerSlots(level) > workerSlots(level - 1)) out.push(workerSlots(level - 1) === 0 ? t('hiring workers') : t('another worker'));
   return out;
 }
 

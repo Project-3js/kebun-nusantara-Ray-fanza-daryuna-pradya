@@ -76,8 +76,11 @@ test('movement, camera and tutorial: WASD walking and mouse-drag looking advance
   const errors = watchErrors(page);
   await startNewGame(page);
   const tutorial = page.getByLabel('Tutorial');
-  await expect(tutorial).toContainText('Take a walk');
+  await expect(tutorial).toContainText('Welcome to Kebun Nusantara!');
+  // Walking before pressing Start is remembered: Start then goes straight to the camera step.
   await page.keyboard.down('KeyS');
+  await page.waitForTimeout(1500);
+  await tutorial.getByRole('button', { name: 'Start' }).click();
   await expect(tutorial).toContainText('Look around', { timeout: 40_000 });
   await page.keyboard.up('KeyS');
 
@@ -86,7 +89,7 @@ test('movement, camera and tutorial: WASD walking and mouse-drag looking advance
   await page.mouse.down();
   await page.mouse.move(940, 300, { steps: 12 });
   await page.mouse.up();
-  await expect(tutorial).toContainText('Prepare the soil', { timeout: 40_000 });
+  await expect(tutorial).toContainText('Till the soil', { timeout: 40_000 });
 
   await page.getByRole('button', { name: 'Skip tutorial' }).click();
   await expect(tutorial).toHaveCount(0);

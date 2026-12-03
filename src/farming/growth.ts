@@ -1,4 +1,5 @@
 import type { CropDefinition, GrowthStage } from '../config/crops';
+import { t } from '../i18n/i18n';
 
 /**
  * Growth is a pure function of timestamps. Nothing here depends on frame time or running
@@ -56,7 +57,7 @@ export function formatDuration(ms: number): string {
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s.toString().padStart(2, '0')}s`;
-  return `${s}s`;
+  if (h > 0) return t('{h}h {m}m', { h, m });
+  if (m > 0) return t('{m}m {s}s', { m, s: s.toString().padStart(2, '0') });
+  return t('{s}s', { s });
 }

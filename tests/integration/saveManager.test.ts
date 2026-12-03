@@ -115,8 +115,8 @@ describe('SaveManager (IndexedDB)', () => {
 
   it('stores settings and sanitizes bad values', async () => {
     const m = manager();
-    expect(await m.loadSettings()).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 1, invertCameraY: false, masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false });
-    const custom = { graphicsQuality: 'low' as const, cameraSensitivity: 1.4, invertCameraY: true, masterVolume: 0.3, ambienceVolume: 0.5, muted: true, showStats: true };
+    expect(await m.loadSettings()).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 1, invertCameraY: false, masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false, language: 'id' });
+    const custom = { graphicsQuality: 'low' as const, cameraSensitivity: 1.4, invertCameraY: true, masterVolume: 0.3, ambienceVolume: 0.5, muted: true, showStats: true, language: 'en' as const };
     await m.saveSettings(custom);
     expect(await m.loadSettings()).toEqual(custom);
   });
