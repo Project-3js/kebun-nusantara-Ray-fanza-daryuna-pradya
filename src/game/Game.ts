@@ -1216,6 +1216,8 @@ export class Game implements GameCommands {
         return out;
       },
       advanceTime: (ms: number) => this.advanceGameTime(ms),
+      /** The farm clock (wall clock plus the save's offset): what weather, seasons and prices follow. */
+      now: () => this.clock.now(),
       /** The building preview while placing: its cell, whether it may go there, and whether it was put somewhere. */
       placing: () => (this.placing ? { gx: this.placing.gx, gz: this.placing.gz, rot: this.placing.rot, valid: this.placing.valid, reason: this.placing.reason, anchored: this.placing.anchor !== null } : null),
       /** Where a point of the world is on the page (CSS pixels), and the ground height there. */

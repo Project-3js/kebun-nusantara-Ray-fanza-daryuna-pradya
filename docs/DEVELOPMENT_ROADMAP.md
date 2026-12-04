@@ -1,8 +1,38 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-02.
+Last updated: 2026-12-04.
 
-## Current: v1.2 — Improvements (branch `feature/v1.2-improvements`)
+## Current: v1.4 — Pictures, sawah, seasons, daily market prices (branch `feature/v1.4-sawah-musim`, on top of v1.3; not deployed)
+
+Agreed with the owner after v1.3, with the rule that everything must make sense the way Indonesian farming and markets work, and that the usual prices stay as they are (only the daily movement follows market logic). Production (v1.0 on Vercel) is not touched; deployment is the owner's decision.
+
+### Implemented
+1. **A picture for every item** (harvests, goods, seeds, saplings, materials) wherever items are listed.
+2. **Rice paddies (sawah)** by the embung, open from the start, in the tutorial: seedlings, flooded paddies fed by a bamboo pipe, gabah milled into beras at the mill (5 → 3), ducks adding gabah, two side quests; schema 9 with a migration (paddies appended, tutorial step mapped, 4 seedlings as a gift).
+3. **Seasons:** ten game days of rain, ten dry; rain odds, each crop's best season with one more at harvest, irrigation in the rains, HUD chip, message, dry ground, seed tags.
+4. **Daily market prices** around the unchanged usual prices: seasonal swing per kind of goods, drift, item of the day, 70–140%, yearly average at the usual price; tags and the usual price on the Sell tab; the barn assistant sells at the day's price.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Earlier features preserved | Browser-tested | All earlier end-to-end flows and unit/integration tests pass (TESTING.md) |
+| v1.3 (and older) saves load in v1.4 | Integration-tested | `tests/integration/v14Migration.test.ts` loads a save captured from the real v1.3 build: every field unchanged except the paddies, the gift and the tutorial step; the v1.2, v1.1 and v1.0 saves load through every step |
+| Old buildings and scenery stay valid | Measured | All 181,490 placements valid in v1.3 are still valid; scenery colliders identical at every density except the spots now under the paddies and the moved embung (TECHNICAL_DECISIONS TD-54) |
+| Item pictures | Unit-tested and visually verified | `tests/unit/itemIcons.test.ts`; screenshots of every picture on a sheet, of the backpack, market, barn and mill (desktop), of the backpack and market in phone emulation, and of the market in dark mode |
+| Rice and paddies, in the tutorial | Unit-, integration- and browser-tested, visually verified | `tests/unit/paddy.test.ts`, `tests/unit/tutorial.test.ts`, `tests/integration/v14Migration.test.ts`; `e2e/v14.spec.ts` and `e2e/tutorial.spec.ts`; screenshots of the terraces, the water, the pipe and the ducks (desktop by day, phone emulation at dusk) |
+| Seasons | Unit- and browser-tested, visually verified | `tests/unit/seasons.test.ts`; `e2e/v14.spec.ts` (chip and change of season); screenshots of the chip on desktop and phone and of the ground in both seasons |
+| Daily prices make sense | Unit- and browser-tested, visually verified | `tests/unit/marketPrices.test.ts`; `e2e/v14.spec.ts` (selling at today's price); screenshots of the Sell tab (desktop and phone emulation, light and dark) |
+| Typecheck, lint, unit, integration, E2E, build | Verified | Type check and build pass; lint 0/0; 424 unit and integration tests (53 files); 64 end-to-end flows pass (desktop and Pixel 7 landscape emulation; one test fixed and rerun, TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (Chromium emulation with software WebGL only).
+- Seasons and prices are shared by every farm and follow the clock; a player cannot change them, and there is no calendar view of coming seasons or a price history yet.
+- Coins are whole numbers, so cheap goods (corn and gabah at 6) move by at most a coin or two; their tags only show when the price really differs.
+- Planting out of season has no penalty (no crop failure), so the seasonal price swings are kept modest on purpose (TD-56).
+- Orders keep rewards based on the usual prices.
+
+## v1.2 — Improvements (done; branch `feature/v1.2-improvements`)
 
 Built on the user's approval to make the eight investigated problems (below) work, on a branch on top of v1.1 so v1.1 can ship on its own. Production (v1.0 on Vercel) is not touched; deployment is the owner's decision after QA.
 
@@ -88,7 +118,7 @@ The root causes below were found in v1.1; v1.2 implements the proposed correctio
 | Building placement on phones | The preview always sits a few metres in front of the farmer (`Game.updatePlacement`), so placing means walking the farmer; one-finger drags turn the camera. | In placement mode, tap or drag on the terrain to move the preview (raycast to the ground, snapped to the grid, existing validation unchanged); two fingers or the joystick for the camera and farmer; keep the Rotate, Place and Cancel bar. | Fixed in v1.2 |
 | Day/night and sky | Everything follows the authoritative farm clock: light colour, intensity and direction, sky, stars, weather and ambience are recomputed from `dayPhase(now)` twice a second, so sleeping, reloading and returning stay consistent. There is no visible sun or moon; the one directional light becomes moonlight at night and never sets below the horizon. | Sun and moon discs on the sky dome along the same arc as the light, colours from the same phase; no second timer. | Fixed in v1.2 |
 
-## v1.3 — Bahasa Indonesia, guided tutorial, placing by finger (done; branch `feature/v1.3-bahasa-tutorial`, not deployed)
+## v1.3 — Bahasa Indonesia, guided tutorial, placing by finger (done; branch `feature/v1.3-bahasa-tutorial`, on the owner's GitHub; not deployed)
 
 Asked for after the first test of the v1.2 preview on a phone. Done: Bahasa Indonesia as the default with an English switch; a guided tutorial with a glowing ring around buttons and places and an explanation of each; on phones, a building being placed follows the finger while the joystick keeps walking the farmer. Verified with unit, integration and end-to-end tests and screenshots in desktop and phone emulation (Pixel 7 landscape); the first preview was tried on a real phone by the owner, which led to the compact language switch and to keeping the joystick.
 

@@ -32,6 +32,10 @@ The game is one cohesive application with strictly separated layers. React draws
 | `inventory/inventory.ts` | Immutable containers with slot capacity and an optional total-item limit. `applyDeltas` validates a whole change set and applies all of it or none of it. |
 | `inventory/ledger.ts` | Atomic transactions across several containers (backpack, barn, each building’s storage) plus the coin balance. Every inventory-moving economy action goes through it. |
 | `economy/*` | Pure economy rules on `GameState`: market (sell, buy), barn (move, store all, upgrade), order board (generate, refresh, deliver, set aside), production (queue, advance, collect, build, upgrade). Each returns a whole new state or a message with no change. |
+| `economy/prices.ts`, `config/market.ts` | v1.4 daily market prices: a pure function of the item and the market day (seasonal swing per kind of goods, drifting jitter, the item of the day), clamped and rounded around the usual price. `sellItem` takes the time it sells at. |
+| `config/seasons.ts` | v1.4 seasons: ten game days of rain, ten dry, from 1 December 2026; the season's effect on rain odds; each crop's best season and the bonus for planting in it. |
+| `world/sawah.ts`, `world/layout.ts` (`SAWAH`, `sawahGround`) | v1.4 rice paddies: the terraces, dikes, spill notches, bamboo pipe and stream, and the ducks that swim on flooded paddies. Terrace heights are shared by the terrain, the paddy water and the ducks. |
+| `ui/itemDrawings.tsx`, `ui/ItemIcon.tsx` | v1.4: a 32×32 SVG picture for every item (seeds and saplings built from the crop drawings), used wherever items are listed. |
 | `game/economyView.ts` | Pure builders that turn state into what facility panels, prompts and status cards show. |
 | `progression/*` | XP and levels (level derived from total XP), level rewards paid exactly once (`levelRewardsClaimed`), and the `GameEvent` pipeline: every player action becomes an event that adds XP and advances quests in one step. |
 | `quests/quests.ts` | Main chain, side quests and daily tasks. Event objectives count events after a quest becomes active; state objectives (level, building, region, workers, items held) read the state. Claims pay through the ledger and mark or remove the quest in the same step. |
@@ -42,7 +46,7 @@ The game is one cohesive application with strictly separated layers. React draws
 | `structures/placement.ts` | Grid footprints with rotation and every placement rule (terrain, region, roads, fixed obstacles, other structures, runtime obstacles such as trees). Place, move and put away. |
 | `structures/placementPointer.ts` | v1.2: where a screen ray meets the terrain height function (march and bisect), the cell that centres a footprint on a point, whether a press grabs the preview, and the farmer's reach. `Game` anchors the preview at a tapped or dragged point. |
 | `livestock/animals.ts` | Animal houses: buying, feeding (ledger transaction), timestamped production, collection, upgrades. |
-| `environment/environment.ts` | Weather per 8-minute slot from a hash of the slot number; `rainedOn` for crop watering; day phase, time-of-day labels, daylight and the ambience mix; `skyBodies` for the sun, moon and light direction (v1.2). |
+| `environment/environment.ts` | Weather per 8-minute slot from a hash of the slot number, with the season's odds since v1.4; `seasonAt` and `plantedInSeason`; `rainedOn` for crop watering; day phase, time-of-day labels, daylight and the ambience mix; `skyBodies` for the sun, moon and light direction (v1.2). |
 | `audio/AmbienceEngine.ts` | WebAudio graph: looping filtered noise for rain and wind, scheduled synthesized birdsong and crickets, effect tones. Starts on the first user gesture. |
 | `world/StructureRenderer.ts`, `world/structureModels.ts` | Placed structures, their animals, glow at night and the placement preview. Each torch or lantern has a light anchor at its flame; at night it gets a halo and a painted pool of light on the ground. |
 | `world/torchLights.ts` | v1.2: a fixed pool of shadowless point lights (4, 2 or 1 by quality) handed to the flames nearest the farmer, with fades and a keep margin; never grows with the number of torches. |
@@ -118,7 +122,9 @@ Three slots. Empty slots hold a refill time; when it passes, an order is generat
 
 ## Environment
 
-Time of day and weather are pure functions of the wall clock. Weather for an 8-minute slot comes from a hash of the slot number compared with per-region odds, using the same hash for every region so rain sweeps across the map together. A crop counts as watered if it was watered by hand or by a worker, or if `rainedOn` finds rain in its region between planting and the moment it became ready. Because nothing is random at run time, the answer is the same live, after reload and after any offline gap.
+Time of day and weather are pure functions of the wall clock. Weather for an 8-minute slot comes from a hash of the slot number compared with per-region odds, using the same hash for every region so rain sweeps across the map together. A crop counts as watered if it was watered by hand or by a worker, or if `rainedOn` finds rain in its region between planting and the moment it became ready; a paddy also if it was planted in a rainy season (the pipe keeps it flooded). Because nothing is random at run time, the answer is the same live, after reload and after any offline gap.
+
+Since v1.4 the season (`seasonAt`) and the market's price of the day (`economy/prices.ts`) are also pure functions of the farm clock: the season scales the per-slot rain and cloud odds, and a day's price depends only on the item and the day number. Neither is saved; a worker's offline round sells at the price of its own day.
 
 ## Schema versions
 
@@ -126,6 +132,8 @@ Time of day and weather are pure functions of the wall clock. Weather for an 8-m
 | --- | --- | --- |
 | 1 | 1 | Farm, backpack, plots, tutorial, stats |
 | 2 | 2 | Coins, barn, production buildings and queues, order board, job counter, economy stats. Migration from v1 keeps everything and adds defaults. |
+| 9 | v1.4 | Six paddies appended to the plots (wild); the tutorial step moved past the two new rice steps (`V13_STEP_TO_V14`); 4 rice seedlings as a gift (backpack, else barn, else none). Tested on a real save written by v1.3 and on the older fixtures through every step. |
+| 8 | v1.3 | The tutorial's step number mapped to the longer guided tutorial (`V12_STEP_TO_V13`). Tested on a real save written by v1.2. |
 | 7 | v1.2 | The watering can's water level (`wateringCan.water`, 0–10). Migration from v6 gives a full can; tested on real saves written by v1.1 and v1.0. |
 | 6 | v1.1 | Nature state (tree chops, felled trees, wood waiting at stumps, cleared weed patches) and the farm clock offset. Migration from v5 starts with every tree standing, nothing cleared and no offset; tested on a real save written by v1.0. |
 | 5 | 5 | XP converted to the steeper curve, keeping level and progress. |

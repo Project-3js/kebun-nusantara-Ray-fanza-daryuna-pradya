@@ -44,7 +44,7 @@ Coins are the currency. The player starts with 60. The shop sells seeds and sapl
 Rules: items stack (50 produce, 30 seeds, products and compost per stack); full storage refuses additions with a message and never deletes anything; upgrades keep existing contents.
 
 ### Market stall (warung)
-Sells produce and products for their base price, taking from the backpack first, then the barn. The shop sells seeds of growable crops (half the crop’s price, at least 2 coins) and compost (10 coins). Seeds are never bought back, so seeds can’t be farmed for coins.
+Sells produce and products at the day's price (v1.4; see “Market prices” below), taking from the backpack first, then the barn. The shop sells seeds of growable crops (half the crop’s price, at least 2 coins) and compost (10 coins). Seeds are never bought back, so seeds can’t be farmed for coins.
 
 ### Order board
 Three orders from villagers (Bu Sari, Pak Budi, Warung Mbok Ijah and others), each for one to three items. Rewards are 1.4× market value plus 5 coins. A delivered order is replaced after 30 seconds; one set aside after 60 seconds. There is no penalty and no streak. Orders never ask for anything the player can’t make yet.
@@ -52,7 +52,8 @@ Three orders from villagers (Bu Sari, Pak Budi, Warung Mbok Ijah and others), ea
 ### Production
 | Building | Cost | Recipe | Ingredients | Time | Sells for |
 | --- | --- | --- | --- | --- | --- |
-| Corn mill (penggilingan) | Owned | Corn flour (tepung jagung) | 3 corn | 1 min | 26 |
+| Mill (penggilingan; the corn mill until v1.4) | Owned | Milled rice (beras) | 5 gabah | 1 min 30 s | 13 each, 3 made |
+| | | Corn flour (tepung jagung) | 3 corn | 1 min | 26 |
 | | | Chili powder (bubuk cabai) | 3 chili | 1 min 20 s | 38 |
 | Sambal kitchen (dapur sambal) | 150 coins | Tomato sambal (sambal tomat) | 2 chili, 2 tomato | 2 min | 65 |
 | | | Tomato sauce (saus tomat) | 3 tomato | 1 min 30 s | 48 |
@@ -137,7 +138,7 @@ Placing (v1.2): the preview starts in front of the farmer. A tap or click on the
 Houses hold 3/5/8 chickens or ducks and 2/4/6 goats by level, and 8/12/18 (goats 6/10/14) finished goods. Animals never get sick or die; unfed animals simply wait.
 
 ### Day, night and weather
-A game day lasts 24 real minutes (one real minute is one game hour): morning 05:17–11:17, afternoon to 17:17, evening to 20:10, then night. Nights are dark blue but readable and the farmer carries a warm light. The sun rises in the east at 06:00, crosses the sky and sets in the west at 18:00; the moon follows the opposite arc at night, among the stars (v1.2). Both fade behind clouds and rain. Torches and lanterns light their surroundings at night (v1.2): the nearest few cast real light (4 on High quality, 2 on Balanced, 1 on Low), and every flame has a halo and a soft pool of light on the ground. Weather changes every 8 minutes; rain chance per slot is 16% in the lowland, 28% in the highlands, 22% in the spice garden and 14% in the orchard. Rain waters every growing crop in its region; it never harms crops.
+A game day lasts 24 real minutes (one real minute is one game hour): morning 05:17–11:17, afternoon to 17:17, evening to 20:10, then night. Nights are dark blue but readable and the farmer carries a warm light. The sun rises in the east at 06:00, crosses the sky and sets in the west at 18:00; the moon follows the opposite arc at night, among the stars (v1.2). Both fade behind clouds and rain. Torches and lanterns light their surroundings at night (v1.2): the nearest few cast real light (4 on High quality, 2 on Balanced, 1 on Low), and every flame has a halo and a soft pool of light on the ground. Weather changes every 8 minutes; rain chance per slot is 16% in the lowland, 28% in the highlands, 22% in the spice garden and 14% in the orchard. Rain waters every growing crop in its region; it never harms crops. Since v1.4 the season changes the odds (see below).
 
 ### Sound
 Synthesized ambience follows time and weather: birds by day (quieter when cloudy, almost silent in rain), crickets at night, rain, and wind. Mute, master volume and nature volume in Settings.
@@ -177,13 +178,45 @@ In the room, from 18:00 to 06:00, the bed offers “Sleep in bed” (only from i
 
 XP: 1 per chop, 6 per tree felled, 2 per weed patch cleared.
 
+## Sawah, seasons and market prices (v1.4)
+
+### Rice and the paddies
+Six paddies on two terraces beside the embung, open from the start. Rice is planted out as seedlings (bibit padi, 3 coins; 4 in the starter kit), grows only in a paddy (and nothing else does), takes 7 minutes and yields 5 gabah (unhulled rice, 6 coins). A ploughed or planted paddy is flooded; water comes from the spring through a bamboo pipe and spills from the upper terrace to the lower. The mill hulls 5 gabah into 3 beras (13 coins each), as a real rice mill gives about 60%. Ducks kept in a duck pen forage in the flooded paddies and add one gabah to every rice harvest. Kang Asep asks for 10 gabah and Mbok Ijah for 6 beras (side quests).
+
+### Seasons
+Ten game days of rainy season (musim hujan), then ten of dry season (musim kemarau): four real hours each, counted from 1 December 2026, starting with the rains as the real calendar does. In the rainy season rain is about 1.9× as likely (capped at 55% a slot) and clouds 1.3×; in the dry season rain is about 0.35× and clouds 0.7×. Crops follow the Indonesian planting calendar:
+
+| Best season | Crops |
+| --- | --- |
+| Rainy | Rice, cassava, sweet potato, pineapple, ginger, turmeric, durian, rambutan, mangosteen, salak, tea |
+| Dry | Corn (palawija after the rice), chili, tomato, strawberry, coffee, cloves, pepper, vanilla, mango |
+| All year | Coconut, banana, cacao, nutmeg, lemongrass |
+
+Rare kinds follow their parents. Planted in its season a crop gives one more at harvest; out of season it grows as usual (no penalty). A paddy planted in the rainy season is kept flooded by the pipe (it counts as watered); in the dry season rice must be watered like any crop. The HUD shows the season and its day (1–10) beside the weather; a message says when the season turns; the ground is a paler, drier green in the dry season; the shop marks seeds “In season” or names the season they do best in.
+
+### Market prices
+The usual price of every item is the one in the item list and does not change. Each day (at midnight on the farm clock) the market pays a price around it, as prices move at a pasar:
+
+| Goods | Seasonal swing | Day-to-day jitter |
+| --- | --- | --- |
+| Chili, tomato, strawberry (perishable, everyone harvests at once) | ±11% | ±8% |
+| Rice, corn, cassava, sweet potato (keep for months; Bulog's floor price) | ±8% | ±3% |
+| Fruit | ±7% | ±5% |
+| Estate crops: coconut, cacao, tea, coffee, vanilla, cloves, nutmeg, pepper (traders, world prices) | ±6% | ±5% |
+| Rhizomes: ginger, turmeric, lemongrass | ±8% | ±5% |
+| Eggs, duck eggs, goat milk | none | ±5% |
+| Processed goods | half of their main ingredient's | ±4% |
+| Seeds, compost, wood, fiber | fixed | fixed |
+
+A harvest is cheapest in the middle of its own season (panen raya, “Panen raya” tag) and dearest in the middle of the other (“Langka”, scarce); a crop that bears all year has no seasonal swing. The jitter drifts (each day leans on the two before it). One common harvest or product a day is most wanted (“Laris hari ini”, +20%). A day's price stays within 70–140% of the usual one, and averages out at it over the year. The swings are small enough that planting in season and selling at once pays at least as well as planting out of season, even for well-tended rambutan; storing the harvest in the barn and selling it when it is scarce pays more. Nothing the shop sells can be sold back for more than it costs. Orders keep their rewards (1.4× the usual value plus 5). Prices are a function of the clock, not saved; the barn assistant sells at the day's price of its round.
+
 ## Plant catalog (Built as data)
 
-24 plants, each with id, name, category, seed requirement, growth duration, stage thresholds, base yield, seed return, base price, care bonuses, regions, indoor/outdoor suitability, plot type (field or orchard), unlock level and visual description.
+25 plants, each with id, name, category, seed requirement, growth duration, stage thresholds, base yield, seed return, base price, care bonuses, regions, indoor/outdoor suitability, plot type (field, orchard or paddy), unlock level and visual description.
 
 | Category | Plants |
 | --- | --- |
-| Food crops and vegetables | Corn, Chili, Tomato, Sweet Potato, Cassava |
+| Food crops and vegetables | Corn, Chili, Tomato, Rice (v1.4), Sweet Potato, Cassava |
 | Tropical fruits | Pineapple, Banana, Mango, Coconut, Durian, Rambutan, Mangosteen, Salak, Strawberry |
 | Plantation crops | Coffee, Tea, Cacao, Vanilla |
 | Indonesian spices | Ginger, Turmeric, Lemongrass, Pepper, Cloves, Nutmeg |
@@ -194,7 +227,7 @@ Growth times range from 90 seconds (corn) to 90 minutes (durian). Rare varieties
 
 | Region | Status | Unlock (configurable) |
 | --- | --- | --- |
-| Tropical Lowland | Built (starting farm with barn, market, order board, corn mill, sambal kitchen) | Start |
+| Tropical Lowland | Built (starting farm with barn, market, order board, mill, sambal kitchen, embung and sawah) | Start |
 | Highland Plantation | Built | Level 5, 500 coins |
 | Spice Garden | Built | Level 7, 1,000 coins |
 | Fruit Orchard | Built | Level 9, 1,600 coins |
@@ -217,7 +250,7 @@ Manual movement always cancels auto-walk. There are no permanent on-screen actio
 
 ## Tutorial (Built; guided since v1.3)
 
-Sixteen steps, each about one thing a new player does not know yet, shown with a pulsing ring around it and a short card next to it saying what it is for:
+Eighteen steps (sixteen in v1.3; v1.4 adds the paddies), each about one thing a new player does not know yet, shown with a pulsing ring around it and a short card next to it saying what it is for:
 
 | # | Step | Ring around (computer / phone) | Moves on when |
 | --- | --- | --- | --- |
@@ -229,14 +262,16 @@ Sixteen steps, each about one thing a new player does not know yet, shown with a
 | 6 | Your tools | the toolbar | Next (or picking a tool) |
 | 7 | Water it | the plot, then the prompt / action button | a crop is watered |
 | 8 | The well | the well | Next (or filling the can) |
-| 9 | Level, coins and time | the status bar | Next |
-| 10 | Harvest | the ripe plot, then the prompt / action button | a harvest |
-| 11 | Your backpack | the backpack button | the backpack opens |
-| 12 | The barn | the barn, then the prompt / action button | something is stored |
-| 13 | The market | the market stall, then the prompt / action button | something is sold |
-| 14 | Your journal | the journal button | the journal opens |
-| 15 | Build | the build button | Next (or opening the build menu) |
-| 16 | Pause and settings | the pause button | Finish (or pausing) |
+| 9 | Level, coins, season and time | the status bar | Next |
+| 10 | The rice paddies (v1.4) | the paddies | Next |
+| 11 | Plant rice (v1.4) | the nearest paddy, then the prompt / action button | rice is planted |
+| 12 | Harvest | the ripe plot, then the prompt / action button | a harvest |
+| 13 | Your backpack | the backpack button | the backpack opens |
+| 14 | The barn | the barn, then the prompt / action button | something is stored |
+| 15 | The market | the market stall, then the prompt / action button | something is sold |
+| 16 | Your journal | the journal button | the journal opens |
+| 17 | Build | the build button | Next (or opening the build menu) |
+| 18 | Pause and settings | the pause button | Finish (or pausing) |
 
 A place in the farm that is off the screen gets an arrow on the screen's edge instead; tapping it turns the camera there. The 3D arrow over the plot, barn, market or well is kept. Instructions match the device. Activities done early are remembered, so the player is never stuck on an old step. The card keeps clear of the ring, of other controls where it can and of the middle of the view (where the farmer is), and hides while a panel is open. Skippable at every step, saved, replayable from the pause menu.
 

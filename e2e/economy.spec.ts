@@ -26,12 +26,12 @@ test('market: sell harvest for coins and buy seeds, saved immediately', async ({
   expect(errors).toEqual([]);
 });
 
-test('corn mill: production continues while the game is closed, then collect', async ({ page }) => {
+test('mill: production continues while the game is closed, then collect', async ({ page }) => {
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.mill, coins: 60, items: [{ itemId: 'corn', quantity: 6 }] });
-  await expect(page.locator('.prompt')).toContainText('Use the corn mill');
+  await expect(page.locator('.prompt')).toContainText('Use the mill');
   await page.keyboard.press('KeyE');
-  const dialog = page.getByRole('dialog', { name: 'Corn mill' });
+  const dialog = page.getByRole('dialog', { name: 'Mill', exact: true });
   await dialog.getByRole('button', { name: 'Make Corn flour' }).click();
   await dialog.getByRole('button', { name: 'Make Corn flour' }).click();
   await expect(dialog).toContainText('Queue 2 of 2');
@@ -45,7 +45,7 @@ test('corn mill: production continues while the game is closed, then collect', a
   await advanceSavedClock(page, 180_000);
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.locator('.toast')).toContainText('While you were away, the corn mill finished 2 batches.');
+  await expect(page.locator('.toast')).toContainText('While you were away, the mill finished 2 batches.');
 
   await page.keyboard.press('KeyE');
   await expect(dialog).toContainText('2 of 6');

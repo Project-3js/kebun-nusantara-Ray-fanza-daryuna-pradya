@@ -21,13 +21,13 @@ npm run test:e2e      # Playwright, against the production build
 | inventory.test.ts | Stacking, capacity, insufficient items, invalid deltas, atomic multi-item changes, 2,000-step conservation fuzz test (no duplication, never negative) |
 | farming.test.ts | Every plot transition, invalid actions change nothing, single watering, compost spending, full backpack keeps the crop, inputs never mutated, hybrid tool resolution |
 | farmProps.test.ts | Seed crate softlock prevention and abuse limits, compost recipe |
-| tutorial.test.ts | Sixteen steps in order starting with the welcome; Next only on explanation steps; early events remembered; completion; skip at any step and replay; every step has keyboard and touch texts and a sensible target per device; the v1.2 step mapping keeps a farm at the same point (v1.3) |
+| tutorial.test.ts | Eighteen steps in order starting with the welcome (the paddies and planting rice since v1.4); Next only on explanation steps; early events remembered; completion; skip at any step and replay; every step has keyboard and touch texts and a sensible target per device; the v1.2 step mapping keeps a farm at the same point through both migrations (v1.3, v1.4) |
 | i18n.test.ts (v1.3) | Bahasa Indonesia is the default (also for settings saved before v1.3); every text passed to `t()`/`mark()`/`translate()` in the source and every name, description, quest, villager line, sign and tutorial text in the game data has a translation; placeholders match; no unused entries; none empty; switching, placeholders and English fallback |
 | clock.test.ts | Monotonic clock, rollback, restore |
 | colliders.test.ts | Circle, box, segment and world-boundary push-out |
-| schema.test.ts | Schema 7 → 8 (v1.3): only the tutorial step moves, finished and skipped tutorials stay so, odd values are left to validation. Save validation (52 corruption and tampering cases, including forged capacities, duplicate job ids and impossible orders), stripping unknown fields, migrations, checksums, settings sanitization, new-game state |
+| schema.test.ts | Schema 8 → 9 (v1.4): the six paddies appended, the tutorial step mapped, the rice seedlings to the backpack or else the barn or else nothing. Schema 7 → 8 (v1.3): only the tutorial step moves, finished and skipped tutorials stay so, odd values are left to validation. Save validation (52 corruption and tampering cases, including forged capacities, duplicate job ids and impossible orders), stripping unknown fields, migrations, checksums, settings sanitization, new-game state |
 | ledger.test.ts | Item-limited production storage, upgrades keep contents, atomic transfers across storages, coins never negative, take-planning across backpack and barn, 1,500-step conservation fuzz test |
-| economy.test.ts | Prices and recipe margins, selling (backpack then barn), shop, buying with barn fallback, barn moves, store-all with partial fit, barn upgrade, order generation only from obtainable items (300 seeds), delivery, set aside, refill |
+| economy.test.ts | Prices and recipe margins, selling (backpack then barn; before v1.4's daily prices, at the usual price), shop, buying with barn fallback, barn moves, store-all with partial fit, barn upgrade, order generation only from obtainable items (300 seeds), delivery, set aside, refill |
 | progression.test.ts | XP curve, level from XP, level rewards paid once (also after migration), many XP sources, region crops never unlock before the region |
 | quests.test.ts | Main quest progress and once-only claims, crop-specific objectives, state objectives, the whole chain is achievable, item rewards fall back to the barn, side quest accept/drop/claim once, active limit, daily tasks per date, reset without penalty, no reset by setting the date back |
 | world.test.ts | Region unlock rules and costs, shop and orders follow regions, rare seeds never sold, plots for every crop type in every region, every plot and spot on walkable ground, tree slots, discoveries once, forage regrowth |
@@ -52,6 +52,10 @@ npm run test:e2e      # Playwright, against the production build
 | skyBodies.test.ts (v1.2) | Sun rises in the east at 06:00, highest at noon, sets in the west at 18:00; the moon on the opposite arc; light from the sun by day and the moon by night; the light turns slowly at dusk and dawn; the same sky for the same time on any day |
 | torchLights.test.ts (v1.2) | Nearest flames within reach get the real lights, at most the budget, with a keep margin; dark by day, dim at dusk; smooth hand-over while walking past a row (no level jumps more than one frame of fade, never all dark); a stored torch lets go at once, a moved one is followed; the pool never changes size and casts no shadows; each light sits in its torch's or lantern's flame at every turn; halos and ground pools only at night, following the ground, fainter where a real light shines; a stored torch takes its glow with it |
 | placementPointer.test.ts (v1.2) | Ray to ground on flat ground, on a hillside, at the sky and past the far limit; a centre-screen tap lands where the game camera looks on the real terrain; snapping a footprint to the grid around a point; grabbing on and near the preview; drags stop at the reach |
+| itemIcons.test.ts (v1.4) | Every item has a picture; every crop has its harvest and its seed sack or sapling drawn |
+| paddy.test.ts (v1.4) | Six paddies in two terraces after every other plot; seedlings, gabah, milling 5 → 3 beras worth more; rice only in paddies and nothing else in them; ploughing and the reasons shown; irrigation counts as watering; ducks add one gabah (only to rice); duck count; no building on the paddies and the new no-build ground inside the old embung's; scenery sees the ground as before |
+| seasons.test.ts (v1.4) | Ten rainy days then ten dry from 1 December 2026; far more rain in the rains than in the dry season, and the old odds before; every crop with a season exists and rare kinds follow their parents; one more at harvest in season; paddies irrigated in the rains, watered by hand in the dry season |
+| marketPrices.test.ts (v1.4) | Usual prices kept and paid before prices began to move; one price per day, the same on every reload; 70–140% bounds, fixed seeds, compost, wood and fiber; the yearly average at the usual price; cheap in season and dear out of it, per kind of goods (chili more than rice, none for all-year crops and eggs, processed goods less); tags only when the price really differs; drift from day to day; one item of the day from the common goods, each having its day; planting in season and selling at once pays at least as well as out of season for every seasonal crop with full care; nothing bought can be sold back for more; the stall sells at today's price |
 | wateringCan.test.ts (v1.2) | New games start full; one per watering; an empty can pours nothing; filling to the brim and refusing when full; empty-can watering offered disabled with the way to the well and refused by the rules; the Auto tool composts first while empty; v6 saves migrate to a full can; damaged levels are rejected; the well bucket goes down, fills and comes back up |
 
 ### Integration (tests/integration, fake IndexedDB)
@@ -67,6 +71,7 @@ npm run test:e2e      # Playwright, against the production build
 | progressionPersistence.test.ts | A real Phase 2 save migrated to v3 with retroactive XP and once-only level rewards; exact round trip of quests, regions, workers and exploration; offline worker rounds happen once across saves and reloads |
 | economyPersistence.test.ts | A real Phase 1 (v1) save migrated to v2 without loss; exact round trip of coins, barn, buildings, queues and orders; production while closed completes once and never again after reload |
 | v13Migration.test.ts (v1.3) | A real save written by the v1.2 build (tests/fixtures/v1.2-save.json: step 5 of the old tutorial, corn planted) loads with every field unchanged except the tutorial step, which continues at the new tools explanation and then watering; saving writes schema 8 and a reload keeps it; the v1.1 and v1.0 saves start at the welcome |
+| v14Migration.test.ts (v1.4) | A real save written by the v1.3 build (tests/fixtures/v1.3-save.json: about to harvest in the v1.3 tutorial, corn growing) loads with every field unchanged except the six new paddies, the rice seedlings and the tutorial step, which goes to the paddies, planting rice, then the harvest; saving writes schema 9 |
 | v12Migration.test.ts (v1.2) | Real saves written by the v1.1 build (tests/fixtures/v1.1-save.json: a corn plot planted and watered) and the v1.0 build load through the save manager with every field unchanged plus a full watering can (v1.0 also gets its nature state); saving writes schema 7; the water level survives save and reload |
 
 ### End-to-end (e2e, Playwright, production build)
@@ -80,7 +85,7 @@ npm run test:e2e      # Playwright, against the production build
 | mobile-landscape | Dragging the joystick walks and advances the tutorial |
 | mobile-landscape | Portrait shows the rotate message (in Indonesian, the default) |
 | desktop | Market: sell all corn, buy seeds; coins verified in IndexedDB |
-| desktop | Corn mill: queue two jobs, close the game, return three minutes later, see the summary, collect |
+| desktop | Mill (the corn mill until v1.4): queue two jobs, close the game, return three minutes later, see the summary, collect |
 | desktop | Barn: store all harvest, take one back; barn contents verified in IndexedDB |
 | desktop | Order board: deliver a ready order; reward verified in IndexedDB |
 | mobile-landscape | Order board opens from the touch action button |
@@ -95,7 +100,7 @@ npm run test:e2e      # Playwright, against the production build
 | desktop | Feed hens, close the game, return four minutes later, collect two eggs |
 | mobile-landscape | Build menu and placement bar by tap; action button hidden while placing |
 | desktop and mobile-landscape (dark mode) | Journal: unfinished tasks locked and visibly distinct, forced taps pay nothing, five instant taps on a finished task pay once, Claimed and coins persist after reload |
-| mobile-landscape | Panels scroll with real one-finger drags (raw touch events): Backpack, Journal, Market Stall, Corn Mill, Order Board; headers fixed and on screen; buttons at the bottom work; camera and farmer unchanged; a toast over an open panel doesn’t take its taps (v1.1) |
+| mobile-landscape | Panels scroll with real one-finger drags (raw touch events): Backpack, Journal, Market Stall, Mill, Order Board; headers fixed and on screen; buttons at the bottom work; camera and farmer unchanged; a toast over an open panel doesn’t take its taps (v1.1) |
 | desktop | Mouse wheel scrolls a long panel without zooming the camera; a fitting panel has no scrollbar |
 | desktop | Keyboard focus stays put in a live-updating panel; gameplay keys work right after closing a panel (five rounds) |
 | desktop | Offline: after one visit, offline reload opens the game, starts a farm, tills and saves |
@@ -123,8 +128,11 @@ npm run test:e2e      # Playwright, against the production build
 | mobile-landscape (v1.3) | Placing by finger: the joystick stays while placing and walks the farmer without moving the building; a one-finger drag elsewhere on the view (raw touch events) moves the building with the finger; two fingers turn the camera without moving it; Place saves it where it was dragged; the placement bar is clear of the joystick at four phone sizes |
 | desktop (v1.3) | Languages: Bahasa Indonesia by default on the title screen; English by the switch, remembered after reload; back to Indonesian in Settings (“Bahasa / Language”); tools, prompt and plot card in Indonesian in play; switching in the middle of play changes them at once |
 | mobile-landscape (v1.3) | The touch controls in Indonesian: action button and its label, the movement area |
-| desktop (v1.3) | Guided tutorial: the welcome in the middle with no ring; Start; the ring on the farmer; no ring for the mouse camera step; a ring or edge arrow for the plot; the ring round the whole toolbar, Next; with the well behind the camera an edge arrow, “Show me” turns the camera until the ring is on the well; the ring on Pause, no Skip on the last step, Finish ends it with a message |
+| desktop (v1.3) | Guided tutorial: the welcome in the middle with no ring; Start; the ring on the farmer; no ring for the mouse camera step; a ring or edge arrow for the plot; the ring round the whole toolbar, Next; with the well behind the camera an edge arrow, “Show me” turns the camera until the ring is on the well; the rice paddies with a ring or edge arrow, Next to planting rice (step 11 of 18, v1.4); the ring on Pause, no Skip on the last step, Finish ends it with a message |
 | mobile-landscape (v1.3) | Guided tutorial by touch: the ring round the joystick with the card clear of it; the swipe area for the camera; the ring on the action button for tilling and planting (tapped for real); the ring round the toolbar, Next; a panel hides the tutorial and closing it brings it back; Skip |
+| desktop and mobile-landscape (v1.4) | The tutorial's rice step: standing in a paddy with seedlings, plough it and plant rice (E or the action button); the tutorial moves on to the harvest; the paddy is saved planted with rice; the plot card says the pipe irrigates it in the rainy season (and not in the dry season) |
+| desktop and mobile-landscape (v1.4) | The season and its day beside the weather, matching the farm clock (the name hidden on phones); moving time to the next season changes it to day 1 of the other season with its message |
+| desktop and mobile-landscape (v1.4) | The market's Sell tab names the item of the day, shows chili at today's price (with the usual price when it differs) and its Sell all total; selling pays exactly that, with the message and the coins |
 
 Economy E2E tests start from a prepared save: a new game is started through the UI, then the save is edited in IndexedDB (with the checksum recomputed in the page) to put the farmer at a facility with known items, and continued.
 
@@ -152,7 +160,19 @@ Under software rendering frames are slow, so a test must wait for the state it n
 
 Wait for a panel’s opening animation to finish before tapping inside it. If a tap is held up (for example by something covering the target), Playwright retries after scrolling the target into view, which can leave a scrolling list a few pixels down; in v1.1 this failed the journal scrolling test once on GitHub’s runner (list 6 px down, exactly the Daily tab’s offset), and never locally.
 
-## Latest results (2026-12-02, v1.2.0 on `feature/v1.2-improvements`)
+## Latest results (2026-12-04, v1.4.0 on `feature/v1.4-sawah-musim`)
+
+| Check | Result |
+| --- | --- |
+| Type check (`tsc -b`) | Pass |
+| Lint (`oxlint --format default`) | 0 warnings, 0 errors |
+| Unit + integration | 424 passed, 0 failed (53 files) |
+| Production build (`npm run build`, with service worker) | Pass |
+| End-to-end | Full run: 63 passed, 1 failed, 56 skipped (each project skipping the other device's tests) in 31.9 minutes. The failure was in the test, not the game: the panel-focus test clicked the mill's first Make button, which since v1.4 is beras and is disabled without gabah; it now picks its buttons by name and passed on its own rerun. So 64 of 64 flows pass |
+| Visual checks (screenshots through the DevTools protocol, desktop and Pixel 7 landscape emulation) | Every item picture on one sheet; the backpack, market, barn and mill with pictures (desktop; backpack and market also on the phone; the market also in dark mode); the paddies at every stage with water, the pipe, the spring box and the ducks (desktop by day, phone at dusk); the season chip in both seasons on desktop and phone (with toasts hidden, since a toast covers it); the ground at noon in the rainy and the dry season; the market's Sell tab with today's prices, tags and the usual price (desktop and phone, light and dark) and the Buy tab's season tags |
+| Physical devices | Not done (no phone or Safari/Firefox here) |
+
+## Results for v1.2.0 (2026-12-02, `feature/v1.2-improvements`)
 
 | Check | Result |
 | --- | --- |

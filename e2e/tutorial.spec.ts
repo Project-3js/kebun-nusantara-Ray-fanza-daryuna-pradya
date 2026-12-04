@@ -46,7 +46,7 @@ test.describe('desktop: the guided tutorial', () => {
 
     // The welcome sits in the middle of the screen and points at nothing.
     await expect(card).toContainText('Welcome to Kebun Nusantara!');
-    await expect(card).toContainText('Step 1 of 16');
+    await expect(card).toContainText('Step 1 of 18');
     await expect(ring).toBeHidden();
     const c = centre(await box(card));
     expect(Math.abs(c.x - 640)).toBeLessThan(40);
@@ -97,6 +97,14 @@ test.describe('desktop: the guided tutorial', () => {
     await edge.click();
     await expect(ring).toBeVisible({ timeout: 10_000 });
     await expect(edge).toBeHidden();
+
+    // v1.4: the rice paddies, shown on the map, then a paddy to plant rice in.
+    await jumpTo(page, 'sawah');
+    await expect(card).toContainText('The rice paddies');
+    await expect(page.locator('.coach__ring:not([hidden]), .coach__edge:not([hidden])').first()).toBeVisible();
+    await card.getByRole('button', { name: 'Next' }).click();
+    await expect(card).toContainText('Plant rice');
+    await expect(card).toContainText('Step 11 of 18');
 
     // The last step: the pause button, and Finish ends the tutorial.
     await jumpTo(page, 'pause');

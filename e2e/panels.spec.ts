@@ -215,7 +215,7 @@ test.describe('phone landscape: touch scrolling inside panels', () => {
     expect(errors).toEqual([]);
   });
 
-  test('corn mill scrolls through queue, goods, recipes and upgrades, and the upgrade works', async ({ page }) => {
+  test('mill scrolls through queue, goods, recipes and upgrades, and the upgrade works', async ({ page }) => {
     const errors = watchErrors(page);
     const now = Date.now() - 1000;
     const mill = {
@@ -232,7 +232,7 @@ test.describe('phone landscape: touch scrolling inside panels', () => {
     const kitchen = { id: 'sambal-kitchen', owned: false, level: 1, queue: [], storage: { capacity: 10, maxItems: 6, stacks: [] } };
     await continueFromPreparedSave(page, { ...STAND.mill, coins: 1000, items: [{ itemId: 'corn', quantity: 20 }, { itemId: 'chili', quantity: 10 }], data: { buildings: [mill, kitchen], jobSeq: 3 } });
     await page.locator('.action-button').tap();
-    const { body } = await checkDialogTouchScroll(page, 'Corn mill');
+    const { body } = await checkDialogTouchScroll(page, 'Mill');
     const upgrade = body.getByRole('button', { name: /Upgrade/ });
     await expectFullyVisibleIn(body, upgrade);
     await upgrade.tap();
@@ -295,10 +295,11 @@ test.describe('desktop: keyboard with panels', () => {
   test('keyboard focus stays where the player put it inside a panel that updates live', async ({ page }) => {
     await continueFromPreparedSave(page, { ...STAND.mill, items: [{ itemId: 'corn', quantity: 10 }, { itemId: 'chili', quantity: 6 }] });
     await page.keyboard.press('KeyE');
-    const { dialog } = await dialogParts(page, 'Corn mill');
-    // A running job makes the panel update several times a second.
-    await dialog.getByRole('button', { name: 'Make' }).first().click();
-    const target = dialog.getByRole('button', { name: 'Make' }).last();
+    const { dialog } = await dialogParts(page, 'Mill');
+    // A running job makes the panel update several times a second. (Since v1.4 the first
+    // recipe is beras, which needs gabah, so the buttons are picked by name.)
+    await dialog.getByRole('button', { name: 'Make Corn flour' }).click();
+    const target = dialog.getByRole('button', { name: 'Make Chili powder' });
     await target.focus();
     await page.waitForTimeout(1500);
     await expect(target).toBeFocused();
