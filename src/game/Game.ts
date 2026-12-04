@@ -84,6 +84,7 @@ import { clearWeed, weedObstacles, weedStatus } from '../nature/weeds';
 import { advanceSimulation } from './simulation';
 import { canSleep, sleepPlan } from '../sleep/sleep';
 import { bedCentre, bedLyingPose, bedSideSpot, farmhouseFloorAt, isOnFarmhouse } from '../world/farmhouse';
+import { barnStock, kitchenShelf, millStock } from '../world/buildings/stock';
 import { overlaps } from '../world/colliders';
 import { isReady as plotIsReady } from '../farming/farming';
 import { CAN_CAPACITY, fillCan, pourWater } from '../farming/wateringCan';
@@ -326,11 +327,14 @@ export class Game implements GameCommands {
       ...NPCS.map((n) => ({ id: `npc:${n.id}`, kind: 'npc' as const, x: n.home.x, z: n.home.z, reach: 2.6 })),
       // The bed inside the farmhouse, reachable only from up in the house (v1.1).
       { id: 'bed', kind: 'bed' as const, ...bedCentre(), reach: 1.9, level: 'house' as const },
+      // Inside each walk-in building, its panel opens from the shelves, machine or table (v1.5).
+      ...this.world.buildings.map((b) => ({ id: `interior:${b.id}`, kind: 'facility' as const, ...b.interiorTargetWorld(), level: b.id, opens: b.id, wide: true })),
     ];
     for (const prop of this.world.props) prop.mesh.userData.targetId = prop.id;
     this.world.farmhouse.bed.userData.targetId = 'bed';
     const facilityPickables = Object.values(this.world.facilities.visuals).map((v) => v.root);
-    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh), ...facilityPickables, ...this.world.regionProps.pickables, ...this.world.npcs.pickables, this.world.farmhouse.bed]);
+    const interiorPickables = this.world.buildings.map((b) => b.interior);
+    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh), ...facilityPickables, ...this.world.regionProps.pickables, ...this.world.npcs.pickables, this.world.farmhouse.bed, ...interiorPickables]);
     this.npcTargets = targets.filter((t) => t.kind === 'npc');
 
     this.camera = new CameraRig(1);
@@ -621,7 +625,7 @@ export class Game implements GameCommands {
     }
     this.player.facing = Math.atan2(target.x - this.player.position.x, target.z - this.player.position.z);
     if (target.kind === 'plot') this.interactPlot(target.id);
-    else if (target.kind === 'facility' || target.kind === 'gate' || target.kind === 'npc' || target.kind === 'structure') this.openPanel(target.id);
+    else if (target.kind === 'facility' || target.kind === 'gate' || target.kind === 'npc' || target.kind === 'structure') this.openPanel(target.opens ?? target.id);
     else if (target.kind === 'tree') {
       const id = target.id.slice('tree:'.length);
       // A standing tree is chopped by holding the control; stumps and protected trees answer a press.
@@ -938,6 +942,11 @@ export class Game implements GameCommands {
       this.world.facilities.setBuilt(a.id, a.built);
       this.world.facilities.setActivity(a.id, a.working, a.ready);
     }
+    this.world.facilities.showBarn(barnStock(state.warehouse.storage));
+    const mill = state.buildings.find((b) => b.id === 'corn-mill');
+    if (mill) this.world.facilities.showMill(millStock(mill));
+    const kitchen = state.buildings.find((b) => b.id === 'sambal-kitchen');
+    if (kitchen) this.world.facilities.showKitchen(kitchenShelf(kitchen.storage));
     this.world.setUnlockedRegions(state.regions);
     this.world.regionProps.setDiscovered(state.exploration.discovered);
     for (const f of FORAGE_SPOTS) this.world.regionProps.setForageReady(f.id, forageReadyIn(state, f.id, now) === 0);
@@ -1199,6 +1208,20 @@ export class Game implements GameCommands {
       },
       player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, facing: this.player.facing, pose: this.player.visualPose() }),
       house: () => ({ open: this.world.farmhouse.isOpen, level: this.interaction.level }),
+      /** The walk-in buildings (v1.5): whether each is open (roof faded) and its furniture drawn. */
+      buildings: () => this.world.buildings.map((b) => ({ id: b.id, open: b.isOpen, detail: b.detail.visible, enabled: b.enabled })),
+      /** Whether anything solid stands between the camera and the farmer's head. */
+      cameraClear: () => {
+        const head = this.player.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+        const from = this.camera.camera.position.clone();
+        const dir = head.clone().sub(from);
+        const ray = new THREE.Raycaster(from, dir.clone().normalize(), 0.05, dir.length() - 0.25);
+        const solid: THREE.Object3D[] = [this.world.farmhouse.group, ...this.world.buildings.map((b) => b.root), this.world.facilities.group];
+        const hit = ray.intersectObjects(solid, true).find((h) => h.object.visible && isShown(h.object) && !isFaded(h.object));
+        return hit ? { clear: false, hit: hit.object.name || hit.object.parent?.name || 'mesh', distance: hit.distance } : { clear: true };
+      },
+      /** How many hired workers are lying down to rest in the worker hut. */
+      restingWorkers: () => this.state?.workers.list.filter((w) => this.world.npcs.isResting(`worker:${w.id}`)).length ?? 0,
       view: (from: [number, number, number] | null, to?: [number, number, number]) => {
         this.debugView = from && to ? { from, to } : null;
       },
@@ -1215,7 +1238,7 @@ export class Game implements GameCommands {
         });
         return out;
       },
-      advanceTime: (ms: number) => this.advanceGameTime(ms),
+      advanceTime: (ms: number) => this.advanceGameTime(Math.round(ms)),
       /** The farm clock (wall clock plus the save's offset): what weather, seasons and prices follow. */
       now: () => this.clock.now(),
       /** The building preview while placing: its cell, whether it may go there, and whether it was put somewhere. */
@@ -1460,15 +1483,21 @@ export class Game implements GameCommands {
   }
 
   /**
-   * Which level the farmer is on (interaction targets follow), and whether the farmhouse is
-   * open: roof and upper walls faded while the farmer is up on it or near the top of the steps.
+   * Which level the farmer is on (interaction targets follow): the ground, up in the farmhouse,
+   * or inside a walk-in building (v1.5). A building the farmer is in, or about to step into,
+   * is open: roof and upper walls faded and out of the camera's way.
    */
   private updateHouseView(): void {
     const { x, z } = this.player.position;
     const up = isOnFarmhouse(x, z);
-    this.interaction.level = up ? 'house' : 'ground';
+    const building = up ? null : this.world.buildingAt(x, z);
+    this.interaction.level = up ? 'house' : (building?.id ?? 'ground');
     const open = up || (farmhouseFloorAt(x, z) ?? 0) > 0.6;
     if (open !== this.world.farmhouse.isOpen) this.world.farmhouse.setOpen(open);
+    for (const b of this.world.buildings) {
+      const wants = b.wantsOpen(x, z);
+      if (wants !== b.isOpen) b.setOpen(wants);
+    }
   }
 
   // ---------------------------------------------------------------- environment
@@ -1486,6 +1515,11 @@ export class Game implements GameCommands {
     this.envRaining = weather === 'rain';
     this.renderer.setEnvironment({ phase, daylight: light, cloud: weather === 'sunny' ? 0 : weather === 'cloudy' ? 0.55 : 0.85, rain: weather === 'rain' });
     this.audio?.update(ambienceMix(phase, weather));
+    // In the farmhouse: the lamp after dark, the stove at mealtimes, the calendar (v1.5).
+    this.world.farmhouse.setTimeOfDay(phase, this.night);
+    const season = seasonAt(now);
+    this.world.farmhouse.setCalendar(season.id, season.day, SEASON_DAYS);
+    this.audio?.setMachine(this.world.facilities.millWorking ? machineLevel(this.player?.position, FACILITY_SITES['corn-mill']) : 0);
   }
 
   private envView(now: number): UiSnapshot['env'] {
@@ -1927,8 +1961,9 @@ export class Game implements GameCommands {
         ? { label: t('Take free seeds'), tool: null, enabled: true }
         : { label: t('Seed crate'), tool: null, enabled: false, reason: t('Refills when you’re nearly out of seeds.') };
     } else if (focus?.kind === 'facility') {
-      prompt = facilityPrompt(s, focus.id as FacilityId);
-      plotCard = facilityCard(s, focus.id as FacilityId, now);
+      const facility = (focus.opens ?? focus.id) as FacilityId;
+      prompt = facilityPrompt(s, facility);
+      plotCard = facilityCard(s, facility, now);
     } else if (focus?.kind === 'gate') {
       const region = getRegion(focus.id.slice(5) as RegionId);
       const open = s.regions.includes(focus.id.slice(5) as RegionId);
@@ -2255,6 +2290,7 @@ export class Game implements GameCommands {
     this.chop = null;
     this.resetSleep();
     this.world.farmhouse.setOpen(false);
+    for (const b of this.world.buildings) b.setOpen(false);
     this.interaction.level = 'ground';
     this.mode = 'menu';
     this.plots.setFocus(null);
@@ -2369,4 +2405,25 @@ function gateCard(p: RegionPreview): PlotCardView {
     lines.push({ text: t("{coins} coins to open", { coins: p.coins }), tone: p.coinsMet ? 'ok' : 'missing' });
   }
   return { title: t(p.name), detail: t(p.description), progress: null, watered: null, fertilized: null, ready: false, lines, label: 'Region details', detailExtra: true };
+}
+
+/** How loud the mill sounds from where the farmer is: full within 3 m, gone by 16 m (v1.5). */
+export function machineLevel(at: { x: number; z: number } | undefined, mill: { x: number; z: number }): number {
+  if (!at) return 0;
+  const d = Math.hypot(at.x - mill.x, at.z - mill.z);
+  const k = Math.max(0, Math.min(1, 1 - (d - 3) / 13));
+  return k * k;
+}
+
+/** Whether an object and all its parents are visible. */
+function isShown(o: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
+
+/** A mesh drawn see-through (a roof or wall fading out, steam, a sparkle) doesn't hide anything. */
+function isFaded(o: THREE.Object3D): boolean {
+  const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+  if (!m || Array.isArray(m)) return false;
+  return m.transparent && (m.opacity < 0.5 || !m.depthWrite);
 }

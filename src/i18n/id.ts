@@ -953,4 +953,6 @@ export const ID: Readonly<Record<string, string>> = {
   "{price} each": "{price} per buah",
   "usually {n}": "biasanya {n}",
   "Market today: buyers want {name}, {price} coins each.": "Pasar hari ini: {name} lagi laris, {price} koin per buah.",
+  // v1.5: the farmhouse's wall calendar
+  "day {day} of {days}": "hari ke-{day} dari {days}",
 };

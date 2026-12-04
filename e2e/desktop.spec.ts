@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { plantedInSeason } from '../src/environment/environment';
 import { advanceGameTime, enableDiagnostics, moveToDryWeather, openMenuOnLowQuality, startNewGame, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop-only flow');
@@ -39,7 +40,11 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   await expect(prompt).toContainText('Till soil');
   await page.keyboard.press('KeyE');
   await expect(prompt).toContainText('Plant corn');
+  // Corn planted in the dry season gives one more (v1.4), so what the harvest gives depends
+  // on the season on the farm clock when it is planted.
+  const plantedAt = await page.evaluate(() => (window as unknown as { __kebunDebug: { now(): number } }).__kebunDebug.now());
   await page.keyboard.press('KeyE');
+  const corn = 3 + (plantedInSeason('corn', plantedAt) ? 1 : 0);
   await expect(prompt).toContainText('Water');
   await page.keyboard.press('KeyE');
   await expect(prompt).toContainText('Add compost');
@@ -51,16 +56,16 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   await advanceGameTime(page, 120_000);
   await expect(prompt).toContainText('Harvest corn');
   await page.keyboard.press('KeyE');
-  await expect(page.locator('.toast')).toContainText('Good harvest! +3 corn, +1 seed');
+  await expect(page.locator('.toast')).toContainText(`Good harvest! +${corn} corn, +1 seed`);
   await expect(prompt).toContainText('Plant corn');
 
   await page.keyboard.press('KeyB');
   const backpack = page.getByRole('complementary', { name: 'Backpack' });
-  await expect(backpack.locator('.item', { hasText: /^Corn\s*3$/ })).toBeVisible();
+  await expect(backpack.locator('.item', { hasText: new RegExp(`^Corn\\s*${corn}$`) })).toBeVisible();
   await expect(backpack.locator('.item', { hasText: 'Corn seeds' })).toContainText('6');
 
   // Confirm the harvest reached IndexedDB before reloading.
-  await expect.poll(() => page.evaluate(readSavedCorn)).toBe(3);
+  await expect.poll(() => page.evaluate(readSavedCorn)).toBe(corn);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -68,7 +73,7 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   // exercised above); this checks the harvest survived the reload.
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
   await page.getByRole('button', { name: /^Backpack/ }).click();
-  await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: /^Corn\s*3$/ })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: new RegExp(`^Corn\\s*${corn}$`) })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

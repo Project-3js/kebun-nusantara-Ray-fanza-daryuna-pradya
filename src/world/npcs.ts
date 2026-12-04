@@ -9,13 +9,24 @@ import type { WorkerState } from '../game/state';
 import { Player, type ActionAnimation } from '../player/Player';
 import type { Collider, Point2 } from './colliders';
 import { FACILITY_SITES, facilityFront, type FacilityId } from './layout';
+import { REST_SPOTS, WORK_SPOTS, groundFrame } from './buildings';
+import type { BuildingId } from './walkIn';
+
+/** A place to stand, and optionally the way to face there (world yaw). */
+interface Stop {
+  x: number;
+  z: number;
+  face?: number;
+}
 
 /** A villager or worker in the world. Movement and animation reuse the player controller. */
 interface Actor {
   id: string;
   body: Player;
   /** Stops to walk between; one stop means standing still. */
-  stops: Array<{ x: number; z: number }>;
+  stops: Stop[];
+  /** A worker with no job lies resting in the worker hut (v1.5). */
+  resting: boolean;
   stop: number;
   wait: number;
   homeFacing: number;
@@ -45,13 +56,13 @@ export class NpcManager {
     for (const def of NPCS) this.addVillager(def);
   }
 
-  private spawn(id: string, look: NpcLook, lookKey: string, stops: Array<{ x: number; z: number }>, facing: number, work: ActionAnimation | null): Actor {
+  private spawn(id: string, look: NpcLook, lookKey: string, stops: Stop[], facing: number, work: ActionAnimation | null): Actor {
     const body = new Player(this.cache, look, lookKey);
     const start = stops[0]!;
-    body.place(start.x, start.z, facing, this.heightAt(start.x, start.z));
+    body.place(start.x, start.z, start.face ?? facing, this.heightAt(start.x, start.z));
     body.object.userData.targetId = id;
     this.group.add(body.object);
-    const actor: Actor = { id, body, stops, stop: 0, wait: 1 + (id.length % 3), homeFacing: facing, work, rng: createRng(id.length * 7919) };
+    const actor: Actor = { id, body, stops, stop: 0, wait: 1 + (id.length % 3), homeFacing: start.face ?? facing, work, rng: createRng(id.length * 7919), resting: false };
     this.actors.set(id, actor);
     return actor;
   }
@@ -62,7 +73,7 @@ export class NpcManager {
   }
 
   /** Where a worker spends their day, from their assignment. */
-  private workerStops(w: WorkerState): Array<{ x: number; z: number }> {
+  private workerStops(w: WorkerState): Stop[] {
     if (!w.assignment) {
       const hut = facilityFront(FACILITY_SITES['worker-hut'], 1.4);
       return [hut];
@@ -71,7 +82,14 @@ export class NpcManager {
       const plots = NPC_PLOTS.get(w.assignment) ?? [];
       return plots.length ? plots.map((p) => ({ x: p.x + 1.3, z: p.z + 0.2 })) : [{ x: regionArea(w.assignment as RegionId).cx + 2, z: regionArea(w.assignment as RegionId).cz }];
     }
-    const site = w.kind === 'warehouse' ? FACILITY_SITES.barn : FACILITY_SITES[w.assignment as FacilityId];
+    const id = (w.kind === 'warehouse' ? 'barn' : w.assignment) as BuildingId;
+    // Inside the building since v1.5: at the huller, the tungku, the barn's rack…
+    const spots = WORK_SPOTS[id];
+    if (spots) {
+      const frame = groundFrame(id);
+      return spots.map((s) => ({ ...frame.toWorld(s.x, s.z), face: frame.yaw(s.yaw) }));
+    }
+    const site = FACILITY_SITES[w.assignment as FacilityId];
     if (!site) return [{ x: 0, z: 0 }];
     const front = facilityFront(site, 1.2);
     const side = facilityFront(site, 2.4);
@@ -88,11 +106,28 @@ export class NpcManager {
       this.group.remove(actor.body.object);
       this.actors.delete(id);
     }
+    let resting = 0;
     workers.forEach((w, i) => {
-      const stops = this.workerStops(w);
+      const look = WORKER_LOOKS[i % WORKER_LOOKS.length]!;
+      const lookKey = `worker-${i % WORKER_LOOKS.length}`;
+      const spot = w.assignment ? undefined : REST_SPOTS[resting++];
+      if (spot) {
+        // No job: resting on a bale-bale or the mat in the worker hut (v1.5).
+        const frame = groundFrame('worker-hut');
+        const feet = frame.toWorld(spot.x, spot.z);
+        const actor = this.spawn(`worker:${w.id}`, look, lookKey, [feet], frame.yaw(spot.yaw), null);
+        actor.resting = true;
+        actor.body.lieDown({ x: feet.x, y: this.heightAt(feet.x, feet.z) + spot.lift, z: feet.z, yaw: frame.yaw(spot.yaw) }, 0.01);
+        return;
+      }
       const work: ActionAnimation = w.kind === 'field' ? 'harvest' : 'use';
-      this.spawn(`worker:${w.id}`, WORKER_LOOKS[i % WORKER_LOOKS.length]!, `worker-${i % WORKER_LOOKS.length}`, stops, 0, w.assignment ? work : null);
+      this.spawn(`worker:${w.id}`, look, lookKey, this.workerStops(w), 0, w.assignment ? work : null);
     });
+  }
+
+  /** Whether a worker figure is lying down to rest (for tests). */
+  isResting(id: string): boolean {
+    return this.actors.get(id)?.resting ?? false;
   }
 
   positionOf(id: string): THREE.Vector3 | undefined {
@@ -106,6 +141,10 @@ export class NpcManager {
   /** At night, villagers who walk about stay at their first stop (home). */
   update(dt: number, player: Point2, colliders: readonly Collider[], bounds: (p: Point2) => Point2, night = false): void {
     for (const a of this.actors.values()) {
+      if (a.resting) {
+        a.body.update(dt, { x: 0, z: 0 }, false, colliders, bounds, this.heightAt);
+        continue;
+      }
       const pos = a.body.position;
       const near = a.id.startsWith('npc:') && Math.hypot(player.x - pos.x, player.z - pos.z) < 3.2;
       if (near) {
@@ -125,6 +164,8 @@ export class NpcManager {
       }
       a.wait -= dt;
       if (a.stops.length === 1 && !a.work) a.body.faceTowards(pos.x + Math.sin(a.homeFacing), pos.z + Math.cos(a.homeFacing), dt, 3);
+      // At a work spot inside a building, face the machine, the stove or the rack.
+      if (target.face !== undefined) a.body.faceTowards(pos.x + Math.sin(target.face), pos.z + Math.cos(target.face), dt, 6);
       if (a.work && !a.body.isBusy && a.wait > 0 && a.rng() < dt * 0.6) a.body.playAction(a.work);
       a.body.update(dt, { x: 0, z: 0 }, false, colliders, bounds, this.heightAt);
       if (a.wait <= 0 && a.stops.length > 1) {

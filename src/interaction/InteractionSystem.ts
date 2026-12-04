@@ -11,11 +11,16 @@ export interface InteractionTarget {
   reach: number;
   /** Fixed spot to walk to when selected from afar (used for buildings). */
   stand?: { x: number; z: number };
-  /** Where the target can be reached from: on the ground (default) or up in the farmhouse. */
+  /** Where the target can be reached from: on the ground (default), up in the farmhouse, or inside a walk-in building. */
   level?: TargetLevel;
+  /** A facility panel this target opens, when it isn't the target's own id (things inside buildings, v1.5). */
+  opens?: string;
+  /** Focused from anywhere in reach, whichever way the farmer faces (a whole room, v1.5). */
+  wide?: boolean;
 }
 
-export type TargetLevel = 'ground' | 'house';
+/** Ground, the farmhouse, or inside one of the walk-in buildings (v1.5). */
+export type TargetLevel = 'ground' | 'house' | 'barn' | 'corn-mill' | 'sambal-kitchen' | 'worker-hut';
 
 export interface AutoMoveGoal {
   targetId: string;
@@ -175,7 +180,7 @@ export class InteractionSystem {
       const d = Math.hypot(dx, dz);
       if (d > t.reach) continue;
       const dot = d > 0.01 ? (dx * fx + dz * fz) / d : 1;
-      if (dot < INTERACTION.focusConeDot && d > 1.1) continue;
+      if (!t.wide && dot < INTERACTION.focusConeDot && d > 1.1) continue;
       const score = d - dot * 0.8;
       if (score < bestScore) {
         bestScore = score;
