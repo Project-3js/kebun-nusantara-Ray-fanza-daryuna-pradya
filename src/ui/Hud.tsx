@@ -6,6 +6,7 @@ import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, HammerIcon, JournalIcon, 
 import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
 import { TutorialCoach } from './TutorialCoach';
+import { ItemIcon } from './ItemIcon';
 import { useT } from './useT';
 import { mark } from '../i18n/i18n';
 
@@ -211,7 +212,7 @@ function Toolbar(): ReactElement {
                 setPickerOpen(false);
               }}
             >
-              <span className="swatch" style={{ background: s.color }} />
+              <ItemIcon itemId={s.cropId} color={s.color} size={26} />
               <span>{s.name}</span>
               <span className="seed-option__qty">{s.quantity}</span>
             </button>
@@ -417,7 +418,7 @@ function BackpackPanel(): ReactElement | null {
             <ul>
               {list.map((i) => (
                 <li key={i.itemId} className="item">
-                  <span className={`item__swatch item__swatch--${i.kind}`} style={{ background: i.color }} />
+                  <ItemIcon itemId={i.itemId} color={i.color} size={30} className="item__icon" />
                   <span className="item__name">{i.name}</span>
                   <span className="item__qty">{i.quantity}</span>
                 </li>

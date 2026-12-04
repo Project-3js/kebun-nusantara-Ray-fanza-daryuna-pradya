@@ -4,14 +4,16 @@ import { useUi, type ItemView, type PanelView } from '../app/uiStore';
 import { formatDuration } from '../farming/growth';
 import { Dialog } from './Dialog';
 import { CoinIcon } from './icons';
+import { ItemIcon } from './ItemIcon';
 import { GatePanel, JournalPanel, NpcPanel, WorkersPanel } from './WorldPanels';
 import { BuildPanel, StructurePanel } from './BuildPanels';
 import { SleepPanel } from './SleepPanel';
 import { useLanguage, useT } from './useT';
 import { mark } from '../i18n/i18n';
 
+/** The item's picture (v1.4; before, a coloured dot). */
 function Swatch({ item }: { item: ItemView }): ReactElement {
-  return <span className={`item__swatch item__swatch--${item.kind}`} style={{ background: item.color }} aria-hidden="true" />;
+  return <ItemIcon itemId={item.itemId} color={item.color} size={30} className="row__icon" />;
 }
 
 function ItemName({ item }: { item: ItemView }): ReactElement {
@@ -268,6 +270,7 @@ function BuildingPanel({ view }: { view: Extract<PanelView, { kind: 'building' }
               <span className="row__meta">
                 {r.inputs.map((i) => (
                   <span key={i.item.itemId} className={`need${i.have >= i.need ? ' is-met' : ''}`}>
+                    <ItemIcon itemId={i.item.itemId} color={i.item.color} size={16} className="need__icon" />
                     {t('{need} {name}, have {have}', { need: i.need, name: i.item.name.toLowerCase(), have: i.have })}
                   </span>
                 ))}
