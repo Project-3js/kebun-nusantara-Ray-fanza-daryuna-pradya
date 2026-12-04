@@ -2,7 +2,32 @@
 
 Last updated: 2026-12-04.
 
-## Current: v1.4 — Pictures, sawah, seasons, daily market prices (branch `feature/v1.4-sawah-musim`, on top of v1.3; not deployed)
+## Current: v1.5 — Walk-in buildings (branch `feature/v1.5-interiors`, on top of v1.4; not deployed)
+
+Agreed with the owner after v1.4: the barn, the mill, the sambal kitchen and the worker hut can be entered, furnished as in an Indonesian village, with contents that follow the game; the farmhouse gets a pawon and a ruang tamu. The owner's conditions: no bugs, old saves safe, phones not slower, the camera fine in small rooms.
+
+### Implemented
+1. A shared walk-in framework (floors, steps, rooms, colliders, fading roof and upper walls, camera occluders, furniture drawn nearby only) and four buildings in it.
+2. Contents that follow the state: the barn's sacks, corn and baskets; the mill's sacks, flywheel, shaking and sound; the kitchen's jars, bottles, steam and fire; workers resting in the hut and working inside buildings.
+3. The farmhouse's pawon and ruang tamu, wall calendar (season and day), lamp and stove at the right times.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Old saves load unchanged | Unit-tested | No schema change; every building inside its site's no-build square (`tests/unit/walkIn.test.ts`), so no placed structure can be in the way; placement, scenery and villagers untouched; a farmer saved where the barn now stands loads on its floor (`e2e/interiors.spec.ts`) |
+| Can walk in and out; panel opens inside and in front | Unit- and browser-tested | `tests/unit/walkIn.test.ts`; `e2e/interiors.spec.ts` on desktop and Pixel 7 landscape emulation |
+| Camera keeps the farmer in view inside | Unit- and browser-tested, visually checked | Ray test from every walkable point × 12 directions × 3 heights × 2 zooms with full stock, all five buildings; in-game check in `e2e/interiors.spec.ts`; screenshots on desktop and in phone emulation |
+| Phones not slower | Measured | +2–12 draw calls (+4–14%) and 2–8% more triangles near the buildings vs v1.4 at Balanced and Low quality, fewer at the worker hut; fewer inside a building than at the farm's starting spot (Chromium with software rendering; not on a real phone) |
+| Contents follow the game | Unit- and browser-tested, visually checked | `tests/unit/interiorContents.test.ts`; resting workers in `e2e/interiors.spec.ts`; screenshots |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox.
+- Workers teleport to their spots when their job changes (as before), rather than walking there; they rest in the hut by day and night alike.
+- Furniture inside is decoration apart from what follows the state; only the bed (farmhouse) and the room as a whole (panel) can be used.
+
+## v1.4 — Pictures, sawah, seasons, daily market prices (done; branch `feature/v1.4-sawah-musim`, not deployed)
 
 Agreed with the owner after v1.3, with the rule that everything must make sense the way Indonesian farming and markets work, and that the usual prices stay as they are (only the daily movement follows market logic). Production (v1.0 on Vercel) is not touched; deployment is the owner's decision.
 

@@ -178,6 +178,20 @@ In the room, from 18:00 to 06:00, the bed offers “Sleep in bed” (only from i
 
 XP: 1 per chop, 6 per tree felled, 2 per weed patch cleared.
 
+## Walk-in buildings (v1.5)
+
+The barn, the mill, the sambal kitchen (once built) and the worker hut can be entered like the farmhouse. From the spot in front of the door, E (or the action button) still opens the building's panel at once; inside, it opens from anywhere in the room. Inside, the roof and the upper half of the walls fade so the camera keeps the farmer in view.
+
+| Building | What it looks like | What follows the game |
+| --- | --- | --- |
+| Lumbung (barn) | Raised on stilts with rat guards, porch and steps, plank walls, steep thatched roof; para-para along the back wall, sacks on the left, corn on the right wall, seed padi by the door | A gabah sack (brown) or beras sack (white) for every 5 stored, up to 12; a bunch of corn for every 3 ears, up to 8; a basket for each other kind of item, most plentiful first, fuller the more there is, up to 8 |
+| Penggilingan (mill) | Plastered walls, clay-tile roof; huller with hopper, diesel engine and flywheel with a belt, platform scale, small corn and chili grinder, husk heap, bran basket | A sack by the hopper for each queued job; a sack by the outlet for each item waiting to be collected; while it runs the flywheel turns, the machines shake and the engine and huller can be heard within about 16 m |
+| Dapur sambal (sambal kitchen) | Bamboo half walls, open above, thatched roof with a smoke vent; clay stove with wajan and pot, work table with cobek and ulekan, spice rack, water jar, firewood | Jars (sambal, marning, chips) and bottles (sauce, wedang jahe) on the rack for each item waiting; steam from the wajan and fire in the stove while cooking |
+| Pondok pekerja (worker hut) | Low wooden floor, woven bamboo walls, thatched roof; two bale-bale, a floor mat, kendi, hoes and caping, task board, bench outside | Hired workers with no job lie resting on the bale-bale or the mat; workers at the mill, kitchen or barn work inside their building |
+| Rumah (farmhouse) | The bed's corner (chest at its foot), a pawon with stove, kettle, rice pot, dish rack and water jar, a ruang tamu with rattan chairs, tea table, cabinet with radio, a picture | The wall calendar shows the season and its day; the lamp is lit after dark; the stove burns 05:00–07:30 and 17:00–20:00 |
+
+The buildings fit inside the ground that was already kept free of player buildings around each site, so no saved farm changes.
+
 ## Sawah, seasons and market prices (v1.4)
 
 ### Rice and the paddies

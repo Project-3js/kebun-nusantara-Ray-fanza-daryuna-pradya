@@ -2,7 +2,7 @@
 
 A cozy, stylized low-poly 3D farming game set on an Indonesian tropical plantation. Built with React, Three.js and TypeScript on Vite, saving locally to IndexedDB, designed landscape-first for desktop and mobile browsers, and headed for Android and iOS packaging later.
 
-**Version 1.4.0 — sawah, seasons and market prices** on branch `feature/v1.4-sawah-musim`, built on v1.3.0 (Bahasa Indonesia and the guided tutorial, branch `feature/v1.3-bahasa-tutorial`), v1.2.0 (improvements), v1.1.0 “Nature Interaction & Daily Life” and the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
+**Version 1.5.0 — walk-in buildings** on branch `feature/v1.5-interiors`, built on v1.4.0 (sawah, seasons and market prices, branch `feature/v1.4-sawah-musim`), v1.3.0 (Bahasa Indonesia and the guided tutorial, branch `feature/v1.3-bahasa-tutorial`), v1.2.0 (improvements), v1.1.0 “Nature Interaction & Daily Life” and the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
 
 ## What you can do today
 
@@ -25,6 +25,8 @@ Nature and daily life (v1.1): hold to chop sengon, teak and pine trees with the 
 Improvements (v1.2): the watering can holds 10 waterings and is filled at the well; torches and lanterns light their surroundings at night; the sun and moon cross the sky with the farm clock; the camera can look up at the sky; region gates and buildings carry name signs, and walking up to a gate shows what the region offers and what it takes to open; on phones, tap the ground to put a building there and drag it to adjust; trees, rocks and plants no longer float on slopes.
 
 Sawah, seasons and the market (v1.4): every item has its own picture; rice grows in flooded paddies fed by a bamboo pipe from the spring, ducks in the paddies add gabah, and the mill turns gabah into beras; ten game days of rainy season alternate with ten of dry season, with more or less rain and crops that do best in one or the other, as the Indonesian planting calendar goes; and market prices move every day around the usual price: cheaper when a crop is in season, dearer when it is scarce, with one item a day that buyers want more of, so the barn is worth filling.
+
+Walk-in buildings (v1.5): the barn, the mill, the sambal kitchen and the worker hut can be entered like the farmhouse, furnished as in a village: the barn's sacks, corn and baskets follow what is stored, the mill's huller shakes and rumbles while it works, steam rises from the kitchen's wajan, workers with no job rest on the hut's bale-bale, and the farmhouse has a pawon, a ruang tamu and a calendar showing the season.
 
 Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera (drag up to look at the sky), scroll to zoom, E to act (hold E to chop), B for the backpack, J for the journal, R to rotate while building, 1–7 for tools (press 3 again to cycle seeds; 6 is the axe, 7 the sickle), Escape to pause. Click or tap a plot to walk to it. While building, click the ground to put the preview there and drag it to slide it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button (press and hold it to chop); while building, tap the ground and drag the preview.
 

@@ -2,6 +2,30 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.5.0] — 2026-12-04 — Walk into the barn, the mill, the sambal kitchen and the worker hut; a furnished farmhouse (branch `feature/v1.5-interiors`, on top of v1.4.0; not yet deployed)
+
+Agreed after v1.4: the farm's buildings become places you can walk into, furnished the way such places are in an Indonesian village, and what is inside follows the game, so there is a reason to go in. Three things had to hold: no saved farm may break (the buildings may not grow into ground where a player could have built), phones must not get slower, and the camera must keep the farmer in view in small rooms.
+
+### Added
+- **The lumbung (barn)** is a rice barn on stilts with rat guards, a small porch and steps, plank walls and a steep thatched roof. Inside, along the back wall, a para-para holds baskets of whatever is stored; gabah sacks (brown jute) and beras sacks (white) are piled on the left, bunches of corn hang on the right wall, and seed padi hangs by the door. **The stock follows the barn's contents**: a sack for every five gabah or beras, a bunch for every three ears of corn, a basket for each other kind of item, fuller the more there is.
+- **The penggilingan (mill)** has plastered walls and a clay-tile roof. Inside: a huller with its hopper, driven by a belt from a diesel engine's flywheel; sacks waiting by the hopper (one per job in the queue) and finished sacks by the outlet (one per item waiting to be collected); a platform scale, a small corn and chili grinder, a heap of husk and a basket of bran. **While it runs, the flywheel turns, the machines shake and you hear the engine and the huller**, louder the closer you are.
+- **The dapur sambal (sambal kitchen)**, once built, is a bamboo kitchen open above the half walls: a clay stove with a wajan and a pot, a work table with the cobek and ulekan, chilies and tomatoes, a spice rack whose lower shelves hold **the jars of sambal and bottles of sauce waiting to be collected**, a water jar and firewood. **Steam rises from the wajan and the fire glows while something cooks.**
+- **The pondok pekerja (worker hut)** has a low wooden floor, woven bamboo walls and a thatched roof: two bale-bale with mats and a wide mat on the floor, a kendi on a low table, hoes and caping on the wall, the task board, a bench outside. **Hired workers with no job rest there, lying on the bale-bale or the mat**; workers at the mill, the kitchen or the barn now **work inside**, at the huller, the stove or the barn's rack.
+- **The farmhouse** has three corners: the bed (unchanged; the chest moved to its foot), a **pawon** at the back with a clay stove, kettle and rice pot, a dish rack and a water jar, and a **ruang tamu** at the front with two rattan chairs round a low table set with tea and pisang goreng, a cabinet with a radio, a small picture and a **wall calendar showing the season and its day** (in the player's language). The oil lamp is lit after dark and the stove burns at mealtimes.
+- In every building the panel opens from anywhere inside (the shelves, the machine, the table, the task board); from the spot in front of the door it opens at once, as before.
+
+### Changed
+- Inside a building, its roof and the upper half of its walls fade and stop pushing the camera in, as in the farmhouse; things outside can't be used from inside and the other way round. A building's sparkle hides while the farmer is inside it.
+- The farmhouse's corner posts now fade above the lower walls like the rest, so a low camera never loses the farmer behind one.
+
+### Compatibility and performance
+- **No save change** (schema 9, as in v1.4). Every building stays inside the square around its site where nothing could ever be built, so no building a player placed is in the way; placement rules, scenery, villagers' homes and walks are unchanged. A farmer saved standing where a building now is stands on its floor (tested).
+- Furniture inside is one merged mesh per building plus a few instanced meshes for the stock, casts no shadows and is only drawn within 14 m. Measured in Chromium against v1.4 at the same places, back to back: 2–12 more draw calls (+4–14%) and 2–8% more triangles near the buildings, fewer at the worker hut, and fewer inside any building than at the starting spot.
+
+### Tests
+- Unit tests: every building inside its no-build square and clear of villagers, their walks, plots, the fence, trees, weeds and scattered plants; walking from the front through the door to the panel and back; no way in but the door; smooth steps; the whole room in reach; **the farmer's head in view of the camera from every point inside, from 12 directions, 3 camera heights and 2 zoom levels, with the stock at its fullest** (and the same for the farmhouse); workers' places; what each room shows; the kitchen's site and walls; the mill's sound falloff.
+- End-to-end, on a computer and in phone emulation: walking into each building, the roof fading, nothing between camera and farmer, the panel opening inside, walking out; the kitchen closed until built; a farmer saved inside the barn; workers resting in the hut.
+
 ## [1.4.0] — 2026-12-04 — Pictures for every item, rice paddies, seasons, daily market prices (branch `feature/v1.4-sawah-musim`, on top of v1.3.0; not yet deployed)
 
 Four additions agreed after v1.3, with one rule from the brief: everything has to make sense the way Indonesian farming and markets work, and the usual prices stay as they are (only the day-to-day movement follows market logic).

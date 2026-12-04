@@ -52,6 +52,8 @@ npm run test:e2e      # Playwright, against the production build
 | skyBodies.test.ts (v1.2) | Sun rises in the east at 06:00, highest at noon, sets in the west at 18:00; the moon on the opposite arc; light from the sun by day and the moon by night; the light turns slowly at dusk and dawn; the same sky for the same time on any day |
 | torchLights.test.ts (v1.2) | Nearest flames within reach get the real lights, at most the budget, with a keep margin; dark by day, dim at dusk; smooth hand-over while walking past a row (no level jumps more than one frame of fade, never all dark); a stored torch lets go at once, a moved one is followed; the pool never changes size and casts no shadows; each light sits in its torch's or lantern's flame at every turn; halos and ground pools only at night, following the ground, fainter where a real light shines; a stored torch takes its glow with it |
 | placementPointer.test.ts (v1.2) | Ray to ground on flat ground, on a hillside, at the sky and past the far limit; a centre-screen tap lands where the game camera looks on the real terrain; snapping a footprint to the grid around a point; grabbing on and near the preview; drags stop at the reach |
+| walkIn.test.ts (v1.5) | The local frame (any turn, boxes into segments); for each walk-in building: every collider and mesh inside its no-build square; clear of villagers' homes and walks, plots, the fence, trees, weeds, discoveries and scattered plants; the spot in front outside and free; walking from the front through the door to the panel and back; walls solid from outside; the whole room in reach of the panel; smooth steps and a level floor; workers' spots inside and walkable; the farmer's head in view of the camera from every point inside (12 directions × 3 heights × 2 zooms, stock at its fullest); the hut's four resting places inside and apart |
+| interiorContents.test.ts (v1.5) | What the rooms show: barn sacks, corn and baskets from its contents (with caps), the mill's waiting and finished sacks, the kitchen's jars and bottles; the mill's sound falloff; the kitchen's site blocking until built, then its walls; a building's sparkle hidden while inside; the farmhouse's bed side still clear and the farmer's head always in view inside it |
 | itemIcons.test.ts (v1.4) | Every item has a picture; every crop has its harvest and its seed sack or sapling drawn |
 | paddy.test.ts (v1.4) | Six paddies in two terraces after every other plot; seedlings, gabah, milling 5 → 3 beras worth more; rice only in paddies and nothing else in them; ploughing and the reasons shown; irrigation counts as watering; ducks add one gabah (only to rice); duck count; no building on the paddies and the new no-build ground inside the old embung's; scenery sees the ground as before |
 | seasons.test.ts (v1.4) | Ten rainy days then ten dry from 1 December 2026; far more rain in the rains than in the dry season, and the old odds before; every crop with a season exists and rare kinds follow their parents; one more at harvest in season; paddies irrigated in the rains, watered by hand in the dry season |
@@ -130,6 +132,8 @@ npm run test:e2e      # Playwright, against the production build
 | mobile-landscape (v1.3) | The touch controls in Indonesian: action button and its label, the movement area |
 | desktop (v1.3) | Guided tutorial: the welcome in the middle with no ring; Start; the ring on the farmer; no ring for the mouse camera step; a ring or edge arrow for the plot; the ring round the whole toolbar, Next; with the well behind the camera an edge arrow, “Show me” turns the camera until the ring is on the well; the rice paddies with a ring or edge arrow, Next to planting rice (step 11 of 18, v1.4); the ring on Pause, no Skip on the last step, Finish ends it with a message |
 | mobile-landscape (v1.3) | Guided tutorial by touch: the ring round the joystick with the card clear of it; the swipe area for the camera; the ring on the action button for tilling and planting (tapped for real); the ring round the toolbar, Next; a panel hides the tutorial and closing it brings it back; Skip |
+| desktop and mobile-landscape (v1.5) | For the barn, the mill, the sambal kitchen and the worker hut: the prompt in front of the door; walking in (W, or the joystick) until inside; the building open and its furniture drawn; nothing solid between the camera and the farmer's head; the panel opening from inside; walking out and the building closing again |
+| desktop and mobile-landscape (v1.5) | The sambal kitchen can't be entered before it is built; a farmer saved inside the barn loads on its floor, inside, with its prompt; two hired workers with no job lie resting in the worker hut |
 | desktop and mobile-landscape (v1.4) | The tutorial's rice step: standing in a paddy with seedlings, plough it and plant rice (E or the action button); the tutorial moves on to the harvest; the paddy is saved planted with rice; the plot card says the pipe irrigates it in the rainy season (and not in the dry season) |
 | desktop and mobile-landscape (v1.4) | The season and its day beside the weather, matching the farm clock (the name hidden on phones); moving time to the next season changes it to day 1 of the other season with its message |
 | desktop and mobile-landscape (v1.4) | The market's Sell tab names the item of the day, shows chili at today's price (with the usual price when it differs) and its Sell all total; selling pays exactly that, with the message and the coins |
@@ -160,7 +164,21 @@ Under software rendering frames are slow, so a test must wait for the state it n
 
 Wait for a panel’s opening animation to finish before tapping inside it. If a tap is held up (for example by something covering the target), Playwright retries after scrolling the target into view, which can leave a scrolling list a few pixels down; in v1.1 this failed the journal scrolling test once on GitHub’s runner (list 6 px down, exactly the Daily tab’s offset), and never locally.
 
-## Latest results (2026-12-04, v1.4.0 on `feature/v1.4-sawah-musim`)
+## Latest results (2026-12-04, v1.5.0 on `feature/v1.5-interiors`)
+
+| Check | Result |
+| --- | --- |
+| Type check (`tsc -b`) | Pass |
+| Lint (`oxlint --format default`) | 0 warnings, 0 errors |
+| Unit + integration | 472 passed, 0 failed (55 files) |
+| Production build | Pass |
+| End-to-end | Full run on the v1.5 code: 77 passed, 1 failed, 56 skipped (each project skipping the other device's tests) in 36.6 minutes. The failure was in a test written for v1.4, not in the game: the farming loop expected 3 corn, but corn planted in the dry season gives one more since v1.4, and the run happened in the dry season (the v1.4 run had been in the rainy season). The test now reads the season from the farm clock and passed on its own rerun, so 78 of 78 flows pass. After the version bump to 1.5.0 the interiors, desktop and phone suites were run again on the final build: 27 passed, 0 failed |
+| Camera inside buildings | Unit test: the farmer's head in view from every walkable point inside the barn, mill, kitchen, hut and farmhouse, 12 directions × 3 camera heights × 2 zooms, stock at its fullest: no blocked view. End-to-end: the same check in the running game in each building, desktop and phone emulation |
+| Performance (Chromium, software rendering; v1.4 and v1.5 measured back to back at the same places, median of 20 frames) | Draw calls, Balanced: starting spot 158→168, in front of the barn 140→152, the mill 125→133, the hut 114→109, far field 100→104; Low: 76→81, 59→66, 42→48, 46→36, 33→35. Triangles +2–8%. Inside a building (Balanced): 110–136 draw calls |
+| Visual checks (screenshots through the DevTools protocol) | Each building outside and inside on desktop by day, with stock, running machines, steam and resting workers; the farmhouse by day and in the evening (lamp and stove lit) and its calendar; all five in Pixel 7 landscape emulation with the Indonesian interface |
+| Physical devices | Not done (no phone or Safari/Firefox here) |
+
+## Results for v1.4.0 (2026-12-04, `feature/v1.4-sawah-musim`)
 
 | Check | Result |
 | --- | --- |
