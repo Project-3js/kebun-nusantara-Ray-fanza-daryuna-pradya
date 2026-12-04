@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TUTORIAL_STEPS,
   V12_STEP_TO_V13,
+  V13_STEP_TO_V14,
   acknowledgeTutorialStep,
   createTutorialState,
   currentTutorialStep,
@@ -27,7 +28,7 @@ function playUntil(id: string): TutorialState {
 
 describe('tutorial', () => {
   it('welcomes first, then walks through buttons and places in a sensible order', () => {
-    expect(ids()).toEqual(['intro', 'move', 'camera', 'till', 'plant', 'tools', 'water', 'well', 'status', 'harvest', 'backpack', 'store', 'sell', 'journal', 'build', 'pause']);
+    expect(ids()).toEqual(['intro', 'move', 'camera', 'till', 'plant', 'tools', 'water', 'well', 'status', 'sawah', 'paddy', 'harvest', 'backpack', 'store', 'sell', 'journal', 'build', 'pause']);
     expect(currentTutorialStep(createTutorialState())?.id).toBe('intro');
   });
 
@@ -92,20 +93,25 @@ describe('tutorial', () => {
     expect(target('store').touch).toBe('barn');
     expect(target('sell').touch).toBe('market');
     expect(target('well').touch).toBe('well');
+    // v1.4: the paddies, then a paddy to plant (the action button once standing in it).
+    expect(target('sawah')).toEqual({ desktop: 'sawah', touch: 'sawah' });
+    expect(target('paddy')).toEqual({ desktop: 'paddy', touch: 'paddy' });
     // Touch texts talk about tapping, desktop texts about keys or the mouse.
     for (const step of TUTORIAL_STEPS) expect(step.touch, step.id).not.toMatch(/\bpress E\b|\bclick\b/i);
   });
 
-  it('a farm in the middle of the v1.2 tutorial carries on at the same place (schema 7 → 8)', () => {
+  it('a farm in the middle of the v1.2 tutorial carries on at the same place (schema 7 → 8 → 9)', () => {
     const v12: TutorialEvent[] = ['moved', 'camera', 'tilled', 'planted', 'watered', 'harvested', 'backpack', 'stored', 'sold', 'journal'];
     expect(V12_STEP_TO_V13).toHaveLength(v12.length + 1);
-    expect(V12_STEP_TO_V13[v12.length]).toBe(TUTORIAL_STEPS.length);
+    // Through both migrations, as an old save goes.
+    const chain = V12_STEP_TO_V13.map((i) => V13_STEP_TO_V14[i]!);
+    expect(chain[v12.length]).toBe(TUTORIAL_STEPS.length);
     v12.forEach((event, i) => {
-      const at = V12_STEP_TO_V13[i]!;
+      const at = chain[i]!;
       const same = TUTORIAL_STEPS.findIndex((s) => s.event === event);
-      // At the step itself, or at one of the new explanations just before it…
+      // At the step itself, or at one of the new steps just before it (explanations, and v1.4's rice)…
       expect(at, event).toBeLessThanOrEqual(same);
-      expect(TUTORIAL_STEPS.slice(at, same).every((s) => s.kind === 'info'), event).toBe(true);
+      expect(TUTORIAL_STEPS.slice(at, same).every((s) => s.kind === 'info' || s.id === 'paddy'), event).toBe(true);
       // …but never before the step the player had already finished.
       if (i > 0) expect(at, event).toBeGreaterThan(TUTORIAL_STEPS.findIndex((s) => s.event === v12[i - 1]));
     });

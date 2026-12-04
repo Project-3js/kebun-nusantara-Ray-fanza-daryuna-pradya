@@ -59,14 +59,21 @@ export type FarmResult =
   | { ok: true; plot: Plot; backpack: Container; harvest?: HarvestOutcome }
   | { ok: false; error: FarmError };
 
+/** A rice paddy (v1.4), as opposed to a field plot or a tree slot. */
+export function isPaddy(plotId: string): boolean {
+  return slotFor(plotId)?.type === 'paddy';
+}
+
 /**
  * A crop counts as watered if the player or a worker watered it, or if it rained on its
- * region at any point between planting and the moment it became ready (or now).
+ * region at any point between planting and the moment it became ready (or now). Paddies are
+ * irrigated: the bamboo pipe keeps them flooded.
  */
 export function isWatered(plot: Plot, now: number): boolean {
   const s = plot.state;
   if (s.kind !== 'planted') return false;
   if (s.wateredAt !== null) return true;
+  if (isPaddy(plot.id)) return true;
   const crop = getCrop(s.cropId);
   if (!crop) return false;
   const readyAt = s.plantedAt + crop.growthDurationSec * 1000;
@@ -129,13 +136,17 @@ export function fertilizePlot(plot: Plot, backpack: Container, now: number): Far
   return { ok: true, plot: { id: plot.id, state: { ...s, fertilized: true } }, backpack: spent.container };
 }
 
-export function harvestPlot(plot: Plot, backpack: Container, now: number): FarmResult {
+/** Extra rice when the farmer keeps ducks (v1.4): in the paddies they eat snails and weeds. */
+export const DUCK_RICE_BONUS = 1;
+
+export function harvestPlot(plot: Plot, backpack: Container, now: number, opts: { ducks?: boolean } = {}): FarmResult {
   const s = plot.state;
   if (s.kind !== 'planted') return { ok: false, error: 'invalid-state' };
   const crop = getCrop(s.cropId);
   if (!crop) return { ok: false, error: 'unknown-crop' };
   if (!isReady(plot, now)) return { ok: false, error: 'not-ready' };
-  const outcome = harvestOutcome(crop, { watered: isWatered(plot, now), fertilized: s.fertilized });
+  const base = harvestOutcome(crop, { watered: isWatered(plot, now), fertilized: s.fertilized });
+  const outcome = opts.ducks && crop.plotType === 'paddy' ? { ...base, produceQuantity: base.produceQuantity + DUCK_RICE_BONUS } : base;
   const stored = applyDeltas(backpack, [
     { itemId: outcome.produceItemId, delta: outcome.produceQuantity },
     { itemId: outcome.seedItemId, delta: outcome.seedQuantity },
@@ -151,6 +162,8 @@ export interface ActionContext {
   selectedSeedCropId: string | null;
   /** Waterings left in the farmer's watering can (see wateringCan.ts). */
   canWater: number;
+  /** Whether the farmer keeps ducks, which help in the paddies (v1.4). */
+  ducks?: boolean;
 }
 
 export function performAction(action: FarmAction, plot: Plot, ctx: ActionContext): FarmResult {
@@ -169,7 +182,7 @@ export function performAction(action: FarmAction, plot: Plot, ctx: ActionContext
     case 'fertilize':
       return fertilizePlot(plot, ctx.backpack, ctx.now);
     case 'harvest':
-      return harvestPlot(plot, ctx.backpack, ctx.now);
+      return harvestPlot(plot, ctx.backpack, ctx.now, { ducks: ctx.ducks ?? false });
   }
 }
 
@@ -218,14 +231,16 @@ function planFor(action: FarmAction, plot: Plot, ctx: ActionContext): ActionPlan
   const tool = ACTION_TOOL[action];
   switch (action) {
     case 'till':
-      return { action, tool, label: t('Till soil'), enabled: true };
+      return { action, tool, label: isPaddy(plot.id) ? t('Plough the paddy') : t('Till soil'), enabled: true };
     case 'plant': {
       const seed = chooseSeed(ctx.backpack, ctx.selectedSeedCropId, plot.id);
       if (!seed) {
         const slot = slotFor(plot.id);
         const reason = slot?.type === 'orchard'
           ? t('This is a tree slot. Plant a sapling here; the market sells saplings once you reach their level.')
-          : slot && slot.region !== 'tropical-lowland'
+          : slot?.type === 'paddy'
+            ? t('This is a rice paddy. Plant rice seedlings here; the market sells them.')
+            : slot && slot.region !== 'tropical-lowland'
             ? t('You have no seeds that grow in this region. Check the market.')
             : t('You’re out of seeds. The seed crate by the gate has free corn seeds.');
         return { action, tool, label: t('Plant'), enabled: false, reason };
@@ -284,7 +299,7 @@ export const FARM_ERROR_MESSAGES: Record<FarmError, string> = {
   'already-fertilized': 'This crop already has compost.',
   'not-ready': 'Not ready yet. It keeps growing even while you’re away.',
   'crop-ready': 'This crop is ready. Harvest it instead.',
-  'wrong-plot': 'That doesn’t grow here. Trees need tree slots, and each crop has its own region.',
+  'wrong-plot': 'That doesn’t grow here. Trees need tree slots, rice needs a paddy, and each crop has its own region.',
   'backpack-full': 'Your backpack is full. Make compost from spare harvest to free up space.',
   'can-empty': CAN_EMPTY_MESSAGE,
 };

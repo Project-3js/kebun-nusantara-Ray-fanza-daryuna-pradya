@@ -40,9 +40,9 @@ export interface BuildingDefinition {
 export const BUILDINGS: readonly BuildingDefinition[] = [
   {
     id: 'corn-mill',
-    name: 'Corn mill',
+    name: 'Mill',
     localName: 'Penggilingan',
-    description: 'A stone mill that grinds corn into flour and dried chili into powder.',
+    description: 'A stone mill that hulls unhulled rice into milled rice and grinds corn into flour and dried chili into powder.',
     buildCost: 0,
     levels: [
       { queueSlots: 2, storageItems: 6, upgradeCost: 100, speed: 1 },
@@ -65,6 +65,7 @@ export const BUILDINGS: readonly BuildingDefinition[] = [
 ];
 
 export const RECIPES: readonly RecipeDefinition[] = [
+  { id: 'rice-grain', buildingId: 'corn-mill', inputs: [{ itemId: 'rice', quantity: 5 }], output: { itemId: 'rice-grain', quantity: 3 }, durationSec: 90 },
   { id: 'corn-flour', buildingId: 'corn-mill', inputs: [{ itemId: 'corn', quantity: 3 }], output: { itemId: 'corn-flour', quantity: 1 }, durationSec: 60 },
   { id: 'chili-powder', buildingId: 'corn-mill', inputs: [{ itemId: 'chili', quantity: 3 }], output: { itemId: 'chili-powder', quantity: 1 }, durationSec: 80 },
   { id: 'sambal', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'chili', quantity: 2 }, { itemId: 'tomato', quantity: 2 }], output: { itemId: 'sambal', quantity: 1 }, durationSec: 120 },

@@ -3,7 +3,7 @@ import { AssetCache } from '../assets/AssetCache';
 import type { UiStore, ToastMessage, PromptView, PlotCardView, TutorialView } from '../app/uiStore';
 import { CameraRig } from '../camera/CameraRig';
 import { STAGE_LABELS, getCrop } from '../config/crops';
-import { AUTOSAVE_INTERVAL_MS, INTERACTION, PLAYER, plotLayout } from '../config/gameConfig';
+import { AUTOSAVE_INTERVAL_MS, INTERACTION, PLAYER, SAWAH_CENTRE, plotLayout, slotFor } from '../config/gameConfig';
 import { FERTILIZER_ITEM_ID, getItem } from '../config/items';
 import { GameClock } from '../core/clock';
 import {
@@ -40,7 +40,7 @@ import {
   type TutorialStep,
 } from '../tutorial/tutorial';
 import { World } from '../world/World';
-import { FACILITY_SITES, WELL, facilityFront, type FacilityId } from '../world/layout';
+import { FACILITY_SITES, SAWAH, WELL, facilityFront, type FacilityId } from '../world/layout';
 import { buyItem, sellItem } from '../economy/market';
 import { deliverOrder, discardOrder } from '../economy/orders';
 import { advanceAll, buildFacility, collectProducts, queueRecipe, upgradeFacility } from '../economy/production';
@@ -65,7 +65,7 @@ import { totalItems } from '../inventory/inventory';
 import { exportSaveText, parseSaveText, type ImportResult } from '../persistence/transfer';
 import { AmbienceEngine } from '../audio/AmbienceEngine';
 import { ambienceMix, clockLabel, dayPhase, daylight, nextWeatherChange, timeOfDay, weatherAt } from '../environment/environment';
-import { buyAnimal, collectAnimalProducts, feedAnimals, upgradeHouse } from '../livestock/animals';
+import { buyAnimal, collectAnimalProducts, duckCount, feedAnimals, keepsDucks, upgradeHouse } from '../livestock/animals';
 import { RainEffect } from '../rendering/RainEffect';
 import { AdaptiveResolution } from '../rendering/adaptiveResolution';
 import { getStructure } from '../config/structures';
@@ -76,7 +76,7 @@ import { LIGHT_BUDGET } from '../world/torchLights';
 import { mark, rememberedLanguage, setLanguage, t } from '../i18n/i18n';
 import { buildMenuView, structureView } from './buildView';
 import { upgradeBackpack } from '../economy/warehouse';
-import { wateredByRain } from '../farming/farming';
+import { isWatered, wateredByRain } from '../farming/farming';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES, getNatureTree, getWeedPatch } from '../config/nature';
 import { clearWeed, weedObstacles, weedStatus } from '../nature/weeds';
 import { advanceSimulation } from './simulation';
@@ -170,6 +170,8 @@ export class Game implements GameCommands {
   private readonly saves: SaveManager;
   private readonly clock = new GameClock();
   private renderer!: GameRenderer;
+  private floodedPaddies: Array<{ x: number; z: number; y: number }> = [];
+  private paddyDucks = 0;
   /** The place in the farm the tutorial's glowing ring points at, if any ('farmer': follow him). */
   private tutorialPoint: THREE.Vector3 | 'farmer' | null = null;
   private world!: World;
@@ -469,8 +471,12 @@ export class Game implements GameCommands {
     if (this.plotSyncTimer <= 0) {
       this.plotSyncTimer = 0.25;
       const plots = this.state?.plots ?? this.loadedState?.state.plots;
-      if (plots) this.plots.sync(plots, now);
+      if (plots) {
+        this.plots.sync(plots, now);
+        this.refreshSawah(plots, now);
+      }
     }
+    this.world.sawah.update(this.elapsed, this.paddyDucks, this.floodedPaddies);
     if ((this.mode === 'playing' || this.mode === 'paused') && this.state) {
       this.economyTimer -= dt;
       if (this.economyTimer <= 0) {
@@ -631,9 +637,23 @@ export class Game implements GameCommands {
     this.publishHud(this.clock.now());
   }
 
+  /** Which paddies stand under water (for the ducks) and how many ducks the farmer keeps. */
+  private refreshSawah(plots: readonly Plot[], now: number): void {
+    const flooded: Array<{ x: number; z: number; y: number }> = [];
+    for (const p of plots) {
+      const slot = slotFor(p.id);
+      if (slot?.type !== 'paddy') continue;
+      const wet = p.state.kind === 'tilled' || (p.state.kind === 'planted' && !isReady(p, now) && isWatered(p, now));
+      if (wet) flooded.push({ x: slot.x, z: slot.z, y: this.world.heightAt(slot.x, slot.z) + 0.06 });
+    }
+    this.floodedPaddies = flooded;
+    const state = this.state ?? this.loadedState?.state;
+    this.paddyDucks = state ? duckCount(state) : 0;
+  }
+
   private actionContext(now: number): ActionContext {
     const s = this.state!;
-    return { now, backpack: s.backpack, selectedSeedCropId: s.selectedSeedCropId, canWater: s.wateringCan.water };
+    return { now, backpack: s.backpack, selectedSeedCropId: s.selectedSeedCropId, canWater: s.wateringCan.water, ducks: keepsDucks(s) };
   }
 
   private interactPlot(plotId: string): void {
@@ -672,7 +692,10 @@ export class Game implements GameCommands {
     s.stats[STAT_KEY[plan.action]] += 1;
     this.player.setTool(TOOL_VISUAL[plan.tool ?? 'auto']);
     this.player.playAction(ACTION_ANIMATION[plan.action]);
-    const event = TUTORIAL_EVENT[plan.action];
+    // In a paddy, planting is the rice step of the tutorial; ploughing it does not count as
+    // tilling the field (that step teaches the field).
+    const paddy = slotFor(plotId)?.type === 'paddy';
+    const event = paddy ? (plan.action === 'plant' ? 'paddy' : plan.action === 'till' ? undefined : TUTORIAL_EVENT[plan.action]) : TUTORIAL_EVENT[plan.action];
     if (event) this.tutorialEvent(event);
     const cropId = plot.state.kind === 'planted' ? plot.state.cropId : result.plot.state.kind === 'planted' ? result.plot.state.cropId : '';
     const gameEvent: GameEvent =
@@ -754,12 +777,15 @@ export class Game implements GameCommands {
         // Followed live in tutorialAnchor: the HUD only refreshes a few times a second.
         this.tutorialPoint = 'farmer';
         return { kind: 'world' };
-      case 'plot': {
+      case 'plot':
+      case 'paddy': {
         const id = this.tutorialGuidePlot(now);
         const target = id ? this.interaction.get(id) : undefined;
         if (target) return world(target.x, this.world.heightAt(target.x, target.z) + 0.3, target.z);
         return this.interaction.get(this.interaction.focusedId)?.kind === 'plot' ? { kind: 'hud', key: 'action' } : null;
       }
+      case 'sawah':
+        return world(SAWAH_CENTRE.x, SAWAH.upper + 0.8, SAWAH_CENTRE.z);
       case 'barn':
       case 'market': {
         if (this.interaction.focusedId === spot) return { kind: 'hud', key: 'action' };
@@ -823,6 +849,10 @@ export class Game implements GameCommands {
       this.plots.setGuidePoint({ x: WELL.x, y: 3.4, z: WELL.z });
       return;
     }
+    if (step?.event === 'sawah') {
+      this.plots.setGuidePoint({ x: SAWAH_CENTRE.x, y: SAWAH.upper + 2.4, z: SAWAH_CENTRE.z });
+      return;
+    }
     this.plots.setGuide(this.tutorialGuidePlot(now));
   }
 
@@ -836,13 +866,17 @@ export class Game implements GameCommands {
       planted: (p) => p.state.kind === 'tilled',
       watered: (p) => p.state.kind === 'planted' && p.state.wateredAt === null && !isReady(p, now),
       harvested: (p) => isReady(p, now),
+      paddy: (p) => p.state.kind === 'wild' || p.state.kind === 'tilled',
     };
     const match = want[step.event];
     if (!match) return null;
+    // The field steps point at field plots, the rice step at a paddy.
+    const type = step.event === 'paddy' ? 'paddy' : step.event === 'harvested' ? null : 'field';
     let best: string | null = null;
     let bestD = Infinity;
     for (const p of s.plots) {
       if (!match(p)) continue;
+      if (type && slotFor(p.id)?.type !== type) continue;
       const t = this.interaction.get(p.id);
       if (!t) continue;
       const d = Math.hypot(t.x - this.player.position.x, t.z - this.player.position.z);

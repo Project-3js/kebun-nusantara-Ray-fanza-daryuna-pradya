@@ -52,12 +52,45 @@ function tilledGeometry(): THREE.BufferGeometry {
   return mergeParts(parts);
 }
 
+/** A fallow paddy (v1.4): grass and weeds with puddles left from the last flooding. */
+function paddyWildGeometry(): THREE.BufferGeometry {
+  const rng = createRng(305);
+  const parts: THREE.BufferGeometry[] = [paint(new THREE.BoxGeometry(SIZE, 0.08, SIZE), '#7d9a4a', { position: [0, -0.02, 0] }, 0.08, rng)];
+  for (let i = 0; i < 16; i++) {
+    const x = (rng() - 0.5) * (SIZE - 0.3);
+    const z = (rng() - 0.5) * (SIZE - 0.3);
+    parts.push(paint(new THREE.ConeGeometry(0.05, 0.24 + rng() * 0.2, 3), rng() > 0.4 ? '#6a9a3e' : '#9ab850', { position: [x, 0.14, z], rotation: [(rng() - 0.5) * 0.4, 0, (rng() - 0.5) * 0.4] }, 0.1, rng));
+  }
+  for (let i = 0; i < 3; i++) parts.push(paint(new THREE.CylinderGeometry(0.22 + rng() * 0.12, 0.22, 0.02, 7), '#5f9fb8', { position: [(rng() - 0.5) * 1.2, 0.035, (rng() - 0.5) * 1.2] }));
+  return mergeParts(parts);
+}
+
+/** A ploughed paddy: soft dark mud, under water while flooded. */
+function paddyMudGeometry(): THREE.BufferGeometry {
+  const rng = createRng(306);
+  const parts: THREE.BufferGeometry[] = [paint(new THREE.BoxGeometry(SIZE, 0.08, SIZE), '#4f3420', { position: [0, -0.02, 0] }, 0.06, rng)];
+  for (let i = 0; i < 4; i++) parts.push(paint(new THREE.BoxGeometry(SIZE - 0.2, 0.03, 0.12), '#5d3e26', { position: [0, 0.03, -0.69 + i * 0.46] }, 0.06, rng));
+  return mergeParts(parts);
+}
+
+/** Drained before the harvest, as farmers do: the mud dries lighter and cracks. */
+function paddyDryGeometry(): THREE.BufferGeometry {
+  const rng = createRng(307);
+  const parts: THREE.BufferGeometry[] = [paint(new THREE.BoxGeometry(SIZE, 0.08, SIZE), '#8a6a44', { position: [0, -0.02, 0] }, 0.06, rng)];
+  for (let i = 0; i < 6; i++) {
+    parts.push(paint(new THREE.BoxGeometry(0.5 + rng() * 0.6, 0.012, 0.03), '#5a4028', { position: [(rng() - 0.5) * 1.4, 0.026, (rng() - 0.5) * 1.4], rotation: [0, rng() * Math.PI, 0] }));
+  }
+  return mergeParts(parts);
+}
+
 interface PlotView {
   slot: PlotSlot;
   group: THREE.Group;
   soil: THREE.Mesh;
   crop: THREE.Mesh;
   sparkle: THREE.Mesh;
+  /** The standing water of a paddy (v1.4); absent for other plots. */
+  water: THREE.Mesh | null;
   key: string;
   phase: number;
 }
@@ -71,9 +104,14 @@ export class PlotRenderer {
   private readonly mats: Record<'dry' | 'wet', THREE.MeshStandardMaterial>;
 
   private readonly cache: AssetCache;
+  private readonly paddyWater: THREE.BufferGeometry;
+  private readonly waterMat: THREE.MeshStandardMaterial;
 
   constructor(cache: AssetCache, slots: PlotSlot[], heightAt: (x: number, z: number) => number = () => 0) {
     this.cache = cache;
+    this.paddyWater = cache.geometry('plot:paddy-water', () => new THREE.PlaneGeometry(SIZE - 0.04, SIZE - 0.04).rotateX(-Math.PI / 2));
+    // Muddy water reflecting the sky: lighter and greener than the pond.
+    this.waterMat = cache.material('paddy-water', () => new THREE.MeshStandardMaterial({ color: '#7fb3b8', roughness: 0.2, metalness: 0.05, transparent: true, opacity: 0.62, depthWrite: false }));
     this.group.name = 'field';
     this.mats = {
       dry: cache.material('soil-dry', () => new THREE.MeshStandardMaterial({ color: '#8a5a32', vertexColors: true, flatShading: true, roughness: 1 })),
@@ -93,8 +131,17 @@ export class PlotRenderer {
       const sparkle = new THREE.Mesh(cache.geometry('marker:sparkle', sparkleGeometry), sparkleMat);
       sparkle.visible = false;
       group.add(soil, crop, sparkle);
+      let water: THREE.Mesh | null = null;
+      if (slot.type === 'paddy') {
+        water = new THREE.Mesh(this.paddyWater, this.waterMat);
+        water.position.y = 0.06;
+        water.visible = false;
+        water.renderOrder = 1;
+        water.userData.targetId = slot.id;
+        group.add(water);
+      }
       this.group.add(group);
-      this.views.push({ slot, group, soil, crop, sparkle, key: '', phase: i * 0.7 });
+      this.views.push({ slot, group, soil, crop, sparkle, water, key: '', phase: i * 0.7 });
     });
 
     const ringGeo = cache.geometry('plot:focus', () => {
@@ -117,15 +164,17 @@ export class PlotRenderer {
   }
 
   private wildGeometry(slot: PlotSlot): THREE.BufferGeometry {
+    if (slot.type === 'paddy') return this.cache.geometry('plot:paddy-wild', paddyWildGeometry);
     return slot.type === 'orchard' ? this.cache.geometry('plot:tree-wild', treeWildGeometry) : this.cache.geometry('plot:wild', wildPatchGeometry);
   }
 
   private tilledGeometry(slot: PlotSlot): THREE.BufferGeometry {
+    if (slot.type === 'paddy') return this.cache.geometry('plot:paddy-mud', paddyMudGeometry);
     return slot.type === 'orchard' ? this.cache.geometry('plot:tree-tilled', treeTilledGeometry) : this.cache.geometry('plot:tilled', tilledGeometry);
   }
 
   get pickables(): THREE.Object3D[] {
-    return this.views.flatMap((v) => [v.soil, v.crop]);
+    return this.views.flatMap((v) => (v.water ? [v.soil, v.crop, v.water] : [v.soil, v.crop]));
   }
 
   private visualKey(plot: Plot, now: number): { key: string; stage: GrowthStage | null } {
@@ -146,6 +195,10 @@ export class PlotRenderer {
       if (key === view.key) return;
       view.key = key;
       const s = plot.state;
+      if (view.water) {
+        // A paddy is flooded from ploughing until the rice ripens, then drained for the harvest.
+        view.water.visible = s.kind === 'tilled' || (s.kind === 'planted' && stage !== 'ready' && isWatered(plot, now));
+      }
       if (s.kind === 'wild') {
         view.soil.geometry = this.wildGeometry(view.slot);
         view.soil.material = this.cache.lowPoly;
@@ -153,8 +206,13 @@ export class PlotRenderer {
         view.sparkle.visible = false;
         return;
       }
-      view.soil.geometry = this.tilledGeometry(view.slot);
-      view.soil.material = s.kind === 'planted' && isWatered(plot, now) ? this.mats.wet : this.mats.dry;
+      if (view.slot.type === 'paddy') {
+        view.soil.geometry = stage === 'ready' || (s.kind === 'planted' && !isWatered(plot, now)) ? this.cache.geometry('plot:paddy-dry', paddyDryGeometry) : this.tilledGeometry(view.slot);
+        view.soil.material = this.cache.lowPoly;
+      } else {
+        view.soil.geometry = this.tilledGeometry(view.slot);
+        view.soil.material = s.kind === 'planted' && isWatered(plot, now) ? this.mats.wet : this.mats.dry;
+      }
       if (s.kind !== 'planted' || !stage) {
         view.crop.visible = false;
         view.sparkle.visible = false;
@@ -162,7 +220,7 @@ export class PlotRenderer {
       }
       const crop = getCrop(s.cropId)!;
       view.crop.geometry = this.cache.geometry(`crop:${crop.id}:${stage}`, () => buildCropGeometry(crop, stage));
-      view.crop.position.y = 0.1;
+      view.crop.position.y = view.slot.type === 'paddy' ? 0.02 : 0.1;
       view.crop.visible = true;
       view.sparkle.visible = stage === 'ready';
       const top = crop.visual.archetype === 'tree' ? crop.visual.height * 1.05 + 0.4 : crop.visual.height + 0.5;

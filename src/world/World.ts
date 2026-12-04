@@ -7,6 +7,7 @@ import { COMPOST_BIN_POS, SEED_CRATE_POS, WELL } from './layout';
 import type { WellBucket } from './well';
 import { NpcManager } from './npcs';
 import { buildRegionProps, type RegionPropSet } from './regionProps';
+import { Sawah } from './sawah';
 import { buildStructures } from './structures';
 import { Farmhouse, farmhouseColliders, farmhouseFloorAt } from './farmhouse';
 import { capingGeometry } from '../player/characterModel';
@@ -35,6 +36,8 @@ export class World {
   readonly facilities: FacilitySet;
   readonly regionProps: RegionPropSet;
   readonly npcs: NpcManager;
+  /** The rice paddies' terraces, dikes, pipe and ducks (v1.4). */
+  readonly sawah: Sawah;
   private readonly vegetation: VegetationSet;
   private readonly water: THREE.Mesh;
   private readonly staticColliders: Collider[];
@@ -53,7 +56,8 @@ export class World {
     this.vegetation = buildVegetation(cache, foliageDensity);
     this.npcs = new NpcManager(cache, terrainHeight);
     this.farmhouse = new Farmhouse(cache, capingGeometry);
-    this.root.add(terrain, this.water, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group);
+    this.sawah = new Sawah(cache);
+    this.root.add(terrain, this.water, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group, this.sawah.group);
     this.staticColliders = [...structures.colliders, ...farmhouseColliders(), ...this.facilities.colliders, ...this.vegetation.colliders];
     this.gateColliders = [...this.regionProps.gateColliders.values()];
     this.active = [...this.staticColliders, ...this.gateColliders];

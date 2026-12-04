@@ -47,7 +47,8 @@ describe('economy persistence (IndexedDB)', () => {
     if (loaded.status !== 'ok') throw new Error(`load failed: ${JSON.stringify(loaded)}`);
     const s = loaded.state;
     expect(s.coins).toBe(STARTING_COINS);
-    expect(s.backpack.stacks).toEqual([{ itemId: 'corn', quantity: 7 }, { itemId: 'seed-corn', quantity: 4 }, { itemId: 'fertilizer', quantity: 2 }]);
+    // v1.4 adds four rice seedlings for the new paddies.
+    expect(s.backpack.stacks).toEqual([{ itemId: 'corn', quantity: 7 }, { itemId: 'seed-corn', quantity: 4 }, { itemId: 'fertilizer', quantity: 2 }, { itemId: 'seed-rice', quantity: 4 }]);
     expect(s.plots[0]!.state).toEqual({ kind: 'planted', cropId: 'corn', plantedAt: T0, wateredAt: T0 + 1, fertilized: false });
     expect(s.plots[1]!.state).toEqual({ kind: 'tilled' });
     expect(s.player).toEqual({ x: 1, z: 2, facing: 0.5 });

@@ -5,6 +5,7 @@ import { workerSlots } from '../config/progression';
 import { getRecipe } from '../config/production';
 import { MAX_CATCH_UP_ROUNDS, WORKER_KINDS, WORKER_LEVELS, WORKER_NAMES, KEEP_OPTIONS, type WorkerKind } from '../config/workers';
 import { harvestPlot, isReady, plantPlot, waterPlot } from '../farming/farming';
+import { keepsDucks } from '../livestock/animals';
 import { countItem, summarize } from '../inventory/inventory';
 import { applyToState, type EconomyResult } from '../economy/ledgerState';
 import { sellItem } from '../economy/market';
@@ -115,7 +116,7 @@ function fieldRound(state: GameState, w: WorkerState, t: number, report: WorkRep
     if (budget <= 0) break;
     if (!isReady(plot, t) || plot.state.kind !== 'planted') continue;
     const cropId = plot.state.cropId;
-    const harvested = harvestPlot(plot, s.warehouse.storage, t);
+    const harvested = harvestPlot(plot, s.warehouse.storage, t, { ducks: keepsDucks(s) });
     if (!harvested.ok) return s; // barn full: pause until there is room
     let nextPlot = harvested.plot;
     let barn = harvested.backpack;

@@ -1,6 +1,6 @@
 import type { RegionId } from '../config/crops';
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
-import { plotLayout } from '../config/gameConfig';
+import { SAWAH_CENTRE, plotLayout } from '../config/gameConfig';
 import { NPCS } from '../config/npcs';
 import { getStructure, STRUCTURES, type StructureDefinition } from '../config/structures';
 import { REGION_AREAS, distanceToSegment, regionAt } from '../config/worldMap';
@@ -10,7 +10,7 @@ import { planTake, type LedgerOp } from '../inventory/ledger';
 import { getItem } from '../config/items';
 import type { GameState, PlacedStructure } from '../game/state';
 import { playerLevel } from '../progression/progression';
-import { COMPOST_BIN_POS, FACILITY_SITES, FENCE, HOUSE, POND, SEED_CRATE_POS, WELL } from '../world/layout';
+import { COMPOST_BIN_POS, FACILITY_SITES, FENCE, HOUSE, POND, SAWAH, SEED_CRATE_POS, WELL } from '../world/layout';
 import { terrainHeight } from '../world/terrain';
 import { constrainToWorld } from '../world/walkable';
 import { t } from '../i18n/i18n';
@@ -56,6 +56,11 @@ function fixedBlockers(): { rects: Rect[]; circles: Array<{ x: number; z: number
   const rects: Rect[] = [
     { minX: FENCE.minX - 0.6, maxX: FENCE.maxX + 0.6, minZ: FENCE.minZ - 0.6, maxZ: FENCE.maxZ + 0.6 },
     { minX: HOUSE.x - HOUSE.width / 2 - 0.8, maxX: HOUSE.x + HOUSE.width / 2 + 0.8, minZ: HOUSE.z - HOUSE.depth / 2 - 0.8, maxZ: HOUSE.z + HOUSE.depth / 2 + 3 },
+    // v1.4: the paddy terraces and the bamboo pipe north of them. Like the embung below, they
+    // stay inside the ground the old pond kept free, so no building placed before v1.4 is in
+    // the way (saved buildings are checked again when a farm loads).
+    { minX: SAWAH.minX, maxX: SAWAH.maxX, minZ: SAWAH.minZ, maxZ: SAWAH.maxZ },
+    { minX: SAWAH_CENTRE.x - 0.5, maxX: SAWAH_CENTRE.x + 0.5, minZ: SAWAH.minZ - 2.1, maxZ: SAWAH.minZ },
   ];
   for (const s of Object.values(FACILITY_SITES)) {
     const r = Math.max(s.width, s.depth) / 2 + 1.2;
@@ -65,7 +70,7 @@ function fixedBlockers(): { rects: Rect[]; circles: Array<{ x: number; z: number
     { x: WELL.x, z: WELL.z, r: 2 },
     { x: SEED_CRATE_POS.x, z: SEED_CRATE_POS.z, r: 1.6 },
     { x: COMPOST_BIN_POS.x, z: COMPOST_BIN_POS.z, r: 1.6 },
-    { x: POND.x, z: POND.z, r: POND.radius + 1.5 },
+    { x: POND.x, z: POND.z, r: POND.radius + 0.5 },
     ...plotLayout().map((p) => ({ x: p.x, z: p.z, r: 2 })),
     ...NPCS.map((n) => ({ x: n.home.x, z: n.home.z, r: 1.5 })),
     ...DISCOVERIES.map((d) => ({ x: d.x, z: d.z, r: 2.5 })),

@@ -1,6 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { beforeV14 } from './v14Changes';
 import { SaveManager } from '../../src/persistence/SaveManager';
 import { SCHEMA_VERSION, type SaveRecord } from '../../src/persistence/schema';
 import { acknowledgeTutorialStep, currentTutorialStep } from '../../src/tutorial/tutorial';
@@ -20,14 +21,15 @@ async function load(record: SaveRecord, db: string) {
   return { m, state: loaded.state };
 }
 
-describe('v1.2 → v1.3 (schema 8: the guided tutorial)', () => {
+describe('v1.2 → v1.3 → v1.4 (schemas 8 and 9: the guided tutorial, the paddies)', () => {
   it('loads a real v1.2 save mid-tutorial: everything kept, the tutorial carries on where it was', async () => {
     expect([V12.schemaVersion, V12.appVersion]).toEqual([7, '1.2.0']);
     const old = V12.data as Record<string, unknown> & { tutorial: { stepIndex: number; seen: string[] } };
     expect(old.tutorial).toMatchObject({ status: 'active', stepIndex: 4 });
     const { m, state } = await load(V12, 'v12');
-    // Every field but the tutorial's step number is exactly as saved.
-    for (const key of Object.keys(old)) if (key !== 'tutorial') expect((state as unknown as Record<string, unknown>)[key], key).toEqual(old[key]);
+    // Every field but the tutorial's step number (and v1.4's paddies and seedlings) is exactly as saved.
+    const kept = beforeV14(state, (old.plots as unknown[]).length);
+    for (const key of Object.keys(old)) if (key !== 'tutorial') expect(kept[key], key).toEqual(old[key]);
     expect(Object.keys(state).sort()).toEqual(Object.keys(old).sort());
     expect(state.tutorial.status).toBe('active');
     expect(state.tutorial.seen).toEqual(old.tutorial.seen);

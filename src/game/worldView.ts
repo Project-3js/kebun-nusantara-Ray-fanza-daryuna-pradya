@@ -167,7 +167,7 @@ export function workersView(state: GameState, now: number): PanelView {
   const max = maxWorkers(state);
   const assignmentLabel = (kind: string, value: string): string => {
     if (kind === 'field') return t(getRegion(value as RegionId)?.name ?? value);
-    if (kind === 'production') return value === 'corn-mill' ? t('Corn mill') : value === 'sambal-kitchen' ? t('Sambal kitchen') : value;
+    if (kind === 'production') return value === 'corn-mill' ? t('Mill') : value === 'sambal-kitchen' ? t('Sambal kitchen') : value;
     return t('Barn');
   };
   const workers: WorkerView[] = state.workers.list.map((w) => {

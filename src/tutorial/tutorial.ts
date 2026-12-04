@@ -16,6 +16,8 @@ export type TutorialEvent =
   | 'watered'
   | 'well'
   | 'status'
+  | 'sawah'
+  | 'paddy'
   | 'harvested'
   | 'backpack'
   | 'stored'
@@ -27,8 +29,8 @@ export type TutorialEvent =
 /**
  * What the ring points at. Buttons on the screen: the joystick, the side of the screen that
  * turns the camera, the action button (or prompt), the tools, the top-left status pills and
- * the top-right buttons. Places in the farm: the farmer, the plot to work on, the barn, the
- * market and the well. A place becomes the action button once the farmer is standing at it.
+ * the top-right buttons. Places in the farm: the farmer, the plot to work on, the rice
+ * paddies (v1.4) and a paddy to plant, the barn, the market and the well. A place becomes the action button once the farmer is standing at it.
  */
 export type TutorialSpot =
   | 'joystick'
@@ -42,6 +44,8 @@ export type TutorialSpot =
   | 'pause'
   | 'farmer'
   | 'plot'
+  | 'sawah'
+  | 'paddy'
   | 'barn'
   | 'market'
   | 'well';
@@ -143,6 +147,24 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     touch: 'Your level and XP, the region you are in, your coins, and the time and weather. A day lasts 24 minutes, and crops keep growing while the game is closed.',
   },
   {
+    id: 'sawah',
+    event: 'sawah',
+    kind: 'info',
+    target: both('sawah'),
+    title: 'The rice paddies',
+    desktop: 'These terraced paddies are for rice. A bamboo pipe keeps them flooded. Rice is harvested as gabah, and the mill turns gabah into beras.',
+    touch: 'These terraced paddies are for rice. A bamboo pipe keeps them flooded. Rice is harvested as gabah, and the mill turns gabah into beras.',
+  },
+  {
+    id: 'paddy',
+    event: 'paddy',
+    kind: 'action',
+    target: both('paddy'),
+    title: 'Plant rice',
+    desktop: 'Walk into a paddy and press E to plough it, then press E again to plant the rice seedlings from your backpack. Rice takes about 7 minutes.',
+    touch: 'Walk into a paddy and tap the action button to plough it, then tap it again to plant the rice seedlings from your backpack. Rice takes about 7 minutes.',
+  },
+  {
     id: 'harvest',
     event: 'harvested',
     kind: 'action',
@@ -208,14 +230,22 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
 ];
 
 /**
+ * Where a farm that was in the middle of the v1.3 tutorial (sixteen steps) carries on in this
+ * one (schema 8 → 9): the rice steps come after the status bar, so the steps after it move two
+ * places on. A farm that was about to harvest is shown the rice steps first. The last entry
+ * is "finished".
+ */
+export const V13_STEP_TO_V14: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, TUTORIAL_STEPS.length];
+
+/**
  * Where a farm that was in the middle of the v1.2 tutorial (ten action steps: moved, camera,
  * tilled, planted, watered, harvested, backpack, stored, sold, journal) carries on in this one,
  * for saves made before v1.3 (schema 7 → 8). Each v1.2 step maps to the step right after the
  * one before it, so the new explanations in between (tools, the well, the status bar) are not
  * skipped; steps whose activity the save has already seen are passed over as usual. The last
- * entry is "finished".
+ * entry is "finished". These are v1.3 step numbers; schema 9 then moves them on (V13_STEP_TO_V14).
  */
-export const V12_STEP_TO_V13: readonly number[] = [0, 2, 3, 4, 5, 7, 10, 11, 12, 13, TUTORIAL_STEPS.length];
+export const V12_STEP_TO_V13: readonly number[] = [0, 2, 3, 4, 5, 7, 10, 11, 12, 13, 16];
 
 export interface TutorialState {
   status: 'active' | 'completed' | 'skipped';

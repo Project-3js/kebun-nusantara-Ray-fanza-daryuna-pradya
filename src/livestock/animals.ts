@@ -18,6 +18,15 @@ export function animalOf(s: PlacedStructure): AnimalDefinition | undefined {
   return kind ? getAnimal(kind) : undefined;
 }
 
+/** How many ducks the farmer keeps, in all duck pens (v1.4: they help in the paddies). */
+export function duckCount(state: GameState): number {
+  return state.structures.reduce((n, s) => n + (animalOf(s)?.kind === 'duck' ? (s.house?.animals.length ?? 0) : 0), 0);
+}
+
+export function keepsDucks(state: GameState): boolean {
+  return duckCount(state) > 0;
+}
+
 export function houseLevel(s: PlacedStructure) {
   const levels = getStructure(s.kind)?.levels ?? [];
   return levels[Math.min(levels.length, Math.max(1, s.house?.level ?? 1)) - 1]!;

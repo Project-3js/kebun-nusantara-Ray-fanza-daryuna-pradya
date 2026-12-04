@@ -126,7 +126,7 @@ const FACILITY_TITLES: Record<FacilityId, string> = {
   barn: mark('Barn (lumbung)'),
   market: mark('Market stall'),
   'order-board': mark('Order board'),
-  'corn-mill': mark('Corn mill'),
+  'corn-mill': mark('Mill'),
   'sambal-kitchen': mark('Sambal kitchen'),
   'worker-hut': mark('Worker hut'),
 };
@@ -140,7 +140,7 @@ export function facilityPrompt(state: GameState, id: FacilityId): PromptView {
     case 'order-board':
       return { label: t('Read the orders'), tool: null, enabled: true };
     case 'corn-mill':
-      return { label: t('Use the corn mill'), tool: null, enabled: true };
+      return { label: t('Use the mill'), tool: null, enabled: true };
     case 'sambal-kitchen':
       return getBuildingState(state, id)?.owned ? { label: t('Use the sambal kitchen'), tool: null, enabled: true } : { label: t('Look at the building site'), tool: null, enabled: true };
     case 'worker-hut':

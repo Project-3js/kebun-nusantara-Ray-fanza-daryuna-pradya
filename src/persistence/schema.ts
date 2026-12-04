@@ -2,8 +2,8 @@ import { getCrop } from '../config/crops';
 import { isLanguage } from '../i18n/i18n';
 import { plotLayout } from '../config/gameConfig';
 import { TOOLS, type Plot, type PlotState, type ToolId } from '../farming/farming';
-import { validateContainer, type Container } from '../inventory/inventory';
-import { TUTORIAL_STEPS, V12_STEP_TO_V13, type TutorialEvent, type TutorialState } from '../tutorial/tutorial';
+import { applyDeltas, validateContainer, type Container } from '../inventory/inventory';
+import { TUTORIAL_STEPS, V12_STEP_TO_V13, V13_STEP_TO_V14, type TutorialEvent, type TutorialState } from '../tutorial/tutorial';
 import { ORDERS, STARTING_COINS, WAREHOUSE_LEVELS } from '../config/economy';
 import { getItem } from '../config/items';
 import { BUILDINGS, getRecipe } from '../config/production';
@@ -25,7 +25,10 @@ import { fullCan, isValidCan } from '../farming/wateringCan';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
+
+/** Rice seedlings every farm gets with the paddies (v1.4), to try them straight away. */
+export const PADDY_GIFT = { itemId: 'seed-rice', quantity: 4 } as const;
 
 export type SaveSlot = 'main' | 'backup';
 
@@ -116,7 +119,42 @@ export const MIGRATIONS: MigrationTable = {
     const mapped = V12_STEP_TO_V13[tut.stepIndex as number];
     return mapped === undefined ? d : { ...d, tutorial: { ...tut, stepIndex: mapped } };
   },
+  /**
+   * v8 → v9 (v1.4): the rice paddies. Adds the six paddies (fallow) after the existing plots,
+   * moves the tutorial step past the two new rice steps (V13_STEP_TO_V14), and gives four
+   * rice seedlings: into the backpack, or the barn if the backpack is full, or not at all if
+   * both are full. Nothing else changes; seasons and market prices are worked out from time.
+   */
+  8: (d) => {
+    const plots = Array.isArray(d.plots) ? d.plots : [];
+    const extra = plotLayout().slice(plots.length).map((slot) => ({ id: slot.id, state: { kind: 'wild' } }));
+    let out: Record<string, unknown> = { ...d, plots: [...plots, ...extra] };
+    const tut = d.tutorial;
+    if (isRecord(tut) && Number.isInteger(tut.stepIndex)) {
+      const mapped = V13_STEP_TO_V14[tut.stepIndex as number];
+      if (mapped !== undefined) out = { ...out, tutorial: { ...tut, stepIndex: mapped } };
+    }
+    const gift = [{ itemId: PADDY_GIFT.itemId, delta: PADDY_GIFT.quantity }];
+    const pack = containerOrNull(d.backpack);
+    const backpack = pack ? applyDeltas(pack, gift) : null;
+    if (backpack?.ok) return { ...out, backpack: backpack.container };
+    const warehouse = d.warehouse;
+    const storage = isRecord(warehouse) ? containerOrNull(warehouse.storage) : null;
+    if (isRecord(warehouse) && storage) {
+      const barn = applyDeltas(storage, gift);
+      if (barn.ok) return { ...out, warehouse: { ...warehouse, storage: barn.container } };
+    }
+    return out;
+  },
 };
+
+/** A container from saved data, if it is a sound one (the full check comes after migrating). */
+function containerOrNull(value: unknown): Container | null {
+  if (!isRecord(value) || !Number.isInteger(value.capacity) || !Array.isArray(value.stacks)) return null;
+  if (!value.stacks.every((s) => isRecord(s) && typeof s.itemId === 'string' && Number.isInteger(s.quantity))) return null;
+  const c = value as unknown as Container;
+  return validateContainer(c).length === 0 ? c : null;
+}
 
 /** FNV-1a 32-bit hash, used to detect damaged save payloads. */
 export function checksum(text: string): string {
