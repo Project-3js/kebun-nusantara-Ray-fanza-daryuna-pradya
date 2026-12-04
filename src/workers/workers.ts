@@ -171,7 +171,6 @@ function productionRound(state: GameState, w: WorkerState, t: number, report: Wo
 }
 
 function warehouseRound(state: GameState, w: WorkerState, t: number, report: WorkReport): GameState {
-  void t;
   let s = state;
   let budget = workerLevel(w).capacity * 10;
   for (const stack of summarize(s.warehouse.storage)) {
@@ -182,7 +181,8 @@ function warehouseRound(state: GameState, w: WorkerState, t: number, report: Wor
     if (surplus <= 0) continue;
     const qty = Math.min(surplus, budget);
     const before = s.coins;
-    const sold = sellItem(s, stack.itemId, qty, ['warehouse']);
+    // At the price of the day the round falls on, also during an offline catch-up.
+    const sold = sellItem(s, stack.itemId, qty, t, ['warehouse']);
     if (!sold.ok) continue;
     s = sold.state;
     report.sold += qty;

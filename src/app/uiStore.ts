@@ -66,7 +66,13 @@ export interface ItemView {
 
 export interface SellRow {
   item: ItemView;
+  /** Today's price (v1.4), and the usual one it moves around. */
   price: number;
+  usual: number;
+  /** The day's most wanted item. */
+  hot: boolean;
+  /** A harvest in its season is plentiful (cheaper); out of season it is scarce (dearer). */
+  supply: 'plentiful' | 'scarce' | null;
   inBackpack: number;
   inWarehouse: number;
 }
@@ -174,7 +180,7 @@ export type PanelView =
       warehouseUsed: number;
       warehouseCapacity: number;
     }
-  | { kind: 'market'; sell: SellRow[]; shop: ShopRow[] }
+  | { kind: 'market'; sell: SellRow[]; shop: ShopRow[]; hot: { item: ItemView; price: number } | null }
   | { kind: 'orders'; orders: OrderView[]; nextOrderInMs: number | null }
   | {
       kind: 'building';

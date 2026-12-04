@@ -46,6 +46,24 @@ function Price({ amount }: { amount: number }): ReactElement {
   );
 }
 
+/** Today's price, with an arrow and the usual price when it differs (v1.4). */
+function TodayPrice({ price, usual }: { price: number; usual: number }): ReactElement {
+  const t = useT();
+  const trend = price > usual ? 'up' : price < usual ? 'down' : null;
+  return (
+    <span className="today-price" aria-label={trend ? t('{price} each today, usually {usual}', { price, usual }) : t('{price} each', { price })}>
+      <Price amount={price} />
+      {trend && (
+        <svg className={`trend trend--${trend}`} width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d={trend === 'up' ? 'M5 1.5 9 7.5H1z' : 'M5 8.5 1 2.5h8z'} fill="currentColor" />
+        </svg>
+      )}{' '}
+      {t('each')}
+      {trend && <span className="today-price__usual">{t('usually {n}', { n: usual })}</span>}
+    </span>
+  );
+}
+
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }): ReactElement {
   return (
     <section className="fsection">
@@ -150,6 +168,15 @@ function MarketPanel({ view }: { view: Extract<PanelView, { kind: 'market' }> })
         </button>
       </div>
       {tab === 'sell' ? (
+        <>
+        <p className="market__today">
+          {view.hot && (
+            <span className="market__hot">
+              {t('In demand today:')} <ItemIcon itemId={view.hot.item.itemId} color={view.hot.item.color} size={18} className="market__hot-icon" /> <strong>{view.hot.item.name}</strong> <Price amount={view.hot.price} />
+            </span>
+          )}
+          <span className="market__tip">{t('Prices change every day. Keep your harvest in the barn and sell when it’s scarce.')}</span>
+        </p>
         <ul className="rows" aria-label={t('Things you can sell')}>
           {view.sell.length === 0 && <li className="hint">{t('Nothing to sell yet. Harvest crops or make products, then come back.')}</li>}
           {view.sell.map((r) => (
@@ -157,10 +184,11 @@ function MarketPanel({ view }: { view: Extract<PanelView, { kind: 'market' }> })
               <Swatch item={r.item} />
               <ItemName item={r.item} />
               <span className="row__meta">
+                {r.hot && <span className="price-tag price-tag--hot">{t('In demand today')}</span>}
+                {r.supply === 'plentiful' && <span className="price-tag price-tag--low">{t('Peak harvest')}</span>}
+                {r.supply === 'scarce' && <span className="price-tag price-tag--high">{t('Scarce')}</span>}
                 <span>{t('{n} owned', { n: r.item.quantity })}</span>
-                <span>
-                  <Price amount={r.price} /> {t('each')}
-                </span>
+                <TodayPrice price={r.price} usual={r.usual} />
               </span>
               <span className="row__actions">
                 <button className="chip-button" onClick={() => commands.sell(r.item.itemId, 1)} aria-label={t('Sell 1 {name}', { name: r.item.name })}>
@@ -173,6 +201,7 @@ function MarketPanel({ view }: { view: Extract<PanelView, { kind: 'market' }> })
             </li>
           ))}
         </ul>
+        </>
       ) : (
         <ul className="rows" aria-label={t('Shop')}>
           {view.shop.map((r) => (

@@ -197,8 +197,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     kind: 'action',
     target: both('market'),
     title: 'The market',
-    desktop: 'Sell your harvest at the market stall for coins, and buy new seeds. Walk up to it and press E.',
-    touch: 'Sell your harvest at the market stall for coins, and buy new seeds. Walk up to it and tap the action button.',
+    desktop: 'Sell your harvest at the market stall for coins, and buy new seeds. Prices change every day. Walk up to it and press E.',
+    touch: 'Sell your harvest at the market stall for coins, and buy new seeds. Prices change every day. Walk up to it and tap the action button.',
   },
   {
     id: 'journal',

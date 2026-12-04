@@ -11,6 +11,7 @@ import { countAcross } from '../inventory/ledger';
 import { summarize, totalItems, usedSlots, type Container } from '../inventory/inventory';
 import { ledgerOf } from '../economy/ledgerState';
 import { sellableItems, shopItems } from '../economy/market';
+import { hotItemOn, marketPrice } from '../economy/prices';
 import { orderProgress } from '../economy/orders';
 import { getBuildingState, jobDurationMs, levelOf, productionStatus, recipeAvailability } from '../economy/production';
 import { backpackUpgradeCost, warehouseUpgradeCost } from '../economy/warehouse';
@@ -46,6 +47,12 @@ function seedSeason(itemId: string, now: number): ShopRow['season'] {
   return { inSeason: best !== null && best === seasonAt(now).id, best };
 }
 
+/** The day's most wanted item and its price. */
+function hotView(now: number): { item: ItemView; price: number } | null {
+  const hot = hotItemOn(now);
+  return hot ? { item: itemView(hot, 1), price: marketPrice(hot, now) } : null;
+}
+
 function have(state: GameState, itemId: string): number {
   return countAcross(ledgerOf(state), itemId, ['backpack', 'warehouse']);
 }
@@ -70,8 +77,17 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
     case 'market':
       return {
         kind: 'market',
-        sell: sellableItems(state).map((v) => ({ item: itemView(v.itemId, v.inBackpack + v.inWarehouse), price: v.price, inBackpack: v.inBackpack, inWarehouse: v.inWarehouse })),
+        sell: sellableItems(state, now).map((v) => ({
+          item: itemView(v.itemId, v.inBackpack + v.inWarehouse),
+          price: v.price,
+          usual: v.usual,
+          hot: v.hot,
+          supply: v.supply,
+          inBackpack: v.inBackpack,
+          inWarehouse: v.inWarehouse,
+        })),
         shop: shopItems(state).map((v) => ({ item: itemView(v.itemId, 1), price: v.price, owned: have(state, v.itemId), season: seedSeason(v.itemId, now) })),
+        hot: hotView(now),
       };
     case 'order-board': {
       const due = state.orders.refillAt.length ? Math.min(...state.orders.refillAt) - now : null;

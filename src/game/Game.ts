@@ -41,7 +41,8 @@ import {
 } from '../tutorial/tutorial';
 import { World } from '../world/World';
 import { FACILITY_SITES, SAWAH, WELL, facilityFront, type FacilityId } from '../world/layout';
-import { buyItem, sellItem } from '../economy/market';
+import { buyItem, sellItem, shopCrops } from '../economy/market';
+import { hotItemOn, marketDay, marketPrice } from '../economy/prices';
 import { deliverOrder, discardOrder } from '../economy/orders';
 import { advanceAll, buildFacility, collectProducts, queueRecipe, upgradeFacility } from '../economy/production';
 import type { EconomyResult } from '../economy/ledgerState';
@@ -173,6 +174,7 @@ export class Game implements GameCommands {
   private renderer!: GameRenderer;
   private floodedPaddies: Array<{ x: number; z: number; y: number }> = [];
   private lastSeason: 'rainy' | 'dry' | null = null;
+  private lastMarketDay: number | null = null;
   private paddyDucks = 0;
   /** The place in the farm the tutorial's glowing ring points at, if any ('farmer': follow him). */
   private tutorialPoint: THREE.Vector3 | 'farmer' | null = null;
@@ -479,7 +481,10 @@ export class Game implements GameCommands {
       }
     }
     this.world.sawah.update(this.elapsed, this.paddyDucks, this.floodedPaddies);
-    if (this.state) this.watchSeason(now);
+    if (this.state) {
+      this.watchSeason(now);
+      this.watchMarket(now, this.state);
+    }
     if ((this.mode === 'playing' || this.mode === 'paused') && this.state) {
       this.economyTimer -= dt;
       if (this.economyTimer <= 0) {
@@ -1040,7 +1045,7 @@ export class Game implements GameCommands {
     if (!this.state) return;
     this.syncTime();
     const before = this.state.coins;
-    const r = sellItem(this.state, itemId, quantity);
+    const r = sellItem(this.state, itemId, quantity, this.clock.now());
     this.commit(r, 'sold', r.ok ? [{ type: 'sell', itemId, quantity, coins: r.state.coins - before }] : []);
   }
 
@@ -1515,6 +1520,22 @@ export class Game implements GameCommands {
         : t('The dry season has begun. It rarely rains, so water your crops and paddies yourself: time for corn, chili, tomatoes and coffee.'),
       'info',
     );
+  }
+
+  /**
+   * A new market day (v1.4): says which item buyers want today, if the player has some or
+   * could grow it. Not on loading, only when a day turns while the farm is open.
+   */
+  private watchMarket(now: number, s: GameState): void {
+    const day = marketDay(now);
+    if (day === this.lastMarketDay) return;
+    const first = this.lastMarketDay === null;
+    this.lastMarketDay = day;
+    const hot = first ? null : hotItemOn(now);
+    if (!hot) return;
+    const owned = countItem(s.backpack, hot) + countItem(s.warehouse.storage, hot);
+    if (owned === 0 && !shopCrops(s).some((c) => c.id === hot)) return;
+    this.toast(t('Market today: buyers want {name}, {price} coins each.', { name: t(getItem(hot)?.name ?? hot).toLowerCase(), price: marketPrice(hot, now) }), 'info');
   }
 
   // ---------------------------------------------------------------- structures

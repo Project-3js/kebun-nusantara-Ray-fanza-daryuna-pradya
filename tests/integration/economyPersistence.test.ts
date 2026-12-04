@@ -71,7 +71,7 @@ describe('economy persistence (IndexedDB)', () => {
     const r = applyDeltas(createContainer(12), [{ itemId: 'corn', delta: 30 }, { itemId: 'chili', delta: 10 }, { itemId: 'tomato', delta: 10 }]);
     if (!r.ok) throw new Error(r.error);
     s = { ...s, backpack: r.container, coins: 400 };
-    s = must(sellItem(s, 'corn', 6));
+    s = must(sellItem(s, 'corn', 6, T0));
     s = must(moveItems(s, 'corn', 9, 'backpack', 'warehouse'));
     s = must(buildFacility(s, 'sambal-kitchen'));
     s = must(queueRecipe(s, 'corn-mill', 'corn-flour', T0));
