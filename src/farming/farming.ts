@@ -3,7 +3,7 @@ import { slotFor } from '../config/gameConfig';
 import { FERTILIZER_ITEM_ID } from '../config/items';
 import { applyDeltas, countItem, type Container } from '../inventory/inventory';
 import { growthProgress, harvestOutcome, type HarvestOutcome } from './growth';
-import { rainedOn } from '../environment/environment';
+import { plantedInSeason, rainedOn, seasonAt } from '../environment/environment';
 import { CAN_EMPTY_MESSAGE } from './wateringCan';
 import { t } from '../i18n/i18n';
 
@@ -65,15 +65,24 @@ export function isPaddy(plotId: string): boolean {
 }
 
 /**
+ * Whether a paddy planted at this moment is irrigated: in the rainy season the bamboo pipe
+ * runs full and keeps it flooded; in the dry season the spring runs low, so rice needs
+ * watering (or a shower) like any crop.
+ */
+export function paddyIrrigated(plantedAt: number): boolean {
+  return seasonAt(plantedAt).id === 'rainy';
+}
+
+/**
  * A crop counts as watered if the player or a worker watered it, or if it rained on its
- * region at any point between planting and the moment it became ready (or now). Paddies are
- * irrigated: the bamboo pipe keeps them flooded.
+ * region at any point between planting and the moment it became ready (or now). Paddies
+ * planted in the rainy season are irrigated.
  */
 export function isWatered(plot: Plot, now: number): boolean {
   const s = plot.state;
   if (s.kind !== 'planted') return false;
   if (s.wateredAt !== null) return true;
-  if (isPaddy(plot.id)) return true;
+  if (isPaddy(plot.id) && paddyIrrigated(s.plantedAt)) return true;
   const crop = getCrop(s.cropId);
   if (!crop) return false;
   const readyAt = s.plantedAt + crop.growthDurationSec * 1000;
@@ -145,7 +154,7 @@ export function harvestPlot(plot: Plot, backpack: Container, now: number, opts: 
   const crop = getCrop(s.cropId);
   if (!crop) return { ok: false, error: 'unknown-crop' };
   if (!isReady(plot, now)) return { ok: false, error: 'not-ready' };
-  const base = harvestOutcome(crop, { watered: isWatered(plot, now), fertilized: s.fertilized });
+  const base = harvestOutcome(crop, { watered: isWatered(plot, now), fertilized: s.fertilized, inSeason: plantedInSeason(crop.id, s.plantedAt) });
   const outcome = opts.ducks && crop.plotType === 'paddy' ? { ...base, produceQuantity: base.produceQuantity + DUCK_RICE_BONUS } : base;
   const stored = applyDeltas(backpack, [
     { itemId: outcome.produceItemId, delta: outcome.produceQuantity },

@@ -2467,6 +2467,51 @@ input[type='range'] {
   font-weight: 800;
 }
 
+/* The season (v1.4), before the clock: blue for the rains, ochre for the dry season. */
+.env-pill__season,
+.env-pill__weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.env-pill__season {
+  padding-right: 9px;
+  margin-right: 3px;
+  border-right: 1px solid var(--panel-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.env-pill__season--rainy svg {
+  color: #3f8fc4;
+}
+
+.env-pill__season--dry svg {
+  color: #c88a1e;
+}
+
+.env-pill__season-day {
+  font-weight: 800;
+}
+
+/* Seeds in the market: in season now, or which season they do best in (v1.4). */
+.season-tag {
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: #d9efc4;
+  color: #2f5a1e;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.season-tag--later {
+  background: transparent;
+  color: var(--ink-soft);
+  font-weight: 600;
+  padding: 0;
+}
+
 .env-pill__label {
   color: var(--ink-soft);
   font-weight: 600;
@@ -2609,6 +2654,7 @@ input[type='range'] {
 @media (max-width: 760px), (max-height: 460px) {
   /* Keep the save indicator visible on phones; drop only the longer labels. */
   .env-pill__label,
+  .env-pill__season-name,
   .region-pill__name {
     display: none;
   }

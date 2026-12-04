@@ -1,3 +1,4 @@
+import { SEASON_YIELD_BONUS } from '../config/seasons';
 import type { CropDefinition, GrowthStage } from '../config/crops';
 import { t } from '../i18n/i18n';
 
@@ -40,8 +41,9 @@ export interface HarvestOutcome {
   quality: HarvestQuality;
 }
 
-export function harvestOutcome(crop: CropDefinition, care: { watered: boolean; fertilized: boolean }): HarvestOutcome {
-  const bonus = (care.watered ? crop.care.wateredYieldBonus : 0) + (care.fertilized ? crop.care.fertilizedYieldBonus : 0);
+/** What a harvest gives. A crop planted in its season (v1.4) gives one more. */
+export function harvestOutcome(crop: CropDefinition, care: { watered: boolean; fertilized: boolean; inSeason?: boolean }): HarvestOutcome {
+  const bonus = (care.watered ? crop.care.wateredYieldBonus : 0) + (care.fertilized ? crop.care.fertilizedYieldBonus : 0) + (care.inSeason ? SEASON_YIELD_BONUS : 0);
   const quality: HarvestQuality = care.watered && care.fertilized ? 'premium' : care.watered || care.fertilized ? 'good' : 'normal';
   return {
     produceItemId: crop.id,

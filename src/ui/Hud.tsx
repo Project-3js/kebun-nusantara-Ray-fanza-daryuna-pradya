@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { useGame } from '../app/GameContext';
 import { useUi, type UiStore } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
-import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, HammerIcon, JournalIcon, MoonIcon, PauseIcon, RainIcon, RotateArrowIcon, SunIcon, ToolIcon, AutoIcon } from './icons';
+import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, HammerIcon, JournalIcon, MoonIcon, PauseIcon, RainIcon, RotateArrowIcon, SunIcon, ToolIcon, AutoIcon, RainySeasonIcon, DrySeasonIcon } from './icons';
 import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
 import { TutorialCoach } from './TutorialCoach';
 import { ItemIcon } from './ItemIcon';
+import { SEASON_NAMES } from '../config/seasons';
 import { useT } from './useT';
 import { mark } from '../i18n/i18n';
 
@@ -75,11 +76,23 @@ function EnvChip(): ReactElement {
   const period = t(PERIOD_LABEL[env.period]);
   const sky = env.weather === 'rain' ? t('raining') : env.weather === 'cloudy' ? t('cloudy') : env.period === 'night' ? t('clear') : t('sunny');
   const label = `${period}, ${sky}`;
+  const season = env.season;
+  const seasonName = t(SEASON_NAMES[season.id]);
+  const seasonLabel = t('{season}, day {day} of {days}', { season: seasonName, day: season.day, days: season.days });
   return (
-    <div className="env-pill" aria-label={`${env.time}, ${label}`} title={env.next ?? undefined}>
-      {icon}
-      <span className="env-pill__time">{env.time}</span>
-      <span className="env-pill__label">{label}</span>
+    <div className="env-pill" aria-label={`${seasonLabel}. ${env.time}, ${label}`}>
+      <span className={`env-pill__season env-pill__season--${season.id}`} title={season.next}>
+        {season.id === 'rainy' ? <RainySeasonIcon size={18} /> : <DrySeasonIcon size={18} />}
+        <span className="env-pill__season-name">{season.id === 'rainy' ? t('Rainy') : t('Dry')}</span>
+        <span className="env-pill__season-day">
+          {season.day}/{season.days}
+        </span>
+      </span>
+      <span className="env-pill__weather" title={env.next ?? undefined}>
+        {icon}
+        <span className="env-pill__time">{env.time}</span>
+        <span className="env-pill__label">{label}</span>
+      </span>
     </div>
   );
 }

@@ -75,6 +75,8 @@ export interface ShopRow {
   item: ItemView;
   price: number;
   owned: number;
+  /** The crop does best if planted now (v1.4); null for things that are not seeds. */
+  season: { inSeason: boolean; best: 'rainy' | 'dry' | null } | null;
 }
 
 export interface OrderView {
@@ -319,7 +321,14 @@ export interface UiSnapshot {
   regionName: string;
   tracker: QuestView | null;
   journalBadge: number;
-  env: { time: string; period: 'morning' | 'afternoon' | 'evening' | 'night'; weather: 'sunny' | 'cloudy' | 'rain'; next: string | null };
+  env: {
+    time: string;
+    period: 'morning' | 'afternoon' | 'evening' | 'night';
+    weather: 'sunny' | 'cloudy' | 'rain';
+    next: string | null;
+    /** The season (v1.4): which, the day of it out of ten, and when the next one begins. */
+    season: { id: 'rainy' | 'dry'; day: number; days: number; next: string };
+  };
   /** `anchored`: the player has put the preview somewhere (tap, click or drag) instead of it following the farmer. */
   placing: { name: string; valid: boolean; reason: string; moving: boolean; anchored: boolean } | null;
   pwa: PwaState;
@@ -365,7 +374,7 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   regionName: 'Tropical Lowland',
   tracker: null,
   journalBadge: 0,
-  env: { time: '06:00', period: 'morning', weather: 'sunny', next: null },
+  env: { time: '06:00', period: 'morning', weather: 'sunny', next: null, season: { id: 'rainy', day: 1, days: 10, next: '' } },
   placing: null,
   pwa: { offlineReady: false, updateReady: false, canInstall: false },
   stats: null,

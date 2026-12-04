@@ -142,9 +142,9 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     event: 'status',
     kind: 'info',
     target: both('status'),
-    title: 'Level, coins and time',
-    desktop: 'Your level and XP, the region you are in, your coins, and the time and weather. A day lasts 24 minutes, and crops keep growing while the game is closed.',
-    touch: 'Your level and XP, the region you are in, your coins, and the time and weather. A day lasts 24 minutes, and crops keep growing while the game is closed.',
+    title: 'Level, coins, season and time',
+    desktop: 'Your level and XP, the region you are in, your coins, the season, and the time and weather. A day lasts 24 minutes and a season 10 days; crops keep growing while the game is closed.',
+    touch: 'Your level and XP, the region you are in, your coins, the season, and the time and weather. A day lasts 24 minutes and a season 10 days; crops keep growing while the game is closed.',
   },
   {
     id: 'sawah',
@@ -152,8 +152,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     kind: 'info',
     target: both('sawah'),
     title: 'The rice paddies',
-    desktop: 'These terraced paddies are for rice. A bamboo pipe keeps them flooded. Rice is harvested as gabah, and the mill turns gabah into beras.',
-    touch: 'These terraced paddies are for rice. A bamboo pipe keeps them flooded. Rice is harvested as gabah, and the mill turns gabah into beras.',
+    desktop: 'These terraced paddies are for rice. Rice does best in the rainy season, when the bamboo pipe keeps them flooded; in the dry season, water them yourself. Rice is harvested as gabah, and the mill turns gabah into beras.',
+    touch: 'These terraced paddies are for rice. Rice does best in the rainy season, when the bamboo pipe keeps them flooded; in the dry season, water them yourself. Rice is harvested as gabah, and the mill turns gabah into beras.',
   },
   {
     id: 'paddy',

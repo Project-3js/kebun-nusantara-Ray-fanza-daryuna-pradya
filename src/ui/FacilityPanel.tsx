@@ -180,6 +180,8 @@ function MarketPanel({ view }: { view: Extract<PanelView, { kind: 'market' }> })
               <Swatch item={r.item} />
               <ItemName item={r.item} />
               <span className="row__meta">
+                {r.season?.inSeason && <span className="season-tag">{t('In season')}</span>}
+                {r.season && !r.season.inSeason && r.season.best && <span className="season-tag season-tag--later">{r.season.best === 'rainy' ? t('Best in the rainy season') : t('Best in the dry season')}</span>}
                 <span>{t('{n} owned', { n: r.owned })}</span>
                 <span>
                   <Price amount={r.price} /> {t('each')}

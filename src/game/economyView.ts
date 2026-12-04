@@ -1,5 +1,8 @@
 import { BUILDING_INFO } from '../config/buildingInfo';
-import type { ItemView, PanelView, PlotCardView, PromptView, QueueView, RecipeView } from '../app/uiStore';
+import type { ItemView, PanelView, PlotCardView, PromptView, QueueView, RecipeView, ShopRow } from '../app/uiStore';
+import { cropForSeedItem } from '../config/crops';
+import { CROP_SEASON } from '../config/seasons';
+import { seasonAt } from '../environment/environment';
 import { WAREHOUSE_LEVELS } from '../config/economy';
 import { getItem } from '../config/items';
 import { getBuilding, getRecipe, recipesFor } from '../config/production';
@@ -35,6 +38,14 @@ export function itemsView(container: Container): ItemView[] {
   return summarize(container).map((s) => itemView(s.itemId, s.quantity));
 }
 
+/** Whether a seed's crop does best if planted now, and in which season (v1.4). */
+function seedSeason(itemId: string, now: number): ShopRow['season'] {
+  const crop = cropForSeedItem(itemId);
+  if (!crop) return null;
+  const best = CROP_SEASON[crop.id] ?? null;
+  return { inSeason: best !== null && best === seasonAt(now).id, best };
+}
+
 function have(state: GameState, itemId: string): number {
   return countAcross(ledgerOf(state), itemId, ['backpack', 'warehouse']);
 }
@@ -60,7 +71,7 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
       return {
         kind: 'market',
         sell: sellableItems(state).map((v) => ({ item: itemView(v.itemId, v.inBackpack + v.inWarehouse), price: v.price, inBackpack: v.inBackpack, inWarehouse: v.inWarehouse })),
-        shop: shopItems(state).map((v) => ({ item: itemView(v.itemId, 1), price: v.price, owned: have(state, v.itemId) })),
+        shop: shopItems(state).map((v) => ({ item: itemView(v.itemId, 1), price: v.price, owned: have(state, v.itemId), season: seedSeason(v.itemId, now) })),
       };
     case 'order-board': {
       const due = state.orders.refillAt.length ? Math.min(...state.orders.refillAt) - now : null;

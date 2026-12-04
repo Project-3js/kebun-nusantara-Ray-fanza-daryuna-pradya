@@ -40,6 +40,7 @@ export class World {
   readonly sawah: Sawah;
   private readonly vegetation: VegetationSet;
   private readonly water: THREE.Mesh;
+  private readonly terrain: THREE.Mesh;
   private readonly staticColliders: Collider[];
   private active: Collider[];
   private unlockedKey = '';
@@ -49,6 +50,7 @@ export class World {
   constructor(cache: AssetCache, foliageDensity: number) {
     this.root.name = 'world';
     const terrain = buildTerrain();
+    this.terrain = terrain;
     this.water = buildWater();
     const structures = buildStructures(cache);
     this.facilities = buildFacilities(cache);
@@ -77,6 +79,15 @@ export class World {
       { id: 'well', x: WELL.x, z: WELL.z, mesh: structures.well },
     ];
     this.wellBucket = structures.wellBucket;
+  }
+
+  /**
+   * The ground's colour for the season (v1.4): the grass turns a little straw-yellow in the
+   * dry season. The terrain's own colours are multiplied, so paths and sand stay readable.
+   */
+  setSeason(season: 'rainy' | 'dry'): void {
+    const mat = this.terrain.material as THREE.MeshStandardMaterial;
+    mat.color.set(season === 'dry' ? '#f2e7b8' : '#ffffff');
   }
 
   /** Colliders in effect now: everything solid plus the gates of locked regions. */

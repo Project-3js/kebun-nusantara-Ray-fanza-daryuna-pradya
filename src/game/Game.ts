@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AssetCache } from '../assets/AssetCache';
-import type { UiStore, ToastMessage, PromptView, PlotCardView, TutorialView } from '../app/uiStore';
+import type { UiStore, UiSnapshot, ToastMessage, PromptView, PlotCardView, TutorialView } from '../app/uiStore';
 import { CameraRig } from '../camera/CameraRig';
 import { STAGE_LABELS, getCrop } from '../config/crops';
 import { AUTOSAVE_INTERVAL_MS, INTERACTION, PLAYER, SAWAH_CENTRE, plotLayout, slotFor } from '../config/gameConfig';
@@ -64,7 +64,8 @@ import { assignWorker, hireWorker, runWorkers, setWorkerOptions, upgradeWorker }
 import { totalItems } from '../inventory/inventory';
 import { exportSaveText, parseSaveText, type ImportResult } from '../persistence/transfer';
 import { AmbienceEngine } from '../audio/AmbienceEngine';
-import { ambienceMix, clockLabel, dayPhase, daylight, nextWeatherChange, timeOfDay, weatherAt } from '../environment/environment';
+import { ambienceMix, clockLabel, dayPhase, daylight, nextWeatherChange, plantedInSeason, seasonAt, timeOfDay, weatherAt } from '../environment/environment';
+import { SEASON_DAYS, SEASON_NAMES } from '../config/seasons';
 import { buyAnimal, collectAnimalProducts, duckCount, feedAnimals, keepsDucks, upgradeHouse } from '../livestock/animals';
 import { RainEffect } from '../rendering/RainEffect';
 import { AdaptiveResolution } from '../rendering/adaptiveResolution';
@@ -76,7 +77,7 @@ import { LIGHT_BUDGET } from '../world/torchLights';
 import { mark, rememberedLanguage, setLanguage, t } from '../i18n/i18n';
 import { buildMenuView, structureView } from './buildView';
 import { upgradeBackpack } from '../economy/warehouse';
-import { isWatered, wateredByRain } from '../farming/farming';
+import { isWatered, paddyIrrigated, wateredByRain } from '../farming/farming';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES, getNatureTree, getWeedPatch } from '../config/nature';
 import { clearWeed, weedObstacles, weedStatus } from '../nature/weeds';
 import { advanceSimulation } from './simulation';
@@ -171,6 +172,7 @@ export class Game implements GameCommands {
   private readonly clock = new GameClock();
   private renderer!: GameRenderer;
   private floodedPaddies: Array<{ x: number; z: number; y: number }> = [];
+  private lastSeason: 'rainy' | 'dry' | null = null;
   private paddyDucks = 0;
   /** The place in the farm the tutorial's glowing ring points at, if any ('farmer': follow him). */
   private tutorialPoint: THREE.Vector3 | 'farmer' | null = null;
@@ -477,6 +479,7 @@ export class Game implements GameCommands {
       }
     }
     this.world.sawah.update(this.elapsed, this.paddyDucks, this.floodedPaddies);
+    if (this.state) this.watchSeason(now);
     if ((this.mode === 'playing' || this.mode === 'paused') && this.state) {
       this.economyTimer -= dt;
       if (this.economyTimer <= 0) {
@@ -1478,13 +1481,40 @@ export class Game implements GameCommands {
     this.audio?.update(ambienceMix(phase, weather));
   }
 
-  private envView(now: number): { time: string; period: 'morning' | 'afternoon' | 'evening' | 'night'; weather: 'sunny' | 'cloudy' | 'rain'; next: string | null } {
+  private envView(now: number): UiSnapshot['env'] {
     const phase = dayPhase(now);
     const region = regionAt(this.player.position.x, this.player.position.z);
     const weather = weatherAt(region, now);
     const next = nextWeatherChange(region, now);
     const label = (w: string): string => (w === 'rain' ? t('Rain') : w === 'cloudy' ? t('Clouds') : t('Sun'));
-    return { time: clockLabel(phase), period: timeOfDay(phase), weather, next: next ? t('{weather} in {time}', { weather: label(next.weather), time: formatDuration(next.at - now) }) : null };
+    const season = seasonAt(now);
+    const following = season.id === 'rainy' ? 'dry' : 'rainy';
+    return {
+      time: clockLabel(phase),
+      period: timeOfDay(phase),
+      weather,
+      next: next ? t('{weather} in {time}', { weather: label(next.weather), time: formatDuration(next.at - now) }) : null,
+      season: { id: season.id, day: season.day, days: SEASON_DAYS, next: t('{season} in {time}', { season: t(SEASON_NAMES[following]), time: formatDuration(season.endsAt - now) }) },
+    };
+  }
+
+  /**
+   * When the season turns while the farmer plays: a message saying what it means, and the
+   * ground takes its colour (a little straw-yellow in the dry season).
+   */
+  private watchSeason(now: number): void {
+    const season = seasonAt(now).id;
+    if (season === this.lastSeason) return;
+    const first = this.lastSeason === null;
+    this.lastSeason = season;
+    this.world.setSeason(season);
+    if (first) return;
+    this.toast(
+      season === 'rainy'
+        ? t('The rainy season has begun. Rain waters the crops more often and the paddies run full: time for rice, tubers and pineapple.')
+        : t('The dry season has begun. It rarely rains, so water your crops and paddies yourself: time for corn, chili, tomatoes and coffee.'),
+      'info',
+    );
   }
 
   // ---------------------------------------------------------------- structures
@@ -1996,20 +2026,33 @@ export class Game implements GameCommands {
 
   private plotCard(plot: Plot, now: number): PlotCardView {
     const st = plot.state;
-    if (st.kind === 'wild') return { title: t('Wild grass'), detail: t('Till the soil to start farming.'), progress: null, watered: null, fertilized: null, ready: false };
-    if (st.kind === 'tilled') return { title: t('Tilled soil'), detail: t('Ready for seeds.'), progress: null, watered: null, fertilized: null, ready: false };
+    const paddy = slotFor(plot.id)?.type === 'paddy';
+    const dry = seasonAt(now).id === 'dry';
+    if (st.kind === 'wild') {
+      if (paddy) return { title: t('Fallow paddy'), detail: t('Plough it to plant rice.'), progress: null, watered: null, fertilized: null, ready: false };
+      return { title: t('Wild grass'), detail: t('Till the soil to start farming.'), progress: null, watered: null, fertilized: null, ready: false };
+    }
+    if (st.kind === 'tilled') {
+      if (paddy) return { title: t('Ploughed paddy'), detail: dry ? t('Ready for rice seedlings. In the dry season the pipe runs low: water the rice yourself.') : t('Ready for rice seedlings. The pipe keeps it flooded.'), progress: null, watered: null, fertilized: null, ready: false };
+      return { title: t('Tilled soil'), detail: t('Ready for seeds.'), progress: null, watered: null, fertilized: null, ready: false };
+    }
     const crop = getCrop(st.cropId);
     if (!crop) return { title: t('Unknown crop'), detail: '', progress: null, watered: null, fertilized: null, ready: false };
     const stage = cropStage(crop, st.plantedAt, now);
     const ready = stage === 'ready';
+    const irrigated = paddy && paddyIrrigated(st.plantedAt);
+    const lines: NonNullable<PlotCardView['lines']> = [];
+    if (plantedInSeason(crop.id, st.plantedAt)) lines.push({ text: t('Planted in its season: one more at harvest'), tone: 'ok' });
+    if (irrigated) lines.push({ text: t('Irrigated: the pipe keeps it flooded'), tone: 'ok', extra: true });
     return {
       title: t(crop.displayName),
       detail: ready ? t('Ready to harvest') : t('{stage}, ready in {time}', { stage: t(STAGE_LABELS[stage]), time: formatDuration(remainingMs(st.plantedAt, crop.growthDurationSec, now)) }),
       progress: growthProgress(st.plantedAt, crop.growthDurationSec, now),
-      watered: st.wateredAt !== null || wateredByRain(plot, now),
-      rain: wateredByRain(plot, now),
+      watered: st.wateredAt !== null || irrigated || wateredByRain(plot, now),
+      rain: !irrigated && wateredByRain(plot, now),
       fertilized: st.fertilized,
       ready,
+      ...(lines.length ? { lines } : {}),
     };
   }
 
