@@ -39,6 +39,8 @@ export interface HarvestOutcome {
   seedItemId: string;
   seedQuantity: number;
   quality: HarvestQuality;
+  /** Grain the birds ate before the harvest (v1.7). */
+  lostToBirds?: number;
 }
 
 /** What a harvest gives. A crop planted in its season (v1.4) gives one more. */

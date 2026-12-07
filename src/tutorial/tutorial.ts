@@ -152,8 +152,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     kind: 'info',
     target: both('sawah'),
     title: 'The rice paddies',
-    desktop: 'These terraced paddies are for rice. Rice does best in the rainy season, when the bamboo pipe keeps them flooded; in the dry season, water them yourself. Rice is harvested as gabah, and the mill turns gabah into beras.',
-    touch: 'These terraced paddies are for rice. Rice does best in the rainy season, when the bamboo pipe keeps them flooded; in the dry season, water them yourself. Rice is harvested as gabah, and the mill turns gabah into beras.',
+    desktop: 'These terraced paddies are for rice. In the rainy season the rain keeps them flooded; in the dry season, start the water pump by the embung. Birds come for ripening rice: chase them off. Rice is harvested as gabah, and the mill turns gabah into beras.',
+    touch: 'These terraced paddies are for rice. In the rainy season the rain keeps them flooded; in the dry season, start the water pump by the embung. Birds come for ripening rice: chase them off. Rice is harvested as gabah, and the mill turns gabah into beras.',
   },
   {
     id: 'paddy',

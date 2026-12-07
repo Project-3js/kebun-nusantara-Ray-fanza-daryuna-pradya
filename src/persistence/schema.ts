@@ -15,7 +15,7 @@ import { DAILY_COUNT, DAILY_POOL, MAIN_QUESTS, MAX_ACTIVE_SIDE_QUESTS, SIDE_QUES
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
 import { KEEP_OPTIONS, WORKER_LEVELS } from '../config/workers';
 import { MAX_LEVEL, convertLegacyXp } from '../config/progression';
-import { cropFitsPlot } from '../farming/farming';
+import { MAX_PECKED, cropFitsPlot } from '../farming/farming';
 import { levelForXp } from '../progression/progression';
 import { BACKPACK_LEVELS, STRUCTURES, getStructure } from '../config/structures';
 import type { PlacedStructure } from '../game/state';
@@ -25,7 +25,7 @@ import { fullCan, isValidCan } from '../farming/wateringCan';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 /** Rice seedlings every farm gets with the paddies (v1.4), to try them straight away. */
 export const PADDY_GIFT = { itemId: 'seed-rice', quantity: 4 } as const;
@@ -146,6 +146,13 @@ export const MIGRATIONS: MigrationTable = {
     }
     return out;
   },
+  /**
+   * v9 → v10 (v1.7): birds can eat from ripening rice. A planted plot may now carry `pecked`
+   * (how many times a flock ate from it unchased, 0–2); saves before have none, which means
+   * none was eaten, so nothing needs changing. The version moves on so an older game, which
+   * doesn't know the field, refuses these saves instead of dropping it.
+   */
+  9: (d) => d,
 };
 
 /** A container from saved data, if it is a sound one (the full check comes after migrating). */
@@ -230,14 +237,19 @@ function validatePlotState(v: unknown, path: string, slotId: string, errors: str
     if (!isTimestamp(v.plantedAt)) errors.push(`${path} has an invalid planting time`);
     if (!(v.wateredAt === null || isTimestamp(v.wateredAt))) errors.push(`${path} has an invalid watering time`);
     if (typeof v.fertilized !== 'boolean') errors.push(`${path} has an invalid fertilizer flag`);
-    if (!crop || !isTimestamp(v.plantedAt) || typeof v.fertilized !== 'boolean') return null;
-    return {
+    const peckedOk = v.pecked === undefined || (Number.isInteger(v.pecked) && (v.pecked as number) >= 0 && (v.pecked as number) <= MAX_PECKED);
+    if (!peckedOk) errors.push(`${path} has an invalid count of what birds ate`);
+    if (!crop || !isTimestamp(v.plantedAt) || typeof v.fertilized !== 'boolean' || !peckedOk) return null;
+    const state: PlotState = {
       kind: 'planted',
       cropId: crop.id,
       plantedAt: v.plantedAt,
       wateredAt: isTimestamp(v.wateredAt) ? v.wateredAt : null,
       fertilized: v.fertilized,
     };
+    // Only kept when birds ate something, so saves stay as they were otherwise.
+    if (typeof v.pecked === 'number' && v.pecked > 0) state.pecked = v.pecked;
+    return state;
   }
   errors.push(`${path} has an unknown state`);
   return null;

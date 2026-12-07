@@ -40,6 +40,8 @@ export interface NpcFrame {
   raining: boolean;
   /** Whether the camera can see a point (people only appear or skip ahead where it can't). */
   visible: (p: Point2) => boolean;
+  /** The villager whose panel the farmer has open (v1.7): they keep facing the farmer. */
+  talkingTo?: string | null;
 }
 
 type Step =
@@ -95,6 +97,8 @@ interface Actor {
   rng: () => number;
   /** A shelter or seat taken while it rains. */
   shelter: number | null;
+  /** Seconds left squeezing past a farmer who stands in the way (v1.7). */
+  squeeze: number;
 }
 
 const WORKER_LOOKS: readonly NpcLook[] = [
@@ -106,13 +110,25 @@ const WORKER_LOOKS: readonly NpcLook[] = [
 
 const WALK = 0.45;
 const SLOW = 0.36;
+/** How long someone standing at their work turns to the farmer before carrying on (v1.7). */
+const GREET_STILL = 6;
+/** How long someone walking stops for the farmer. */
+const GREET_WALKING = 3.5;
+/** Room people leave round the farmer (v1.7): two bodies' radii and a little more. */
+const FARMER_ROOM = 0.8;
+/** A spot this close to the farmer counts as taken by them. */
+const FARMER_ON_SPOT = 0.62;
+/** Workers coming out of the same building at the same moment leave this far apart (seconds). */
+const LEAVE_STAGGER = 2.2;
 const FOREVER = Number.POSITIVE_INFINITY;
 /** Where workers stand on the hut's floor before lying down on their place (local). */
 const REST_STANDS: ReadonlyArray<Point2> = [
-  { x: -0.95, z: 0.0 },
-  { x: 0.95, z: 0.0 },
-  { x: 0.82, z: -0.25 },
-  { x: -0.82, z: -0.25 },
+  { x: -1.0, z: 0.05 },
+  { x: 1.0, z: 0.05 },
+  // In front of the mat, nearer the middle (v1.7: these stood 0.28 m from the bales' sleepers, so
+  // two getting up at once stood inside each other).
+  { x: 0.36, z: -0.28 },
+  { x: -0.36, z: -0.28 },
 ];
 /** Which road leads to each far region. */
 const REGION_ROADS: Partial<Record<RegionId, RoadId>> = { 'highland-plantation': 'north', 'spice-garden': 'west', 'fruit-orchard': 'east' };
@@ -202,6 +218,7 @@ export class NpcManager {
       bubble,
       rng: createRng(seed),
       shelter: null,
+      squeeze: 0,
     };
     this.actors.set(id, actor);
     return actor;
@@ -719,8 +736,25 @@ export class NpcManager {
       }
     }
     for (const c of changes) this.release(c.a);
+    // Workers leaving the same building at once go out one after another, nearest the door first
+    // (v1.7: two used to walk out of the hut's door inside each other).
+    const leaving = new Map<BuildingId, Actor[]>();
+    for (const c of changes) {
+      if (c.a.kind !== 'worker' || !c.a.inside || c.snap) continue;
+      const list = leaving.get(c.a.inside) ?? [];
+      list.push(c.a);
+      leaving.set(c.a.inside, list);
+    }
+    const order = new Map<Actor, number>();
+    for (const [id, list] of leaving) {
+      const door = doorway(id).in;
+      list.sort((p, q) => Math.hypot(p.body.position.x - door.x, p.body.position.z - door.z) - Math.hypot(q.body.position.x - door.x, q.body.position.z - door.z));
+      list.forEach((a, i) => order.set(a, i));
+    }
     for (const c of changes) {
       this.startPlan(c.a, c.key, c.make());
+      const rank = order.get(c.a);
+      if (rank && c.a.steps.some((x) => x.t === 'go' && x.leave)) c.a.holdOff = rank * LEAVE_STAGGER;
       if (c.snap) this.snap(c.a);
       else if (!c.a.onStage && c.a.kind === 'villager' && !c.home) this.arrive(c.a);
     }
@@ -793,13 +827,16 @@ export class NpcManager {
       } else a.body.update(dt, { x: 0, z: 0 }, false, f.colliders, f.bounds, this.heightAt);
       return;
     }
-    // Villagers stop and turn to the farmer when they come close; walkers carry on after a moment.
+    // Villagers stop and turn to the farmer when they come close; walkers carry on after a moment,
+    // and those at work go back to it after a few seconds (v1.7: they used to stare for as long
+    // as the farmer stood there). Talking to them, they keep facing the farmer.
     if (a.kind === 'villager' && playerD < 3.2 && !a.body.inBed) a.greetFor += dt;
     else if (playerD > 4.2) a.greetFor = 0;
     const walking = s?.t === 'go' || s?.t === 'sweep';
     // Sitting down (at the warung, say) goes ahead even with the farmer standing right there.
     const sitting = s?.t === 'sit' || s?.t === 'lie';
-    a.greeting = a.kind === 'villager' && playerD < 3.2 && !a.body.inBed && !sitting && (!walking || a.greetFor < 3.5);
+    const talking = f.talkingTo === a.id && playerD < 4.2;
+    a.greeting = a.kind === 'villager' && !a.body.inBed && !sitting && (talking || (playerD < 3.2 && a.greetFor < (walking ? GREET_WALKING : GREET_STILL)));
     if (a.greeting && !a.body.seated) {
       a.body.faceTowards(f.player.x, f.player.z, dt, 6);
       a.body.update(dt, { x: 0, z: 0 }, false, f.colliders, f.bounds, this.heightAt);
@@ -883,8 +920,10 @@ export class NpcManager {
     if (s.mode === 'vendor') {
       // Bu Sari turns to whoever is at her counter or bringing a sack, and serves them.
       const visitor = this.visitorNear([...MARKET.customers, MARKET.delivery], a);
-      if (visitor) {
-        face = faceTowards(pos, visitor.body.position);
+      // The farmer at the stall is served too (v1.7).
+      const farmer = Math.hypot(f.player.x - pos.x, f.player.z - pos.z) < 2.6 ? f.player : null;
+      if (visitor || farmer) {
+        face = faceTowards(pos, visitor ? visitor.body.position : farmer!);
         anim = 'give';
         every = 3.2;
       } else {
@@ -894,9 +933,11 @@ export class NpcManager {
     } else if (s.mode === 'cook') {
       // Mbok Ijah stirs the wok, serving whoever sits down or stops by for a chat.
       const guest = this.visitorNear([...WARUNG.seats.map((x) => x.stand), WARUNG.side], a, 0.9);
-      const serve = guest && a.timer % 14 < 4;
-      face = serve ? faceTowards(pos, guest.body.position) : s.face;
-      anim = serve ? (guest.steps[guest.si]?.t === 'sit' ? 'give' : 'talk') : 'stir';
+      // The farmer at the warung gets a word now and then too (v1.7).
+      const farmer = !guest && Math.hypot(f.player.x - pos.x, f.player.z - pos.z) < 2.4;
+      const serve = (guest || farmer) && a.timer % 14 < 4;
+      face = serve ? faceTowards(pos, guest ? guest.body.position : f.player) : s.face;
+      anim = serve ? (guest && guest.steps[guest.si]?.t === 'sit' ? 'give' : 'talk') : 'stir';
       every = serve ? 2.4 : 1.6;
     } else if (s.mode === 'talk') {
       anim = 'talk';
@@ -930,6 +971,14 @@ export class NpcManager {
     const dz = s.to.z - pos.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.25) {
+      a.si++;
+      a.timer = 0;
+      return;
+    }
+    // The farmer standing on the line ahead: that stretch is swept (v1.7: not through them).
+    const fx = f.player.x - pos.x;
+    const fz = f.player.z - pos.z;
+    if (Math.hypot(fx, fz) < FARMER_ROOM && fx * dx + fz * dz > 0) {
       a.si++;
       a.timer = 0;
       return;
@@ -972,6 +1021,26 @@ export class NpcManager {
       a.best = Infinity;
       a.stuck = 0;
     }
+    // The farmer is someone too (v1.7): a point on the way that they stand on is passed by, and
+    // a spot they stand on is reached as near as there is room (people used to walk into them).
+    const farmerD = Math.hypot(f.player.x - pos.x, f.player.z - pos.z);
+    const goalAt = a.route[a.route.length - 1]!;
+    const goalTaken = Math.hypot(goalAt.x - f.player.x, goalAt.z - f.player.z) < FARMER_ON_SPOT;
+    if (goalTaken && farmerD < FARMER_ROOM + 0.1 && Math.hypot(goalAt.x - pos.x, goalAt.z - pos.z) < 1.6) {
+      this.arrived(a, s);
+      return;
+    }
+    while (a.ri < a.route.length - 1) {
+      const p = a.route[a.ri]!;
+      if (Math.hypot(p.x - f.player.x, p.z - f.player.z) < FARMER_ON_SPOT && Math.hypot(p.x - pos.x, p.z - pos.z) < 1.4) {
+        a.ri++;
+        // Passing by the step outside a door (the farmer on it) is being out of the door too.
+        if (a.outAt >= 0 && a.ri >= a.outAt) {
+          a.inside = null;
+          a.outAt = -1;
+        }
+      } else break;
+    }
     const target = a.route[a.ri]!;
     const dx = target.x - pos.x;
     const dz = target.z - pos.z;
@@ -992,33 +1061,65 @@ export class NpcManager {
       }
       return;
     }
-    // Keep a little apart from others walking by.
+    // A sharp turn (the way back, a corner inside a building): turn first, then walk (v1.7: they
+    // used to set off backwards for a moment while turning).
+    const heading = Math.atan2(dx, dz);
+    if (Math.abs(Math.atan2(Math.sin(heading - a.body.facing), Math.cos(heading - a.body.facing))) > 1.6) {
+      a.body.faceTowards(target.x, target.z, dt, 9);
+      a.body.update(dt, { x: 0, z: 0 }, false, f.colliders, f.bounds, this.heightAt);
+      return;
+    }
+    // Keep a little apart from others walking by, and fall in behind someone just ahead going the
+    // same way rather than walking into them (v1.7).
     let mx = dx / d;
     let mz = dz / d;
+    let yieldTo = 1;
     const goal = a.route[a.route.length - 1]!;
-    if (a.inside === null && !s.direct && Math.hypot(goal.x - pos.x, goal.z - pos.z) > 1.5) {
-      for (const o of this.actors.values()) {
-        if (o === a || !o.onStage || o.remote || o.steps[o.si]?.t !== 'go') continue;
-        const ox = pos.x - o.body.position.x;
-        const oz = pos.z - o.body.position.z;
-        const od = Math.hypot(ox, oz);
-        if (od > 0.01 && od < 0.85) {
-          mx += (ox / od) * (0.85 - od) * 0.9;
-          mz += (oz / od) * (0.85 - od) * 0.9;
-        }
+    const apart = a.inside === null && !s.direct && Math.hypot(goal.x - pos.x, goal.z - pos.z) > 1.5;
+    for (const o of this.actors.values()) {
+      if (o === a || !o.onStage || o.remote || o.body.inBed) continue;
+      const ox = pos.x - o.body.position.x;
+      const oz = pos.z - o.body.position.z;
+      const od = Math.hypot(ox, oz);
+      if (od < 0.01 || od > 1.1) continue;
+      const oWalking = o.steps[o.si]?.t === 'go';
+      if (oWalking) {
+        const ahead = -(ox * dx + oz * dz) / d;
+        const side = Math.abs(ox * dz - oz * dx) / d;
+        const sameWay = Math.sin(o.body.facing) * dx + Math.cos(o.body.facing) * dz > 0.5 * d;
+        if (sameWay && ahead > 0 && ahead < 1.0 && side < 0.5) yieldTo = Math.min(yieldTo, Math.max(0, (ahead - 0.55) / 0.45));
       }
-      const ml = Math.hypot(mx, mz) || 1;
-      mx /= ml;
-      mz /= ml;
+      if (apart && od < 0.85 && (oWalking || !o.body.seated)) {
+        mx += (ox / od) * (0.85 - od) * 0.9;
+        mz += (oz / od) * (0.85 - od) * 0.9;
+      }
     }
-    const speed = (s.speed ?? WALK) * Math.min(1, 0.35 + d / 0.6);
+    // Round the farmer, anywhere (inside buildings too). One standing in a doorway or a narrow
+    // way is waited for a moment, then squeezed past.
+    if (a.squeeze > 0) a.squeeze -= dt;
+    else if (farmerD < FARMER_ROOM && a.stuck > 1.2) a.squeeze = 2.5;
+    if (a.squeeze <= 0 && farmerD > 0.01 && farmerD < FARMER_ROOM) {
+      mx -= ((f.player.x - pos.x) / farmerD) * (FARMER_ROOM - farmerD) * 1.4;
+      mz -= ((f.player.z - pos.z) / farmerD) * (FARMER_ROOM - farmerD) * 1.4;
+    }
+    // Never backwards: at most a step to the side.
+    const along = (mx * dx + mz * dz) / d;
+    if (along < 0.1) {
+      mx += (dx / d) * (0.1 - along);
+      mz += (dz / d) * (0.1 - along);
+    }
+    const ml = Math.hypot(mx, mz) || 1;
+    mx /= ml;
+    mz /= ml;
+    const speed = (s.speed ?? WALK) * Math.min(1, 0.35 + d / 0.6) * yieldTo;
     a.body.update(dt, { x: mx * speed, z: mz * speed }, false, f.colliders, f.bounds, this.heightAt);
-    // Stuck against something (a building put down in the way, a gate): plan again.
+    // Stuck against something (a building put down in the way, a gate): plan again. Waiting
+    // behind someone counts for less.
     if (d < a.best - 0.06) {
       a.best = d;
       a.stuck = 0;
     } else {
-      a.stuck += dt;
+      a.stuck += yieldTo < 0.3 ? dt * 0.4 : dt;
       // Pressed against something right by the spot: close enough.
       if (last && d < 0.6 && a.stuck > 0.8) {
         this.arrived(a, s);
@@ -1035,6 +1136,11 @@ export class NpcManager {
 
   private plan(a: Actor, s: Extract<Step, { t: 'go' }>, grid: NavGrid): Point2[] | null {
     const pos = { x: a.body.position.x, z: a.body.position.z };
+    // Already out through the door (nearer the step outside than the point inside it): out.
+    if (a.inside && s.leave) {
+      const d = doorway(a.inside);
+      if (Math.hypot(pos.x - d.stand.x, pos.z - d.stand.z) < Math.hypot(pos.x - d.in.x, pos.z - d.in.z)) a.inside = null;
+    }
     const leave = a.inside && s.leave ? s.leave : [];
     // The doorway's points are inside, outside the door, in front: past the second, out.
     a.outAt = leave.length >= 2 ? leave.length - 1 : -1;

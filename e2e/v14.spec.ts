@@ -42,12 +42,13 @@ test('the tutorial’s rice step: plough a paddy and plant rice seedlings', asyn
   await expect.poll(() => readSavedJson(page, `plots.${PADDY_INDEX}.state.cropId`), { timeout: 20_000 }).toBe('rice');
   expect(await readSavedJson(page, `plots.${PADDY_INDEX}.id`)).toBe('paddy-0');
 
-  // Planted in the rains, the pipe keeps the paddy flooded; in the dry season it needs water.
+  // Planted in the rains, the rain keeps the paddy flooded; in the dry season it waits for the
+  // pump (v1.7; it was a bamboo pipe and the can until then).
   const rainy = seasonAt(await farmNow(page)).id === 'rainy';
   const plotCard = page.locator('.plot-card');
   await expect(plotCard).toBeVisible();
-  if (rainy) await expect(plotCard).toContainText('Irrigated');
-  else await expect(plotCard).not.toContainText('Irrigated');
+  if (rainy) await expect(plotCard).toContainText('Rain-fed');
+  else await expect(plotCard).not.toContainText('Rain-fed');
   expect(errors).toEqual([]);
 });
 

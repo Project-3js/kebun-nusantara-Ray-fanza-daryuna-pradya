@@ -126,7 +126,7 @@ describe('schema migration', () => {
   });
 
   it('schema 8 → 9 (v1.4): adds the six paddies, moves the tutorial past the rice steps, gives rice seedlings', () => {
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(9);
     const base = createNewGameState(T0);
     const paddies = plotLayout().filter((s) => s.type === 'paddy').map((s) => s.id);
     expect(paddies).toEqual(['paddy-0', 'paddy-1', 'paddy-2', 'paddy-3', 'paddy-4', 'paddy-5']);
@@ -164,6 +164,30 @@ describe('schema migration', () => {
     // A finished tutorial stays finished, at the new end.
     const done = migrate(structuredClone({ ...v13, tutorial: { status: 'completed', stepIndex: 16, seen: [] } }), 8);
     expect(done.ok && (done.data as typeof base).tutorial).toEqual({ status: 'completed', stepIndex: TUTORIAL_STEPS.length, seen: [] });
+  });
+
+  it('schema 9 → 10 (v1.7): nothing changes; a planted plot may now say what birds ate (0–2)', () => {
+    expect(SCHEMA_VERSION).toBe(10);
+    const v9 = createNewGameState(T0);
+    v9.plots[v9.plots.length - 1] = { id: v9.plots[v9.plots.length - 1]!.id, state: { kind: 'planted', cropId: 'rice', plantedAt: T0, wateredAt: null, fertilized: true } };
+    const out = migrate(structuredClone(v9), 9);
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.data).toEqual(v9);
+    // What birds ate is kept, 1 or 2; 0 is left out; anything else is refused.
+    const withPecked = (pecked: unknown) => {
+      const s = structuredClone(v9) as unknown as { plots: Array<{ state: Record<string, unknown> }> };
+      s.plots[s.plots.length - 1]!.state.pecked = pecked;
+      return validateGameState(s);
+    };
+    for (const n of [1, 2]) {
+      const r = withPecked(n);
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.value.plots[r.value.plots.length - 1]!.state).toMatchObject({ kind: 'planted', pecked: n });
+    }
+    const zero = withPecked(0);
+    expect(zero.ok && 'pecked' in zero.value.plots[zero.value.plots.length - 1]!.state).toBe(false);
+    for (const bad of [3, -1, 1.5, '2', null]) expect(withPecked(bad).ok, String(bad)).toBe(false);
   });
 
   it('does not mutate the input while migrating', () => {

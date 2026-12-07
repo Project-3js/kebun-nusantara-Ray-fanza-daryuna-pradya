@@ -7,7 +7,7 @@ import { COMPOST_BIN_POS, SEED_CRATE_POS, WELL } from './layout';
 import type { WellBucket } from './well';
 import { NpcManager } from './npcs';
 import { buildRegionProps, type RegionPropSet } from './regionProps';
-import { Sawah } from './sawah';
+import { EMBUNG_LEVEL, POND_COLLIDER, PUMP, ROPE_POST, Sawah } from './sawah';
 import { buildStructures } from './structures';
 import { Farmhouse, farmhouseColliders, farmhouseFloorAt } from './farmhouse';
 import { capingGeometry } from '../player/characterModel';
@@ -19,10 +19,12 @@ import type { WalkInBuilding } from './walkIn';
 import { buildWarung, warungColliders, warungPlayerColliders } from './warung';
 
 export interface PropTarget {
-  id: 'seed-crate' | 'compost-bin' | 'well';
+  id: 'seed-crate' | 'compost-bin' | 'well' | 'pump' | 'rope';
   x: number;
   z: number;
   mesh: THREE.Object3D;
+  /** Where to walk to when it is tapped from afar. */
+  stand?: { x: number; z: number };
 }
 
 /** The world: terrain, water, buildings, regions, vegetation, villagers and colliders. */
@@ -40,7 +42,7 @@ export class World {
   readonly facilities: FacilitySet;
   readonly regionProps: RegionPropSet;
   readonly npcs: NpcManager;
-  /** The rice paddies' terraces, dikes, pipe and ducks (v1.4). */
+  /** The rice paddies' terraces and dikes, the pump, tali kaleng, saung, birds and ducks (v1.4, v1.7). */
   readonly sawah: Sawah;
   private readonly vegetation: VegetationSet;
   private readonly water: THREE.Mesh;
@@ -75,7 +77,8 @@ export class World {
     // The sambal kitchen's walls only stand once it is built (setExtraColliders, 'kitchen').
     const fixedBuildings = this.buildings.filter((b) => b.id !== 'sambal-kitchen');
     const shared = [...structures.colliders, ...farmhouseColliders(), ...fixedBuildings.flatMap((b) => b.colliders), ...this.vegetation.colliders];
-    this.staticColliders = [...shared, ...this.facilities.colliders, ...warungPlayerColliders()];
+    // v1.7: the farmer no longer walks into the embung (villagers' walking grid kept clear of it already).
+    this.staticColliders = [...shared, ...this.facilities.colliders, ...warungPlayerColliders(), POND_COLLIDER];
     this.staticNpcColliders = [...shared, ...this.facilities.npcColliders, ...warungColliders()];
     this.gateColliders = [...this.regionProps.gateColliders.values()];
     this.active = [...this.staticColliders, ...this.gateColliders];
@@ -100,6 +103,9 @@ export class World {
       { id: 'compost-bin', x: COMPOST_BIN_POS.x, z: COMPOST_BIN_POS.z, mesh: structures.compostBin },
       // v1.2: the well fills the watering can.
       { id: 'well', x: WELL.x, z: WELL.z, mesh: structures.well },
+      // v1.7: the pump by the embung waters the paddies; the tali kaleng scares birds off them.
+      { id: 'pump', x: PUMP.x, z: PUMP.z, mesh: this.sawah.pumpMesh, stand: PUMP.stand },
+      { id: 'rope', x: ROPE_POST.x, z: ROPE_POST.z, mesh: this.sawah.ropePostMesh, stand: ROPE_POST.stand },
     ];
     this.wellBucket = structures.wellBucket;
   }
@@ -111,6 +117,15 @@ export class World {
   setSeason(season: 'rainy' | 'dry'): void {
     const mat = this.terrain.material as THREE.MeshStandardMaterial;
     mat.color.set(season === 'dry' ? '#f2e7b8' : '#ffffff');
+    // v1.7: the embung runs lower in the dry season, when the pump draws on it.
+    this.embungLevel = EMBUNG_LEVEL[season];
+  }
+
+  private embungLevel: number = EMBUNG_LEVEL.rainy;
+
+  /** The embung's water surface now (it bobs a little). */
+  get waterLevel(): number {
+    return this.water.position.y;
   }
 
   /** Colliders in effect now: everything solid plus the gates of locked regions. */
@@ -202,6 +217,6 @@ export class World {
     for (const b of this.buildings) b.update(dt);
     this.wellBucket.update(dt);
     this.regionProps.update(time);
-    this.water.position.y = -0.62 + Math.sin(time * 0.8) * 0.02;
+    this.water.position.y = this.embungLevel + Math.sin(time * 0.8) * 0.02;
   }
 }

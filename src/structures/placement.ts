@@ -56,7 +56,8 @@ function fixedBlockers(): { rects: Rect[]; circles: Array<{ x: number; z: number
   const rects: Rect[] = [
     { minX: FENCE.minX - 0.6, maxX: FENCE.maxX + 0.6, minZ: FENCE.minZ - 0.6, maxZ: FENCE.maxZ + 0.6 },
     { minX: HOUSE.x - HOUSE.width / 2 - 0.8, maxX: HOUSE.x + HOUSE.width / 2 + 0.8, minZ: HOUSE.z - HOUSE.depth / 2 - 0.8, maxZ: HOUSE.z + HOUSE.depth / 2 + 3 },
-    // v1.4: the paddy terraces and the bamboo pipe north of them. Like the embung below, they
+    // v1.4: the paddy terraces and the strip north of them (the bamboo pipe until v1.7, the
+    // tali kaleng's post since). Like the embung below, they
     // stay inside the ground the old pond kept free, so no building placed before v1.4 is in
     // the way (saved buildings are checked again when a farm loads).
     { minX: SAWAH.minX, maxX: SAWAH.maxX, minZ: SAWAH.minZ, maxZ: SAWAH.maxZ },
@@ -80,6 +81,17 @@ function fixedBlockers(): { rects: Rect[]; circles: Array<{ x: number; z: number
 }
 
 const FIXED = fixedBlockers();
+
+/**
+ * Whether nothing may be built at a point (within `margin` of the edge of a blocked area, or
+ * deeper). Fixed scenery added later (v1.7: the pump, the saung, the scarecrow) is drawn only
+ * where this holds, so no building placed earlier can stand in its way.
+ */
+export function noBuildAt(x: number, z: number, margin = 0): boolean {
+  for (const r of FIXED.rects) if (x > r.minX + margin && x < r.maxX - margin && z > r.minZ + margin && z < r.maxZ - margin) return true;
+  for (const c of FIXED.circles) if (Math.hypot(x - c.x, z - c.z) < c.r - margin) return true;
+  return false;
+}
 
 export type PlacementCheck = { ok: true } | { ok: false; reason: string };
 

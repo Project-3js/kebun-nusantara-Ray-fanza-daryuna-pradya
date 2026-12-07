@@ -113,7 +113,7 @@ test('the save holds no villager state: after a reload at lunchtime they are on 
   await expect
     .poll(async () => (await debug(page, (d) => d.npcs())).filter((n) => n.seated && n.id.startsWith('npc:')).length)
     .toBe(3);
-  // Still save schema 9, with nothing added for villagers.
+  // The save's schema (10 since v1.7, for what birds ate), with nothing added for villagers.
   const schema = await page.evaluate(
     () =>
       new Promise<number>((resolve) => {
@@ -127,7 +127,7 @@ test('the save holds no villager state: after a reload at lunchtime they are on 
         };
       }),
   );
-  expect(schema).toBe(9);
+  expect(schema).toBe(10);
   expect(await readSavedJson(page, 'villagers')).toBeUndefined();
   expect(await readSavedJson(page, 'npcs')).toBeUndefined();
   expect(errors).toEqual([]);

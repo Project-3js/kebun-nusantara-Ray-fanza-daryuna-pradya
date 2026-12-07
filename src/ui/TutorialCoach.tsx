@@ -110,6 +110,12 @@ function show(el: HTMLElement | null, on: boolean): void {
   if (el) el.hidden = !on;
 }
 
+/** Seconds as m:ss. */
+function clockTime(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export function TutorialCoach(): ReactElement | null {
   const { store, commands } = useGame();
   const tutorial = useUi(store, (s) => s.tutorial);
@@ -225,7 +231,24 @@ export function TutorialCoach(): ReactElement | null {
         <p className="coach__step">{t('Step {step} of {total}', { step: tutorial.step, total: tutorial.total })}</p>
         <h2 className="coach__title">{tutorial.title}</h2>
         <p className="coach__body">{tutorial.body}</p>
+        {/* The harvest step (v1.7): how long the crop still needs, and a way past the wait. */}
+        {tutorial.skip && (
+          <p className="coach__wait">
+            {tutorial.skip.kind === 'ripen' ? t('Ready in {time}.', { time: clockTime(tutorial.skip.seconds) }) : t('Nothing quick is growing in the field yet.')}
+          </p>
+        )}
         <div className="coach__actions">
+          {tutorial.skip && (
+            <button
+              className="btn btn--secondary btn--small coach__skip-wait"
+              onClick={(ev) => {
+                ev.currentTarget.blur();
+                commands.skipTutorialWait();
+              }}
+            >
+              {tutorial.skip.kind === 'ripen' ? t('Skip the wait') : t('Skip this step')}
+            </button>
+          )}
           {tutorial.kind === 'info' && (
             <button
               className="btn btn--primary btn--small"

@@ -15,7 +15,15 @@ import { t } from '../i18n/i18n';
 export type PlotState =
   | { kind: 'wild' }
   | { kind: 'tilled' }
-  | { kind: 'planted'; cropId: string; plantedAt: number; wateredAt: number | null; fertilized: boolean };
+  | {
+      kind: 'planted';
+      cropId: string;
+      plantedAt: number;
+      wateredAt: number | null;
+      fertilized: boolean;
+      /** Times a flock of birds ate from it unchased (v1.7, schema 10): 0–2, absent is 0. */
+      pecked?: number;
+    };
 
 export interface Plot {
   id: string;
@@ -53,7 +61,8 @@ export type FarmError =
   | 'crop-ready'
   | 'wrong-plot'
   | 'backpack-full'
-  | 'can-empty';
+  | 'can-empty'
+  | 'use-pump';
 
 export type FarmResult =
   | { ok: true; plot: Plot; backpack: Container; harvest?: HarvestOutcome }
@@ -65,12 +74,53 @@ export function isPaddy(plotId: string): boolean {
 }
 
 /**
- * Whether a paddy planted at this moment is irrigated: in the rainy season the bamboo pipe
- * runs full and keeps it flooded; in the dry season the spring runs low, so rice needs
- * watering (or a shower) like any crop.
+ * Whether a paddy planted at this moment is irrigated: in the rainy season the paddies are
+ * rain-fed (sawah tadah hujan), the dikes holding the rain, the overflow spilling down to the
+ * lower terrace and on into the embung. In the dry season no water comes by itself (v1.7: the
+ * bamboo pipe from a spring is gone; it ran uphill): the pump by the embung lifts the water
+ * kept there up to the upper terrace (pumpWater), or a shower does it.
  */
 export function paddyIrrigated(plantedAt: number): boolean {
   return seasonAt(plantedAt).id === 'rainy';
+}
+
+/** Whether ploughed paddies stand under water now (v1.7): only while the rains keep them full. */
+export function paddiesFlooded(now: number): boolean {
+  return seasonAt(now).id === 'rainy';
+}
+
+/**
+ * How long ploughed paddies stay under water after the pump has run (v1.7): half a day. Not
+ * saved: after a reload a ploughed paddy in the dry season is dry again (planted ones keep their
+ * watering, which is saved).
+ */
+export const PUMP_FLOOD_MS = 12 * 60_000;
+
+/** Whether a ploughed paddy stands under water: the rains, or the pump not long ago. */
+export function ploughedPaddyFlooded(now: number, pumpedAt: number | null): boolean {
+  return paddiesFlooded(now) || (pumpedAt !== null && now >= pumpedAt && now - pumpedAt < PUMP_FLOOD_MS);
+}
+
+/** Why the watering can isn't for paddies (v1.7). */
+export const PADDY_PUMP_MESSAGE = 'Paddies get their water from the pump by the embung, not from the watering can.';
+
+/** Most a flock can take from one paddy (v1.7); a harvest never drops below one sack of grain. */
+export const MAX_PECKED = 2;
+
+/** A rice paddy that is planted, still growing, and not watered by the rains, a shower or the pump. */
+export function paddyNeedsWater(plot: Plot, now: number): boolean {
+  return isPaddy(plot.id) && plot.state.kind === 'planted' && !isReady(plot, now) && !isWatered(plot, now);
+}
+
+/** The pump by the embung (v1.7): floods every paddy that needs water. */
+export function pumpWater(plots: readonly Plot[], now: number): { plots: Plot[]; watered: string[] } {
+  const watered: string[] = [];
+  const out = plots.map((p) => {
+    if (!paddyNeedsWater(p, now) || p.state.kind !== 'planted') return p;
+    watered.push(p.id);
+    return { id: p.id, state: { ...p.state, wateredAt: now } };
+  });
+  return { plots: watered.length ? out : [...plots], watered };
 }
 
 /**
@@ -98,6 +148,36 @@ export function isReady(plot: Plot, now: number): boolean {
   if (plot.state.kind !== 'planted') return false;
   const crop = getCrop(plot.state.cropId);
   return crop !== undefined && growthProgress(plot.state.plantedAt, crop.growthDurationSec, now) >= 1;
+}
+
+/** The tutorial's "skip the wait" (v1.7) ripens only quick crops: the starter ones, six minutes at most. */
+export const TUTORIAL_RIPEN_MAX_SEC = 6 * 60;
+
+/**
+ * The growing crop the tutorial's harvest step may ripen at once (v1.7): in a field plot, one
+ * of the quick crops, the one closest to ready. Null when none is growing.
+ */
+export function tutorialRipenCandidate(plots: readonly Plot[], now: number): { plotId: string; remainingMs: number } | null {
+  let best: { plotId: string; remainingMs: number } | null = null;
+  for (const p of plots) {
+    const s = p.state;
+    if (s.kind !== 'planted' || slotFor(p.id)?.type !== 'field') continue;
+    const crop = getCrop(s.cropId);
+    if (!crop || crop.growthDurationSec > TUTORIAL_RIPEN_MAX_SEC) continue;
+    const remainingMs = s.plantedAt + crop.growthDurationSec * 1000 - now;
+    if (remainingMs <= 0) continue;
+    if (!best || remainingMs < best.remainingMs) best = { plotId: p.id, remainingMs };
+  }
+  return best;
+}
+
+/** Ripe at once: as if planted as long ago as the crop takes to grow. Watering and compost stay. */
+export function ripenPlot(plot: Plot, now: number): Plot {
+  const s = plot.state;
+  if (s.kind !== 'planted') return plot;
+  const crop = getCrop(s.cropId);
+  if (!crop) return plot;
+  return { id: plot.id, state: { ...s, plantedAt: Math.min(s.plantedAt, now - crop.growthDurationSec * 1000 - 1) } };
 }
 
 export function tillPlot(plot: Plot, backpack: Container): FarmResult {
@@ -155,7 +235,10 @@ export function harvestPlot(plot: Plot, backpack: Container, now: number, opts: 
   if (!crop) return { ok: false, error: 'unknown-crop' };
   if (!isReady(plot, now)) return { ok: false, error: 'not-ready' };
   const base = harvestOutcome(crop, { watered: isWatered(plot, now), fertilized: s.fertilized, inSeason: plantedInSeason(crop.id, s.plantedAt) });
-  const outcome = opts.ducks && crop.plotType === 'paddy' ? { ...base, produceQuantity: base.produceQuantity + DUCK_RICE_BONUS } : base;
+  const fed = opts.ducks && crop.plotType === 'paddy' ? { ...base, produceQuantity: base.produceQuantity + DUCK_RICE_BONUS } : base;
+  // What birds ate (v1.7), never the last of it.
+  const pecked = Math.min(MAX_PECKED, Math.max(0, Math.floor(s.pecked ?? 0)));
+  const outcome = pecked > 0 ? { ...fed, produceQuantity: Math.max(1, fed.produceQuantity - pecked), lostToBirds: fed.produceQuantity - Math.max(1, fed.produceQuantity - pecked) } : fed;
   const stored = applyDeltas(backpack, [
     { itemId: outcome.produceItemId, delta: outcome.produceQuantity },
     { itemId: outcome.seedItemId, delta: outcome.seedQuantity },
@@ -186,6 +269,8 @@ export function performAction(action: FarmAction, plot: Plot, ctx: ActionContext
     }
     case 'water':
       // The farmer waters from the can; workers and rain water without it (waterPlot itself).
+      // Not paddies: they are flooded from the pump (v1.7).
+      if (isPaddy(plot.id)) return { ok: false, error: 'use-pump' };
       if (ctx.canWater <= 0) return { ok: false, error: 'can-empty' };
       return waterPlot(plot, ctx.backpack, ctx.now);
     case 'fertilize':
@@ -226,7 +311,8 @@ function canPerformWithTool(plot: Plot, tool: ToolId, now: number): boolean {
     case 'seeds':
       return s.kind === 'tilled';
     case 'can':
-      return s.kind === 'planted' && !isWatered(plot, now) && !isReady(plot, now);
+      // Paddies take their water from the pump (v1.7).
+      return s.kind === 'planted' && !isPaddy(plot.id) && !isWatered(plot, now) && !isReady(plot, now);
     case 'fertilizer':
       return s.kind === 'planted' && !s.fertilized && !isReady(plot, now);
     case 'auto':
@@ -280,6 +366,11 @@ export function recommendAction(plot: Plot, ctx: ActionContext): ActionPlan {
   if (s.kind === 'tilled') return planFor('plant', plot, ctx);
   if (isReady(plot, ctx.now)) return planFor('harvest', plot, ctx);
   const canCompost = !s.fertilized && countItem(ctx.backpack, FERTILIZER_ITEM_ID) > 0;
+  if (!isWatered(plot, ctx.now) && isPaddy(plot.id)) {
+    // A paddy is flooded from the pump by the embung (v1.7); compost meanwhile, if there is any.
+    if (canCompost) return planFor('fertilize', plot, ctx);
+    return { action: null, tool: null, label: t('Needs water'), enabled: false, reason: t(PADDY_PUMP_MESSAGE) };
+  }
   if (!isWatered(plot, ctx.now)) {
     // With an empty can, compost (if any) comes first; then it asks for water again.
     if (ctx.canWater <= 0 && canCompost) return planFor('fertilize', plot, ctx);
@@ -311,4 +402,5 @@ export const FARM_ERROR_MESSAGES: Record<FarmError, string> = {
   'wrong-plot': 'That doesn’t grow here. Trees need tree slots, rice needs a paddy, and each crop has its own region.',
   'backpack-full': 'Your backpack is full. Make compost from spare harvest to free up space.',
   'can-empty': CAN_EMPTY_MESSAGE,
+  'use-pump': PADDY_PUMP_MESSAGE,
 };

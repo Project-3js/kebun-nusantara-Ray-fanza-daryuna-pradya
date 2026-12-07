@@ -290,6 +290,11 @@ export interface TutorialView {
   total: number;
   kind: 'info' | 'action';
   target: { kind: 'hud'; key: string } | { kind: 'world' } | null;
+  /**
+   * The harvest step's way past the wait (v1.7): ripen the quick crop closest to ready (and how
+   * many seconds it still has), or pass the step when nothing quick is growing.
+   */
+  skip: { kind: 'ripen'; seconds: number } | { kind: 'step'; seconds: null } | null;
 }
 
 export interface PwaState {

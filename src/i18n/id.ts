@@ -924,7 +924,6 @@ export const ID: Readonly<Record<string, string>> = {
   // ------------------------------------------------------------------ seasons (v1.4)
   "Your level and XP, the region you are in, your coins, the season, and the time and weather. A day lasts 24 minutes and a season 10 days; crops keep growing while the game is closed.": "Level dan XP-mu, wilayah tempatmu berada, koinmu, musim, serta waktu dan cuaca. Satu hari berlangsung 24 menit dan satu musim 10 hari; tanaman tetap tumbuh saat game ditutup.",
   "Level, coins, season and time": "Level, koin, musim, dan waktu",
-  "These terraced paddies are for rice. Rice does best in the rainy season, when the bamboo pipe keeps them flooded; in the dry season, water them yourself. Rice is harvested as gabah, and the mill turns gabah into beras.": "Sawah bertingkat ini untuk padi. Padi paling bagus ditanam di musim hujan, saat pipa bambu menjaga sawah tetap tergenang; di musim kemarau, siram sendiri. Padi dipanen sebagai gabah, lalu penggilingan mengubah gabah menjadi beras.",
   "Rainy season": "Musim hujan",
   "Dry season": "Musim kemarau",
   "Rainy": "Hujan",
@@ -932,14 +931,10 @@ export const ID: Readonly<Record<string, string>> = {
   "{season}, day {day} of {days}": "{season}, hari ke-{day} dari {days}",
   "{season} in {time}": "{season} dalam {time}",
   "The rainy season has begun. Rain waters the crops more often and the paddies run full: time for rice, tubers and pineapple.": "Musim hujan telah tiba. Hujan lebih sering menyiram tanaman dan sawah terairi penuh: saatnya menanam padi, umbi-umbian, dan nanas.",
-  "The dry season has begun. It rarely rains, so water your crops and paddies yourself: time for corn, chili, tomatoes and coffee.": "Musim kemarau telah tiba. Jarang hujan, jadi siram sendiri tanaman dan sawahmu: saatnya menanam jagung, cabai, tomat, dan kopi.",
   "Fallow paddy": "Sawah bera",
   "Plough it to plant rice.": "Bajak dulu untuk menanam padi.",
   "Ploughed paddy": "Sawah siap tanam",
-  "Ready for rice seedlings. In the dry season the pipe runs low: water the rice yourself.": "Siap ditanami bibit padi. Di musim kemarau air pipa sedikit: siram sendiri padinya.",
-  "Ready for rice seedlings. The pipe keeps it flooded.": "Siap ditanami bibit padi. Pipa bambu menjaganya tetap tergenang.",
   "Planted in its season: one more at harvest": "Ditanam di musimnya: panen bertambah satu",
-  "Irrigated: the pipe keeps it flooded": "Diairi: pipa bambu menjaganya tetap tergenang",
   "In season": "Sedang musim",
   "Best in the rainy season": "Paling bagus di musim hujan",
   "Best in the dry season": "Paling bagus di musim kemarau",
@@ -1004,4 +999,37 @@ export const ID: Readonly<Record<string, string>> = {
   "Selamat pagi, Nak! Off to the fields already?": "Selamat pagi, Nak! Sudah mau ke ladang?",
   "Hot today. Don’t forget to drink, Nak.": "Panas sekali hari ini. Jangan lupa minum, Nak.",
   "The sun is going down. Time to finish up.": "Matahari mulai turun. Saatnya beres-beres.",
+
+  // ------------------------------------------------------------------ tutorial: skipping the wait for the harvest (v1.7)
+  "Ready in {time}.": "Siap dalam {time}.",
+  "Nothing quick is growing in the field yet.": "Belum ada tanaman cepat yang tumbuh di ladang.",
+  "Skip the wait": "Lewati menunggu",
+  "Skip this step": "Lewati langkah ini",
+
+  // ------------------------------------------------------------------ the sawah: water, the pump and birds (v1.7)
+  "Needs water": "Perlu air",
+  "Paddies get their water from the pump by the embung, not from the watering can.": "Sawah diairi dari pompa air di tepi embung, bukan dengan penyiram.",
+
+  // ------------------------------------------------------------------ the sawah: water, the pump and birds (v1.7), continued
+  "These terraced paddies are for rice. In the rainy season the rain keeps them flooded; in the dry season, start the water pump by the embung. Birds come for ripening rice: chase them off. Rice is harvested as gabah, and the mill turns gabah into beras.": "Sawah berundak ini untuk padi. Saat musim hujan, hujan membuatnya tergenang; saat kemarau, nyalakan pompa air di tepi embung. Burung datang ke padi yang menguning: usir mereka. Padi dipanen sebagai gabah, dan penggilingan mengubah gabah menjadi beras.",
+  "The dry season has begun. It rarely rains, so water your crops; the pump by the embung waters the paddies. Time for corn, chili, tomatoes and coffee.": "Musim kemarau telah tiba. Jarang hujan, jadi siram tanamanmu; pompa air di tepi embung mengairi sawah. Saatnya menanam jagung, cabai, tomat, dan kopi.",
+  "The pump floods 1 paddy.": "Pompa mengairi 1 petak sawah.",
+  "The pump floods {n} paddies.": "Pompa mengairi {n} petak sawah.",
+  "The rains keep the paddies flooded now; the pump is for the dry season.": "Hujan sedang menggenangi sawah; pompa dipakai saat kemarau.",
+  "No rice in the paddies needs water now.": "Tidak ada padi di sawah yang perlu diairi sekarang.",
+  "A flock of bondol has come down on the rice! Walk up to them, or pull the tali kaleng north of the paddies.": "Sekawanan burung bondol hinggap di padi! Datangi mereka, atau tarik tali kaleng di utara sawah.",
+  "The birds fly off.": "Burungnya terbang menjauh.",
+  "The bondol ate some of the rice in a paddy ({n} of {max} times). Chase them off next time!": "Burung bondol memakan sebagian padi di satu petak ({n} dari {max} kali). Usir mereka lain kali!",
+  "Start the water pump (1 paddy)": "Nyalakan pompa air (1 petak)",
+  "Start the water pump ({n} paddies)": "Nyalakan pompa air ({n} petak)",
+  "Water pump": "Pompa air",
+  "Pull the tali kaleng: birds on the rice!": "Tarik tali kaleng: ada burung di padi!",
+  "Pull the tali kaleng": "Tarik tali kaleng",
+
+  // ------------------------------------------------------------------ the sawah: the plot card (v1.7)
+  "Ready for rice seedlings. Dry now: once the rice is in, flood it with the pump by the embung.": "Siap ditanami bibit padi. Sedang kering: setelah padi ditanam, airi dengan pompa di tepi embung.",
+  "Ready for rice seedlings. The rains keep it flooded.": "Siap ditanami bibit padi. Hujan menjaganya tetap tergenang.",
+  "Rain-fed: the rains keep it flooded": "Tadah hujan: hujan menjaganya tetap tergenang",
+  "Needs water: start the pump by the embung": "Perlu air: nyalakan pompa di tepi embung",
+  "Birds ate from it: {n} less at harvest": "Dimakan burung: panen berkurang {n}",
 };

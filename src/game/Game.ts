@@ -11,14 +11,22 @@ import {
   TOOLS,
   availableSeeds,
   isReady,
+  paddiesFlooded,
+  ploughedPaddyFlooded,
+  paddyNeedsWater,
   performAction,
+  pumpWater,
   resolveAction,
+  ripenPlot,
+  tutorialRipenCandidate,
   type ActionContext,
   type FarmAction,
   type Plot,
   type ToolId,
 } from '../farming/farming';
 import { claimSeedCrate, compostCandidate, makeCompost, seedCrateAvailable } from '../farming/farmProps';
+import { createBirdState, peckPlot, stepBirds, type BirdEvent } from '../farming/birds';
+import { workerPhaseAt } from '../npc/schedule';
 import { cropStage, formatDuration, growthProgress, remainingMs } from '../farming/growth';
 import { PlotRenderer } from '../farming/PlotRenderer';
 import { InputManager, type InputFrame } from '../input/InputManager';
@@ -108,6 +116,7 @@ export interface GameCommands {
   skipTutorial(): void;
   replayTutorial(): void;
   nextTutorialStep(): void;
+  skipTutorialWait(): void;
   showTutorialPlace(): void;
   tutorialAnchor(): { x: number; y: number; onScreen: boolean } | null;
   updateSettings(patch: Partial<GameSettings>): Promise<void>;
@@ -177,6 +186,16 @@ export class Game implements GameCommands {
   private lastSeason: 'rainy' | 'dry' | null = null;
   private lastMarketDay: number | null = null;
   private paddyDucks = 0;
+  /** Birds at the sawah (v1.7): flocks come and go with play, only `pecked` is saved. */
+  private birds = createBirdState();
+  /** The farmer pulled the tali kaleng this frame. */
+  private ropePulled = false;
+  private ropeCooldown = 0;
+  /** Seconds the pump still runs (v1.7), and when each paddy was last watered (to see workers pump). */
+  private pumpLeft = 0;
+  /** When the pump last ran (farm clock), for the ploughed paddies it flooded; not saved. */
+  private pumpedAt: number | null = null;
+  private paddyWatered = new Map<string, number | null>();
   /** The place in the farm the tutorial's glowing ring points at, if any ('farmer': follow him). */
   private tutorialPoint: THREE.Vector3 | 'farmer' | null = null;
   private world!: World;
@@ -316,7 +335,7 @@ export class Game implements GameCommands {
 
     const targets: InteractionTarget[] = [
       ...slots.map((s) => ({ id: s.id, kind: 'plot' as const, x: s.x, z: s.z, reach: INTERACTION.plotReach })),
-      ...this.world.props.map((p) => ({ id: p.id, kind: p.id, x: p.x, z: p.z, reach: INTERACTION.propReach })),
+      ...this.world.props.map((p) => ({ id: p.id, kind: p.id, x: p.x, z: p.z, reach: INTERACTION.propReach, ...(p.stand ? { stand: p.stand } : {}) })),
       ...Object.values(FACILITY_SITES).map((site) => {
         const front = facilityFront(site, 0);
         return { id: site.id, kind: 'facility' as const, x: front.x, z: front.z, reach: INTERACTION.facilityReach, stand: facilityFront(site, 1.0) };
@@ -477,7 +496,7 @@ export class Game implements GameCommands {
         this.refreshSawah(plots, now);
       }
     }
-    this.world.sawah.update(this.elapsed, this.paddyDucks, this.floodedPaddies);
+    this.updateSawah(dt, now);
     if (this.state) {
       this.watchSeason(now);
       this.watchMarket(now, this.state);
@@ -522,6 +541,8 @@ export class Game implements GameCommands {
       this.updateHouseView();
       return;
     }
+    // Birds only come while the farm is being played (not asleep, not paused, not away).
+    this.updateBirds(dt, now);
 
     if (input.toolSlot !== null) {
       const tool = TOOLS[input.toolSlot - 1];
@@ -639,6 +660,8 @@ export class Game implements GameCommands {
       this.claimWith(r, [{ type: 'forage', spotId: id }]);
     } else if (target.kind === 'seed-crate' || target.kind === 'compost-bin') this.interactProp(target.kind);
     else if (target.kind === 'well') this.interactWell();
+    else if (target.kind === 'pump') this.interactPump();
+    else if (target.kind === 'rope') this.pullRope();
     this.publishHud(this.clock.now());
   }
 
@@ -648,8 +671,18 @@ export class Game implements GameCommands {
     for (const p of plots) {
       const slot = slotFor(p.id);
       if (slot?.type !== 'paddy') continue;
-      const wet = p.state.kind === 'tilled' || (p.state.kind === 'planted' && !isReady(p, now) && isWatered(p, now));
+      // Ploughed paddies stand under water while the rains keep them full (v1.7); planted ones
+      // while watered (by the rains, a shower or the pump) until the rice ripens and they are drained.
+      const wet = (p.state.kind === 'tilled' && ploughedPaddyFlooded(now, this.pumpedAt)) || (p.state.kind === 'planted' && !isReady(p, now) && isWatered(p, now));
       if (wet) flooded.push({ x: slot.x, z: slot.z, y: this.world.heightAt(slot.x, slot.z) + 0.06 });
+      // A worker watering a paddy runs the pump too: show it running.
+      const watered = p.state.kind === 'planted' ? p.state.wateredAt : null;
+      const before = this.paddyWatered.get(p.id);
+      if (before !== undefined && watered !== null && watered !== before && now - watered < 5000 && !paddiesFlooded(now)) {
+        this.pumpLeft = Math.max(this.pumpLeft, 12);
+        if (this.pumpedAt !== now) this.pumped(now);
+      }
+      this.paddyWatered.set(p.id, watered);
     }
     this.floodedPaddies = flooded;
     const state = this.state ?? this.loadedState?.state;
@@ -686,7 +719,11 @@ export class Game implements GameCommands {
       this.toast(FARM_ERROR_MESSAGES[result.error], 'warning');
       return;
     }
-    s.plots = s.plots.map((p, i) => (i === index ? result.plot : p));
+    // Rice planted into a paddy the pump has just flooded starts out watered (v1.7).
+    const planted = result.plot;
+    const intoWater = plan.action === 'plant' && planted.state.kind === 'planted' && slotFor(plotId)?.type === 'paddy' && !paddiesFlooded(now) && ploughedPaddyFlooded(now, this.pumpedAt);
+    const placed = intoWater && planted.state.kind === 'planted' ? { id: planted.id, state: { ...planted.state, wateredAt: now } } : planted;
+    s.plots = s.plots.map((p, i) => (i === index ? placed : p));
     s.backpack = result.backpack;
     if (plan.action === 'water') {
       // performAction refused an empty can above, so there is water to pour.
@@ -732,6 +769,111 @@ export class Game implements GameCommands {
     this.toast(result.message, 'success');
     if (kind === 'compost-bin') this.progress([{ type: 'compost' }]);
     this.markDirty(true);
+  }
+
+  /**
+   * The pump by the embung (v1.7): floods every paddy that needs water, and runs for a while
+   * (the water comes out of the hose at the upper terrace and makes its way down).
+   */
+  private interactPump(): void {
+    const s = this.state!;
+    const now = this.clock.now();
+    const out = pumpWater(s.plots, now);
+    if (out.watered.length === 0) {
+      this.toast(this.pumpIdleReason(now), 'info');
+      return;
+    }
+    s.plots = out.plots;
+    this.pumped(now);
+    this.plots.sync(s.plots, now);
+    this.pumpLeft = 14;
+    this.player.playAction('use');
+    this.audio?.playEffect('pump');
+    s.stats.watered += out.watered.length;
+    this.progress(out.watered.map(() => ({ type: 'water' as const })));
+    this.toast(out.watered.length === 1 ? t('The pump floods 1 paddy.') : t('The pump floods {n} paddies.', { n: out.watered.length }), 'success');
+    this.markDirty(true);
+  }
+
+  /** The pump ran: it shows running, and ploughed paddies stand under water for a while. */
+  private pumped(now: number): void {
+    this.pumpedAt = now;
+    this.plots.setPumpedAt(now);
+  }
+
+  /** Why there is nothing for the pump to do. */
+  private pumpIdleReason(now: number): string {
+    return paddiesFlooded(now) ? t('The rains keep the paddies flooded now; the pump is for the dry season.') : t('No rice in the paddies needs water now.');
+  }
+
+  /** The tali kaleng (v1.7): the cans rattle across the paddies and any birds there fly off. */
+  private pullRope(): void {
+    if (this.ropeCooldown > 0) return;
+    this.ropeCooldown = 1.2;
+    this.ropePulled = true;
+    this.world.sawah.pullRope();
+    this.player.playAction('use');
+    this.audio?.playEffect('rattle');
+  }
+
+  /** Moves the birds on and shows what they do (v1.7). */
+  private updateBirds(dt: number, now: number): void {
+    const s = this.state!;
+    this.ropeCooldown = Math.max(0, this.ropeCooldown - dt);
+    const hour = dayPhase(now) * 24;
+    const workerInField = s.workers.list.some((w) => w.kind === 'field' && w.assignment === 'tropical-lowland' && workerPhaseAt(hour, true) === 'work');
+    const events = stepBirds(this.birds, dt, {
+      now,
+      hour,
+      raining: this.lowlandRain,
+      plots: s.plots,
+      farmer: { x: this.player.position.x, z: this.player.position.z },
+      workerInField,
+      pulled: this.ropePulled,
+      random: Math.random,
+    });
+    this.ropePulled = false;
+    for (const e of events) this.birdEvent(e, s, now);
+  }
+
+  private birdEvent(e: BirdEvent, s: GameState, now: number): void {
+    const near = Math.hypot(this.player.position.x - SAWAH_CENTRE.x, this.player.position.z - SAWAH_CENTRE.z) < 30;
+    if (e.type === 'arrive') {
+      if (near) this.audio?.playEffect('chirp');
+      this.toast(t('A flock of bondol has come down on the rice! Walk up to them, or pull the tali kaleng north of the paddies.'), 'warning');
+    } else if (e.type === 'chased') {
+      if (near) this.audio?.playEffect('flutter');
+      if (e.by !== 'worker') this.toast(t('The birds fly off.'), 'info');
+    } else {
+      const i = s.plots.findIndex((p) => p.id === e.plotId);
+      if (i < 0) return;
+      s.plots = s.plots.map((p, k) => (k === i ? peckPlot(p) : p));
+      this.plots.sync(s.plots, now);
+      this.markDirty(true);
+      const p = s.plots[i]!;
+      const n = p.state.kind === 'planted' ? (p.state.pecked ?? 0) : 0;
+      this.toast(t('The bondol ate some of the rice in a paddy ({n} of {max} times). Chase them off next time!', { n, max: 2 }), 'warning');
+    }
+  }
+
+  /** The sawah's scenery: water running, the pump, the ropes, egrets and the flock (v1.7). */
+  private updateSawah(dt: number, now: number): void {
+    this.pumpLeft = Math.max(0, this.pumpLeft - dt);
+    const f = this.birds.flock;
+    const slot = f ? slotFor(f.plotId) : undefined;
+    const hour = dayPhase(now) * 24;
+    this.world.sawah.update({
+      time: this.elapsed,
+      dt,
+      ducks: this.paddyDucks,
+      flooded: this.floodedPaddies,
+      flowing: (this.state || this.loadedState ? paddiesFlooded(now) : true) || this.pumpLeft > 0,
+      pumping: this.pumpLeft > 0,
+      waterLevel: this.world.waterLevel,
+      flock: f && slot ? { x: slot.x, z: slot.z, phase: f.phase, t: f.t } : null,
+      farmer: { x: this.player.position.x, z: this.player.position.z },
+      egretsOut: hour > 6.2 && hour < 18 && !this.lowlandRain,
+    });
   }
 
   /** Fills the watering can at the well: the bucket goes down, the farmer holds out the can. */
@@ -838,6 +980,35 @@ export class Game implements GameCommands {
     this.markDirty(true);
     if (s.tutorial.status === 'completed') this.toast(t('You’ve got the basics. Happy farming!'), 'success');
     this.publishHud(this.clock.now());
+  }
+
+  /**
+   * The harvest step's "skip the wait" (v1.7): the quick crop closest to ready ripens at once, so
+   * the harvest itself is still learnt; with nothing quick growing, the step is passed.
+   */
+  skipTutorialWait(): void {
+    const s = this.state;
+    if (!s || this.mode !== 'playing') return;
+    if (currentTutorialStep(s.tutorial)?.event !== 'harvested') return;
+    const now = this.clock.now();
+    if (s.plots.some((p) => isReady(p, now))) return;
+    const pick = tutorialRipenCandidate(s.plots, now);
+    if (pick) {
+      s.plots = s.plots.map((p) => (p.id === pick.plotId ? ripenPlot(p, now) : p));
+      this.plots.sync(s.plots, now);
+      this.markDirty(true);
+    } else {
+      this.tutorialEvent('harvested');
+    }
+    this.publishHud(now);
+  }
+
+  /** What the harvest step offers to skip, if nothing is ready yet (v1.7). */
+  private tutorialSkip(step: TutorialStep, now: number): TutorialView['skip'] {
+    const s = this.state!;
+    if (step.event !== 'harvested' || s.plots.some((p) => isReady(p, now))) return null;
+    const pick = tutorialRipenCandidate(s.plots, now);
+    return pick ? { kind: 'ripen', seconds: Math.ceil(pick.remainingMs / 1000) } : { kind: 'step', seconds: null };
   }
 
   /** Points the tutorial arrow at whatever the current step is about. */
@@ -1266,6 +1437,21 @@ export class Game implements GameCommands {
         }
         return { ...s.tutorial, id: currentTutorialStep(s.tutorial)?.id ?? null };
       },
+      /** v1.7: the birds at the sawah; with a paddy, a flock comes down on it now (for tests). */
+      birds: (plotId?: string) => {
+        if (plotId) this.birds.flock = { plotId, phase: 'landing', t: 0, leftBecause: null };
+        return { flock: this.birds.flock ? { ...this.birds.flock } : null, nextRoll: this.birds.nextRoll, cooldown: this.birds.cooldown };
+      },
+      /** v1.7: how long the pump still runs, and the embung's water level. */
+      pump: () => ({ left: this.pumpLeft, water: this.world.waterLevel }),
+      /** v1.7: moves the clock on to the start of the next rainy or dry season (for tests). */
+      toSeason: (id: 'rainy' | 'dry') => {
+        const now = this.clock.now();
+        const s = seasonAt(now);
+        const ms = s.id === id ? 0 : s.endsAt - now + 60_000;
+        if (ms > 0) this.advanceGameTime(ms);
+        return seasonAt(this.clock.now()).id;
+      },
       /** The watering can and the well's bucket. */
       well: () => ({ water: this.state?.wateringCan.water ?? null, busy: this.world.wellBucket.busy, depth: this.world.wellBucket.depth, full: this.world.wellBucket.full, pose: this.player.visualPose() }),
       /** The real torch lights: which flame each one is on and how bright it is now. */
@@ -1535,7 +1721,8 @@ export class Game implements GameCommands {
     this.npcFrustum.setFromProjectionMatrix(this.npcMatrix);
     const player = { x: this.player.position.x, z: this.player.position.z };
     const t0 = performance.now();
-    this.world.npcs.update(dt, { now, player, colliders: this.world.npcColliders, bounds: this.world.bounds, raining: this.lowlandRain, visible: this.npcVisible });
+    const talkingTo = this.panel?.startsWith('npc:') ? this.panel : null;
+    this.world.npcs.update(dt, { now, player, colliders: this.world.npcColliders, bounds: this.world.bounds, raining: this.lowlandRain, visible: this.npcVisible, talkingTo });
     this.npcMs += (performance.now() - t0 - this.npcMs) * 0.05;
     for (const t of this.npcTargets) {
       const p = this.world.npcs.positionOf(t.id);
@@ -1613,7 +1800,7 @@ export class Game implements GameCommands {
     this.toast(
       season === 'rainy'
         ? t('The rainy season has begun. Rain waters the crops more often and the paddies run full: time for rice, tubers and pineapple.')
-        : t('The dry season has begun. It rarely rains, so water your crops and paddies yourself: time for corn, chili, tomatoes and coffee.'),
+        : t('The dry season has begun. It rarely rains, so water your crops; the pump by the embung waters the paddies. Time for corn, chili, tomatoes and coffee.'),
       'info',
     );
   }
@@ -2013,7 +2200,8 @@ export class Game implements GameCommands {
       const plot = s.plots.find((p) => p.id === focus.id)!;
       const plan = resolveAction(plot, s.selectedTool, this.actionContext(now));
       plotCard = this.plotCard(plot, now);
-      prompt = plan.action
+      // (A plan with no action but a reason, like a dry paddy waiting for the pump, says so.)
+      prompt = plan.action || plan.reason
         ? { label: plan.label, tool: plan.tool, enabled: plan.enabled, ...(plan.reason ? { reason: plan.reason } : {}) }
         : { label: t('Growing'), tool: null, enabled: false, reason: plotCard.detail };
     } else if (focus?.kind === 'seed-crate') {
@@ -2071,6 +2259,11 @@ export class Game implements GameCommands {
         water < CAN_CAPACITY
           ? { label: t('Fill the watering can ({n}/{max})', { n: water, max: CAN_CAPACITY }), tool: 'can', enabled: true }
           : { label: t('Well'), tool: null, enabled: false, reason: t('Your watering can is full ({n}/{max}).', { n: water, max: CAN_CAPACITY }) };
+    } else if (focus?.kind === 'pump') {
+      const n = s.plots.filter((p) => paddyNeedsWater(p, now)).length;
+      prompt = n > 0 ? { label: n === 1 ? t('Start the water pump (1 paddy)') : t('Start the water pump ({n} paddies)', { n }), tool: null, enabled: true } : { label: t('Water pump'), tool: null, enabled: false, reason: this.pumpIdleReason(now) };
+    } else if (focus?.kind === 'rope') {
+      prompt = { label: this.birds.flock && this.birds.flock.phase !== 'leaving' ? t('Pull the tali kaleng: birds on the rice!') : t('Pull the tali kaleng'), tool: null, enabled: true };
     } else if (focus?.kind === 'compost-bin') {
       const c = compostCandidate(s.backpack);
       prompt = c
@@ -2091,6 +2284,7 @@ export class Game implements GameCommands {
           total: TUTORIAL_STEPS.length,
           kind: step.kind,
           target: this.tutorialTarget(step, now),
+          skip: this.tutorialSkip(step, now),
         }
       : null;
     if (!tutorial) this.tutorialPoint = null;
@@ -2155,7 +2349,7 @@ export class Game implements GameCommands {
       return { title: t('Wild grass'), detail: t('Till the soil to start farming.'), progress: null, watered: null, fertilized: null, ready: false };
     }
     if (st.kind === 'tilled') {
-      if (paddy) return { title: t('Ploughed paddy'), detail: dry ? t('Ready for rice seedlings. In the dry season the pipe runs low: water the rice yourself.') : t('Ready for rice seedlings. The pipe keeps it flooded.'), progress: null, watered: null, fertilized: null, ready: false };
+      if (paddy) return { title: t('Ploughed paddy'), detail: dry ? t('Ready for rice seedlings. Dry now: once the rice is in, flood it with the pump by the embung.') : t('Ready for rice seedlings. The rains keep it flooded.'), progress: null, watered: null, fertilized: null, ready: false };
       return { title: t('Tilled soil'), detail: t('Ready for seeds.'), progress: null, watered: null, fertilized: null, ready: false };
     }
     const crop = getCrop(st.cropId);
@@ -2165,7 +2359,10 @@ export class Game implements GameCommands {
     const irrigated = paddy && paddyIrrigated(st.plantedAt);
     const lines: NonNullable<PlotCardView['lines']> = [];
     if (plantedInSeason(crop.id, st.plantedAt)) lines.push({ text: t('Planted in its season: one more at harvest'), tone: 'ok' });
-    if (irrigated) lines.push({ text: t('Irrigated: the pipe keeps it flooded'), tone: 'ok', extra: true });
+    if (irrigated) lines.push({ text: t('Rain-fed: the rains keep it flooded'), tone: 'ok', extra: true });
+    // v1.7: a dry paddy waits for the pump; what birds ate shows before the harvest.
+    if (paddy && paddyNeedsWater(plot, now)) lines.push({ text: t('Needs water: start the pump by the embung'), tone: 'missing' });
+    if ((st.pecked ?? 0) > 0) lines.push({ text: t('Birds ate from it: {n} less at harvest', { n: st.pecked ?? 0 }), tone: 'missing' });
     return {
       title: t(crop.displayName),
       detail: ready ? t('Ready to harvest') : t('{stage}, ready in {time}', { stage: t(STAGE_LABELS[stage]), time: formatDuration(remainingMs(st.plantedAt, crop.growthDurationSec, now)) }),
@@ -2257,6 +2454,12 @@ export class Game implements GameCommands {
     this.player.place(state.player.x, state.player.z, state.player.facing, this.world.heightAt(state.player.x, state.player.z));
     this.camera.snapBehind(this.player.position, state.player.facing);
     this.interaction.cancelAutoMove(true);
+    // The sawah's passing state (v1.7) belongs to the farm that was open: start afresh.
+    this.birds = createBirdState();
+    this.pumpLeft = 0;
+    this.pumpedAt = null;
+    this.plots.setPumpedAt(null);
+    this.paddyWatered.clear();
     this.plots.sync(state.plots, this.clock.now());
     this.chop = null;
     this.store.patch({ chopSwing: null });
