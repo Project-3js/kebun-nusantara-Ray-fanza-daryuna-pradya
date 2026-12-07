@@ -10,6 +10,7 @@ import { MARKET, WARUNG } from '../../src/npc/places';
 import { SCHEDULES } from '../../src/npc/schedule';
 import { footprint, validatePlacement, type Rotation } from '../../src/structures/placement';
 import type { Collider, Point2 } from '../../src/world/colliders';
+import { FACILITY_SITES, type FacilityId } from '../../src/world/layout';
 import { World } from '../../src/world/World';
 
 const LOWLAND = Object.keys(SCHEDULES).map((id) => `npc:${id}`);
@@ -22,6 +23,10 @@ interface Run {
   insideWall: string[];
   seatClashes: string[];
   goatTrouble: string[];
+  /** Figures that count as inside a building while out on the farm (v1.6.1). */
+  notInside: string[];
+  /** Workers seen out on the farm between the hut and their work. */
+  outdoors: Set<string>;
   samples: Map<number, ReturnType<World['npcs']['snapshot']>>;
 }
 
@@ -43,6 +48,8 @@ function simulate(opts: { from: number; to: number; raining?: (hour: number) => 
   const insideWall: string[] = [];
   const seatClashes: string[] = [];
   const goatTrouble: string[] = [];
+  const notInside: string[] = [];
+  const outdoors = new Set<string>();
   const samples = new Map<number, ReturnType<World['npcs']['snapshot']>>();
   const pending = [...(opts.sampleHours ?? [])].sort((a, b) => a - b);
   let frame = 0;
@@ -60,6 +67,12 @@ function simulate(opts: { from: number; to: number; raining?: (hour: number) => 
         if (walking.has(s.id)) longestWalk.set(s.id, Math.max(longestWalk.get(s.id) ?? 0, walking.get(s.id)!));
         walking.delete(s.id);
       }
+      if (s.present && s.inside) {
+        const site = FACILITY_SITES[s.inside as FacilityId];
+        // Within the building, or at most in its doorway.
+        if (Math.hypot(s.x - site.x, s.z - site.z) > Math.hypot(site.width, site.depth) / 2 + 1.3) notInside.push(`${s.id} "in" ${s.inside} at ${s.x.toFixed(2)},${s.z.toFixed(2)} h${hour.toFixed(2)} (${s.activity}/${s.step})`);
+      }
+      if (s.present && s.inside === null && s.id.startsWith('worker:') && s.step === 'go') outdoors.add(s.id);
       if (!s.present || s.seated || s.lying) continue;
       for (const c of world.npcColliders) {
         const d = colliderDistance(s.x, s.z, c);
@@ -81,7 +94,7 @@ function simulate(opts: { from: number; to: number; raining?: (hour: number) => 
     }
   }
   for (const [id, t] of walking) longestWalk.set(id, Math.max(longestWalk.get(id) ?? 0, t));
-  return { world, longestWalk, insideWall, seatClashes, goatTrouble, samples };
+  return { world, longestWalk, insideWall, seatClashes, goatTrouble, notInside, outdoors, samples };
 }
 
 function randomStructures(seed: number, count: number): { colliders: Collider[]; state: GameState } {
@@ -121,6 +134,11 @@ describe('a villager’s day (v1.6)', () => {
 
   it('nobody walks through a wall, a tree or a stall', () => {
     expect(day.insideWall.slice(0, 5)).toEqual([]);
+  });
+
+  it('out of the door is out: workers walking across the farm are not still "in" the hut or the mill', () => {
+    expect(day.notInside.slice(0, 5)).toEqual([]);
+    for (const w of ['worker:w1', 'worker:w2', 'worker:w3']) expect(day.outdoors.has(w), w).toBe(true);
   });
 
   it('nobody sits on someone else’s seat, and the goats stay with Kang Asep', () => {

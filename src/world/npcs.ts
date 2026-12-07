@@ -72,6 +72,12 @@ interface Actor {
   si: number;
   route: Point2[] | null;
   ri: number;
+  /**
+   * Leaving a building, the route starts in through its doorway: from this point of the route on,
+   * the figure is out of the door (−1: not leaving one). Workers walking from the hut to the mill
+   * are out on the farm, not still "inside" the hut.
+   */
+  outAt: number;
   best: number;
   stuck: number;
   replans: number;
@@ -181,6 +187,7 @@ export class NpcManager {
       si: 0,
       route: null,
       ri: 0,
+      outAt: -1,
       best: Infinity,
       stuck: 0,
       replans: 0,
@@ -974,6 +981,11 @@ export class NpcManager {
       a.ri++;
       a.best = Infinity;
       a.stuck = 0;
+      // Through the door and outside: out on the farm now (and a new plan starts from here).
+      if (a.outAt >= 0 && a.ri >= a.outAt) {
+        a.inside = null;
+        a.outAt = -1;
+      }
       if (a.ri >= a.route.length) {
         this.arrived(a, s);
         return;
@@ -1024,6 +1036,8 @@ export class NpcManager {
   private plan(a: Actor, s: Extract<Step, { t: 'go' }>, grid: NavGrid): Point2[] | null {
     const pos = { x: a.body.position.x, z: a.body.position.z };
     const leave = a.inside && s.leave ? s.leave : [];
+    // The doorway's points are inside, outside the door, in front: past the second, out.
+    a.outAt = leave.length >= 2 ? leave.length - 1 : -1;
     const from = leave.length ? leave[leave.length - 1]! : pos;
     const via = s.via ?? [];
     let middle: Point2[];

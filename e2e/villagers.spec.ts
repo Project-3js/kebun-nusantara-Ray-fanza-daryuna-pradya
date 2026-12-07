@@ -84,17 +84,21 @@ test('a shower sends those outdoors under the awning or onto the bench; Bu Sari 
 });
 
 test('workers leave the hut for work in the morning and come back to rest in the evening', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(200_000);
   const errors = watchErrors(page);
   const now = Date.now();
   const worker = (id: string, kind: string, assignment: string | null) => ({ id, kind, name: id, level: 1, assignment, replant: false, recipeId: null, keep: 10, lastRoundAt: now, rounds: 0 });
-  // A few game minutes before they get up (one game minute is one real second).
-  await continueFromPreparedSave(page, { ...STAND.workerHut, hour: 5.62, data: { xp: 6000, workers: { list: [worker('w1', 'production', 'corn-mill'), worker('w2', 'warehouse', 'barn')], seq: 2 } } });
+  // Well before they get up, however long the game takes to load...
+  await continueFromPreparedSave(page, { ...STAND.workerHut, hour: 5, data: { xp: 6000, workers: { list: [worker('w1', 'production', 'corn-mill'), worker('w2', 'warehouse', 'barn')], seq: 2 } } });
   await expect.poll(async () => (await npc(page, 'worker:w1')).lying).toBe(true);
-  // Morning: out of the hut (seen walking on the farm), and in through the mill's and barn's doors.
-  await expect.poll(async () => { const w = await npc(page, 'worker:w1'); return !w.lying && w.inside === null; }, { timeout: 30_000, intervals: [500] }).toBe(true);
-  await expect.poll(async () => (await npc(page, 'worker:w1')).inside, { timeout: 45_000, intervals: [1000] }).toBe('corn-mill');
-  await expect.poll(async () => (await npc(page, 'worker:w2')).inside, { timeout: 20_000, intervals: [1000] }).toBe('barn');
+  // ...then on to a few game minutes before (one game minute is one real second): still resting.
+  await skipTo(page, 5.68);
+  await expect.poll(async () => (await npc(page, 'worker:w1')).lying).toBe(true);
+  // Morning: up and out of the hut's door, walking on the farm (no longer "in" the hut)...
+  await expect.poll(async () => { const w = await npc(page, 'worker:w1'); return !w.lying && w.inside === null; }, { timeout: 40_000, intervals: [500] }).toBe(true);
+  // ...and in through the mill's and the barn's doors.
+  await expect.poll(async () => (await npc(page, 'worker:w1')).inside, { timeout: 60_000, intervals: [1000] }).toBe('corn-mill');
+  await expect.poll(async () => (await npc(page, 'worker:w2')).inside, { timeout: 30_000, intervals: [1000] }).toBe('barn');
   // Evening: back on their place in the hut.
   await skipTo(page, 19);
   await expect.poll(async () => (await npc(page, 'worker:w1')).lying).toBe(true);

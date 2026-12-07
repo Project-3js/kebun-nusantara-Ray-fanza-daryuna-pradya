@@ -79,6 +79,8 @@ test('the market pays today’s price, shows the usual one, and names the item o
   await act(page, isMobile);
   const dialog = page.getByRole('dialog', { name: 'Market stall' });
   await expect(dialog).toBeVisible();
+  // Opening the stall sold nothing (v1.6.1: on a phone, the tap's click landed on "Sell all").
+  await expect(dialog.locator('.row').filter({ hasText: 'Unhulled rice' })).toContainText('6 owned');
   const now = await farmNow(page);
   const hot = hotItemOn(now)!;
   await expect(dialog.locator('.market__today')).toContainText(`In demand today: ${getItem(hot)!.name}`);

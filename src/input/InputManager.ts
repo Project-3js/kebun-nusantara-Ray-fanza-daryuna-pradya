@@ -3,6 +3,8 @@
  * device-independent InputFrame. Gameplay reads frames and never touches DOM events.
  */
 
+import { swallowGhostClick } from './ghostClick';
+
 export type InputDevice = 'desktop' | 'touch';
 
 export interface InputFrame {
@@ -194,7 +196,11 @@ export class InputManager {
     if (e.pointerId === this.dragPointer) this.dragPointer = null;
     if (!p || cancelled || !this.enabled || wasSpent || wasPair) return;
     const isTap = !p.moved && performance.now() - p.startTime < TAP_MAX_MS && (p.type !== 'mouse' || e.button === 0);
-    if (isTap && this.pointers.size === 0) this.tap = this.ndc(e);
+    if (isTap && this.pointers.size === 0) {
+      this.tap = this.ndc(e);
+      // A tap can open a panel over the spot (a building in reach); its click must not land there.
+      swallowGhostClick(e.pointerId, window, true);
+    }
   }
 
   private onWheel(e: WheelEvent): void {

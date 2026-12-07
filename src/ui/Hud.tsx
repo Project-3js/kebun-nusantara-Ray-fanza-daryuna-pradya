@@ -9,6 +9,7 @@ import { TutorialCoach } from './TutorialCoach';
 import { ItemIcon } from './ItemIcon';
 import { SEASON_NAMES } from '../config/seasons';
 import { useT } from './useT';
+import { swallowGhostClick } from '../input/ghostClick';
 import { mark } from '../i18n/i18n';
 
 const TOOL_LABEL: Record<ToolId, string> = { auto: mark('Auto'), hoe: mark('Hoe'), seeds: mark('Seeds'), can: mark('Water'), fertilizer: mark('Compost'), axe: mark('Axe'), sickle: mark('Sickle') };
@@ -313,7 +314,8 @@ function ChopProgress({ store, done, total, variant }: { store: UiStore; done: n
 /**
  * Press-and-hold handlers for an on-screen control. The press acts at once (so ordinary
  * actions feel immediate) and the hold lasts until the finger or mouse button is released
- * anywhere, even if the control changes or goes away meanwhile.
+ * anywhere, even if the control changes or goes away meanwhile. The click the browser sends
+ * when the finger lifts is swallowed: by then a panel may have opened under it (v1.6.1).
  */
 function useHoldControl(control: string, holdable: boolean): Record<string, unknown> {
   const { commands } = useGame();
@@ -337,6 +339,8 @@ function useHoldControl(control: string, holdable: boolean): Record<string, unkn
       };
       window.addEventListener('pointerup', up, true);
       window.addEventListener('pointercancel', up, true);
+      // What the press opens (the market, say) must not get the click of the same tap.
+      swallowGhostClick(e.pointerId);
       release.current = () => {
         window.removeEventListener('pointerup', up, true);
         window.removeEventListener('pointercancel', up, true);

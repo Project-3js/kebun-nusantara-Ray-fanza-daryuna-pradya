@@ -1375,8 +1375,9 @@ export class Game implements GameCommands {
         const dz = spot.z - p.z;
         const d = Math.hypot(dx, dz);
         if (d < 0.08 || seq.t > 5) {
-          // If something kept the farmer from the spot, they step onto it only when it's clear.
-          if (d >= 0.08 && !this.world.colliders.some((c) => overlaps(spot, PLAYER.radius, c))) this.player.place(spot.x, spot.z, this.player.facing, heightAt(spot.x, spot.z));
+          // Onto the spot itself, so the farmer gets up (and is saved) exactly there, not a few
+          // centimetres short of it (v1.6.1); if something kept them from it, only when it's clear.
+          if (d > 0 && !this.world.colliders.some((c) => overlaps(spot, PLAYER.radius, c))) this.player.place(spot.x, spot.z, this.player.facing, heightAt(spot.x, spot.z));
           seq.stage = 'turn';
           seq.t = 0;
           this.player.idle(dt);

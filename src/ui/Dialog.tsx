@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { swallowGhostClick } from '../input/ghostClick';
 import { CloseIcon } from './icons';
 import { useT } from './useT';
 
@@ -30,7 +31,15 @@ export function Dialog({ title, onClose, children, actions, wide, headerExtra }:
   }, []);
 
   return (
-    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="scrim"
+      onPointerDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        // Closed at the press: the tap's click must not press what was behind the dialog.
+        swallowGhostClick(e.pointerId);
+        onClose();
+      }}
+    >
       <div ref={ref} className={`panel dialog${wide ? ' dialog--wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title">
         <div className="dialog__head">
           <h2 id="dialog-title">{title}</h2>

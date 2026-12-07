@@ -52,6 +52,57 @@ test('touch layout: open the order board with the action button', async ({ page 
   await expect(page.locator('.order')).toHaveCount(3);
 });
 
+test('touch layout: the tap that opens the market presses nothing in it, and a tap beside a dialog presses nothing behind it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.market, coins: 100, items: [{ itemId: 'chili', quantity: 5 }, { itemId: 'rice', quantity: 6 }] });
+  const action = page.locator('.action-button');
+  await expect(action).toHaveAttribute('aria-label', 'Visit the market');
+  // A finger's tap, held for a moment as a real one is: the press opens the stall at once, and
+  // when the finger lifts the browser clicks whatever is under it by then (v1.6.1: the second
+  // row's "Sell all", which sold the whole stack of rice).
+  const box = (await action.boundingBox())!;
+  const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] });
+  const dialog = page.getByRole('dialog', { name: 'Market stall' });
+  await expect(dialog).toBeVisible();
+  // (There is a button of the stall under the finger now.)
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.dialog button')?.getAttribute('aria-label') ?? null, finger)).not.toBeNull();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(800);
+  await expect(page.locator('.coin-pill')).toHaveText('100');
+  await expect(dialog.locator('.row').filter({ hasText: 'Unhulled rice' })).toContainText('6 owned');
+  await expect(dialog.locator('.row').filter({ hasText: 'Chili' })).toContainText('5 owned');
+
+  // A tap on the dim backdrop closes the dialog at the press; its click must not reach the button
+  // behind (the backpack button, or else a tool).
+  const spot = await page.evaluate(() => {
+    for (const sel of ['[data-tour="backpack"]', '.toolbar button']) {
+      for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        if (document.elementFromPoint(x, y)?.classList.contains('scrim')) return { sel, x, y, pressed: el.getAttribute('aria-pressed') ?? el.getAttribute('aria-checked') };
+      }
+    }
+    return null;
+  });
+  expect(spot, 'a button behind the backdrop').not.toBeNull();
+  await page.touchscreen.tap(spot!.x, spot!.y);
+  await expect(dialog).toBeHidden();
+  await page.waitForTimeout(800);
+  await expect(page.getByRole('complementary', { name: 'Backpack' })).toBeHidden();
+  const after = await page.evaluate(({ sel, x, y }) => {
+    const el = [...document.querySelectorAll<HTMLElement>(sel)].find((e) => {
+      const r = e.getBoundingClientRect();
+      return Math.abs(r.left + r.width / 2 - x) < 1 && Math.abs(r.top + r.height / 2 - y) < 1;
+    });
+    return el ? (el.getAttribute('aria-pressed') ?? el.getAttribute('aria-checked')) : 'gone';
+  }, spot!);
+  expect(after).toBe(spot!.pressed);
+  expect(errors).toEqual([]);
+});
+
 test('touch layout: the journal opens from the HUD and shows daily tasks', async ({ page }) => {
   await startNewGame(page);
   await page.getByRole('button', { name: 'Journal' }).tap();
