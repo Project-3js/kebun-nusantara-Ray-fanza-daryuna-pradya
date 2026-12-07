@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { STAND, advanceSavedClock, continueFromPreparedSave, readSaved, watchErrors } from './helpers';
+import { marketPrice } from '../src/economy/prices';
+import { STAND, advanceSavedClock, continueFromPreparedSave, enableDiagnostics, readSaved, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop economy flows');
 
@@ -7,7 +8,11 @@ const coinPill = '.coin-pill';
 
 test('market: sell harvest for coins and buy seeds, saved immediately', async ({ page }) => {
   const errors = watchErrors(page);
+  await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: [{ itemId: 'corn', quantity: 12 }] });
+  // Since v1.4 the price of corn moves from day to day around the usual 6 coins (the farm clock's date).
+  const now = await page.evaluate(() => (window as unknown as { __kebunDebug: { now(): number } }).__kebunDebug.now());
+  const total = 12 * marketPrice('corn', now);
   await expect(page.locator('.prompt')).toContainText('Visit the market');
   // The building's card says what it is for.
   await expect(page.getByRole('region', { name: 'Building details' })).toContainText('Sell harvest · buy seeds');
@@ -15,12 +20,13 @@ test('market: sell harvest for coins and buy seeds, saved immediately', async ({
   const dialog = page.getByRole('dialog', { name: 'Market stall' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Sell all Corn' }).click();
-  await expect(page.locator('.toast')).toContainText('Sold 12 corn for 72 coins.');
-  await expect(page.locator(coinPill)).toContainText('132');
+  await expect(page.locator('.toast')).toContainText(`Sold 12 corn for ${total} coins.`);
+  await expect(page.locator(coinPill)).toContainText(String(60 + total));
   await dialog.getByRole('tab', { name: 'Buy' }).click();
+  // Seeds keep their price.
   await dialog.getByRole('button', { name: 'Buy 1 Corn seeds' }).click();
-  await expect(page.locator(coinPill)).toContainText('129');
-  await expect.poll(() => readSaved(page, 'coins')).toBe(129);
+  await expect(page.locator(coinPill)).toContainText(String(60 + total - 3));
+  await expect.poll(() => readSaved(page, 'coins')).toBe(60 + total - 3);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);

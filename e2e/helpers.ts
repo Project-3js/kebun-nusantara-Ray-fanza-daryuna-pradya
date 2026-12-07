@@ -42,6 +42,11 @@ export interface SavePatch {
   coins?: number;
   /** Any other top-level save fields to overwrite, e.g. xp or regions. */
   data?: Record<string, unknown>;
+  /**
+   * The farm clock's hour to continue at (v1.6): villagers keep a daily schedule, so tests that
+   * meet them pick a time of day when they are out on the farm.
+   */
+  hour?: number;
 }
 
 /** Stand points in front of each facility (see src/world/layout.ts). */
@@ -52,7 +57,8 @@ export const STAND = {
   mill: { x: 4.6, z: -4.3, facing: Math.PI },
   highlandGate: { x: 0, z: -53.2, facing: Math.PI },
   workerHut: { x: -15.2, z: 3.4, facing: -Math.PI / 2 },
-  mbokIjah: { x: -14.6, z: 8.5, facing: -Math.PI / 2 },
+  // In front of her warung's bench (v1.6), across the table from where she cooks.
+  mbokIjah: { x: -15.0, z: 8.5, facing: -Math.PI / 2 },
   shrine: { x: -32.2, z: -20.4, facing: -2.4 },
   /** South of an open meadow at grid (24, -10): a 3×3 coop placed ahead lands exactly there. */
   meadow: { x: 25.5, z: -11.6, facing: 0 },
@@ -92,6 +98,14 @@ export async function continueFromPreparedSave(page: Page, patch: SavePatch): Pr
     if (p.items) data.backpack.stacks = p.items;
     if (p.coins !== undefined) data.coins = p.coins;
     if (p.data) Object.assign(data, p.data);
+    if (p.hour !== undefined) {
+      // One game day lasts 24 real minutes (config/environment.ts DAY_MS).
+      const DAY = 24 * 60_000;
+      const d = data as unknown as { clockOffsetMs?: number };
+      const t = Date.now() + (d.clockOffsetMs ?? 0);
+      const shift = (((p.hour / 24 - (t % DAY) / DAY) % 1) + 1) % 1;
+      d.clockOffsetMs = (d.clockOffsetMs ?? 0) + Math.round(shift * DAY);
+    }
     data.tutorial.status = 'skipped';
     rec.checksum = fnv(JSON.stringify(rec.data));
     await new Promise<void>((res, rej) => {
@@ -155,6 +169,14 @@ export function readSaved(page: Page, field: 'coins' | 'warehouseItems'): Promis
  */
 export async function advanceGameTime(page: Page, ms: number): Promise<void> {
   await page.evaluate((delta) => (window as unknown as { __kebunDebug: { advanceTime(ms: number): number } }).__kebunDebug.advanceTime(delta), ms);
+}
+
+/**
+ * Keeps the farm dry (v1.6): villagers take shelter when it rains, on the warung's bench among
+ * other places, so tests that meet them at a set hour also set the weather. Needs the debug flag.
+ */
+export async function calmWeather(page: Page): Promise<void> {
+  await page.evaluate(() => (window as unknown as { __kebunDebug: { forceRain(on: boolean | null): void } }).__kebunDebug.forceRain(false));
 }
 
 /** Turns on the read-only diagnostics and the test time skip for every page load. */

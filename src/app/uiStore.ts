@@ -232,6 +232,8 @@ export type PanelView =
       name: string;
       role: string;
       greeting: string;
+      /** What they are doing now, e.g. "Sweeping the yard" (v1.6). */
+      doing: string | null;
       opens?: 'market' | 'corn-mill';
       main: QuestView | null;
       offers: QuestView[];

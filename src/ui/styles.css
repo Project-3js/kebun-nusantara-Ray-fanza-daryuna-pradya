@@ -2369,6 +2369,10 @@ input[type='range'] {
   font-weight: 600;
 }
 
+.npc__doing {
+  font-weight: 500;
+}
+
 .npc__line {
   margin: 0;
   padding: 10px 14px;

@@ -461,14 +461,7 @@ export class Game implements GameCommands {
     this.world.updateDetail(this.player.position.x, this.player.position.z);
     this.structures.update(dt, this.elapsed, this.night, this.player.position);
     this.nature.update(dt, this.elapsed);
-    this.world.npcs.update(dt, { x: this.player.position.x, z: this.player.position.z }, this.world.colliders, this.world.bounds, this.night > 0.6);
-    for (const t of this.npcTargets) {
-      const p = this.world.npcs.positionOf(t.id);
-      if (p) {
-        t.x = p.x;
-        t.z = p.z;
-      }
-    }
+    this.updateVillagers(dt, now);
     if (this.mode === 'playing' && this.state) this.updatePlaying(dt, now, input);
     else if (this.mode === 'menu') {
       this.camera.updateMenu(dt, this.menuCenter);
@@ -1220,6 +1213,15 @@ export class Game implements GameCommands {
         const hit = ray.intersectObjects(solid, true).find((h) => h.object.visible && isShown(h.object) && !isFaded(h.object));
         return hit ? { clear: false, hit: hit.object.name || hit.object.parent?.name || 'mesh', distance: hit.distance } : { clear: true };
       },
+      /** Villagers and workers (v1.6): where each is, what they're doing, whether they're out on the farm. */
+      npcs: () => this.world.npcs.snapshot(),
+      /** Milliseconds per frame spent moving villagers and workers (smoothed). */
+      npcMs: () => this.npcMs,
+      /** Makes it rain on the farm (true), stop (false) or follow the weather again (null). */
+      forceRain: (on: boolean | null) => {
+        this.debugRain = on;
+        this.updateEnvironment(this.clock.now(), 0);
+      },
       /** How many hired workers are lying down to rest in the worker hut. */
       restingWorkers: () => this.state?.workers.list.filter((w) => this.world.npcs.isResting(`worker:${w.id}`)).length ?? 0,
       view: (from: [number, number, number] | null, to?: [number, number, number]) => {
@@ -1503,16 +1505,73 @@ export class Game implements GameCommands {
   // ---------------------------------------------------------------- environment
 
   private envRaining = false;
+  /** Whether it rains on the lowland farm, where the villagers are (v1.6). */
+  private lowlandRain = false;
+  /** Rain forced on or off from the debug hooks (tests and screenshots); null follows the weather. */
+  private debugRain: boolean | null = null;
+  /** Time spent on villagers per frame, smoothed (diagnostics). */
+  private npcMs = 0;
+  private readonly npcFrustum = new THREE.Frustum();
+  private readonly npcMatrix = new THREE.Matrix4();
+  private readonly npcPoint = new THREE.Vector3();
+
+  /** Whether the camera can see a point of the farm (villagers only skip ahead where it can't). */
+  private readonly npcVisible = (p: { x: number; z: number }): boolean => {
+    const cam = this.camera.camera.position;
+    if (Math.hypot(p.x - cam.x, p.z - cam.z) > 75) return false;
+    this.npcPoint.set(p.x, this.world.heightAt(p.x, p.z) + 1, p.z);
+    return this.npcFrustum.containsPoint(this.npcPoint) || this.npcPoint.distanceTo(cam) < 4;
+  };
+
+  /**
+   * Villagers and workers go about their day (v1.6). Their interaction targets follow them,
+   * are hidden while they're gone home, and count for a little less while they walk past.
+   */
+  private updateVillagers(dt: number, now: number): void {
+    const cam = this.camera.camera;
+    cam.updateMatrixWorld();
+    this.npcMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    this.npcFrustum.setFromProjectionMatrix(this.npcMatrix);
+    const player = { x: this.player.position.x, z: this.player.position.z };
+    const t0 = performance.now();
+    this.world.npcs.update(dt, { now, player, colliders: this.world.npcColliders, bounds: this.world.bounds, raining: this.lowlandRain, visible: this.npcVisible });
+    this.npcMs += (performance.now() - t0 - this.npcMs) * 0.05;
+    for (const t of this.npcTargets) {
+      const p = this.world.npcs.positionOf(t.id);
+      if (p) {
+        t.x = p.x;
+        t.z = p.z;
+      }
+      t.hidden = !this.world.npcs.isPresent(t.id);
+      // A building or a plot beside a villager keeps the prompt; tap the villager to talk.
+      t.bias = this.world.npcs.isWalking(t.id) ? 0.8 : 0.3;
+    }
+    // Walking up to a villager who is on the move: aim for where they are now.
+    const goal = this.interaction?.goal;
+    if (goal?.targetId.startsWith('npc:')) {
+      const t = this.interaction.get(goal.targetId);
+      if (!t || t.hidden) this.interaction.cancelAutoMove(true);
+      else {
+        const dx = player.x - t.x;
+        const dz = player.z - t.z;
+        const d = Math.hypot(dx, dz) || 1;
+        goal.x = t.x + (dx / d) * t.reach * 0.6;
+        goal.z = t.z + (dz / d) * t.reach * 0.6;
+      }
+    }
+  }
 
   /** Time of day and weather where the farmer stands; drives light, rain, villagers and sound. */
   private updateEnvironment(now: number, dt: number): void {
     void dt;
     const phase = dayPhase(now);
     const region = regionAt(this.player?.position.x ?? 0, this.player?.position.z ?? 0);
-    const weather = weatherAt(region, now);
+    const forced = this.debugRain;
+    const weather = forced === null ? weatherAt(region, now) : forced ? 'rain' : 'sunny';
     const light = daylight(phase);
     this.night = Math.max(0, 1 - light * 2.5);
     this.envRaining = weather === 'rain';
+    this.lowlandRain = forced ?? weatherAt('tropical-lowland', now) === 'rain';
     this.renderer.setEnvironment({ phase, daylight: light, cloud: weather === 'sunny' ? 0 : weather === 'cloudy' ? 0.55 : 0.85, rain: weather === 'rain' });
     this.audio?.update(ambienceMix(phase, weather));
     // In the farmhouse: the lamp after dark, the stove at mealtimes, the calendar (v1.5).
@@ -2078,7 +2137,11 @@ export class Game implements GameCommands {
     if (panel.startsWith('structure:')) return structureView(s, panel.slice('structure:'.length), now);
     if (panel === 'journal') return journalView(s, now);
     if (panel.startsWith('gate:')) return gateView(s, panel.slice(5) as RegionId);
-    if (panel.startsWith('npc:')) return npcView(s, panel.slice(4), now);
+    if (panel.startsWith('npc:')) {
+      const id = panel.slice(4);
+      const kind = this.world.npcs.activityKind(panel);
+      return npcView(s, id, now, { kind, label: kind ? this.world.npcs.activityOf(panel) : null, raining: this.lowlandRain });
+    }
     return buildPanelView(s, panel as FacilityId, now);
   }
 

@@ -177,7 +177,10 @@ export function NpcPanel({ view }: { view: Extract<PanelView, { kind: 'npc' }> }
   const t = useT();
   return (
     <div className="npc">
-      <p className="npc__role">{view.role}</p>
+      <p className="npc__role">
+        {view.role}
+        {view.doing && <span className="npc__doing"> · {view.doing}</span>}
+      </p>
       <blockquote className="npc__line">“{view.greeting}”</blockquote>
       {view.opens && (
         <button className="btn btn--secondary btn--small" onClick={() => commands.openPanel(view.opens!)}>

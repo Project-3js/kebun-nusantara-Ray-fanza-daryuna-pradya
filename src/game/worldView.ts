@@ -17,6 +17,12 @@ import { unlockStatus } from '../regions/regions';
 import { maxWorkers, validAssignments, workerLevel, workerStatus } from '../workers/workers';
 import type { GameState } from './state';
 import { t } from '../i18n/i18n';
+import { pickGreeting } from '../npc/greetings';
+import { slotFor } from '../config/gameConfig';
+import { isPaddy, isReady } from '../farming/farming';
+import { seasonAt, dayPhase } from '../environment/environment';
+import { usedSlots } from '../inventory/inventory';
+import { facilityActivity } from './economyView';
 
 /** Pure builders for the Phase 3 panels: journal, gates, villagers and the worker hut. */
 
@@ -139,15 +145,42 @@ export function regionPreview(state: GameState, regionId: RegionId): RegionPrevi
   };
 }
 
-export function npcView(state: GameState, npcId: string, now: number): PanelView {
+/** What the world shows of a villager right now (v1.6): what they're doing, whether it rains. */
+export interface VillagerLive {
+  /** The activity's kind ('stall', 'herd', 'shelter', 'chat'…), if they have a schedule. */
+  kind: string | null;
+  /** Its label for the panel (English, translated here). */
+  label: string | null;
+  raining: boolean;
+}
+
+export function npcView(state: GameState, npcId: string, now: number, live: VillagerLive = { kind: null, label: null, raining: false }): PanelView {
   const def = getNpc(npcId)!;
-  const greeting = def.greetings[Math.floor(now / 15_000) % def.greetings.length]!;
+  const ready = state.plots.filter((p) => slotFor(p.id)?.region === 'tropical-lowland' && isReady(p, now));
+  const rice = ready.filter((p) => isPaddy(p.id)).length;
+  const activity = facilityActivity(state, now);
+  const greeting = pickGreeting({
+    npcId,
+    activity: live.kind,
+    hour: dayPhase(now) * 24,
+    raining: live.raining,
+    season: seasonAt(now).id,
+    readyCrops: ready.length - rice,
+    readyRice: rice,
+    barnFill: usedSlots(state.warehouse.storage) / Math.max(1, state.warehouse.storage.capacity),
+    millWorking: activity.some((a) => a.id === 'corn-mill' && a.working),
+    kitchenBuilt: activity.some((a) => a.id === 'sambal-kitchen' && a.built),
+    workers: state.workers.list.length,
+    sayings: def.greetings,
+    now,
+  });
   return {
     kind: 'npc',
     npcId,
     name: def.name,
     role: t(def.role === 'merchant' ? 'Market trader' : def.role === 'village-head' ? 'Village head (kepala desa)' : def.role === 'miller' ? 'Miller' : 'Villager'),
     greeting: t(greeting),
+    doing: live.label ? t(live.label) : null,
     ...(def.opens ? { opens: def.opens } : {}),
     main: def.role === 'village-head' ? mainQuestView(state) : null,
     offers: sideQuestsOffered(state, npcId).slice(0, 1).map((q) => questView(q, objectiveStatus(q.objective, 0, state), false)),

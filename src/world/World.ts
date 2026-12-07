@@ -16,6 +16,7 @@ import { buildVegetation, type VegetationSet } from './vegetation';
 import { constrainToWorld } from './walkable';
 import { freeze } from '../rendering/adaptiveResolution';
 import type { WalkInBuilding } from './walkIn';
+import { buildWarung, warungColliders, warungPlayerColliders } from './warung';
 
 export interface PropTarget {
   id: 'seed-crate' | 'compost-bin' | 'well';
@@ -45,7 +46,12 @@ export class World {
   private readonly water: THREE.Mesh;
   private readonly terrain: THREE.Mesh;
   private readonly staticColliders: Collider[];
+  /** The same for villagers: the market's counter instead of the whole stall (v1.6). */
+  private readonly staticNpcColliders: Collider[];
   private active: Collider[];
+  private activeNpc: Collider[];
+  /** Warung Mbok Ijah (v1.6). */
+  readonly warung: THREE.Mesh;
   private unlockedKey = '';
   private gateColliders: Collider[] = [];
   private readonly dynamic = new Map<string, readonly Collider[]>();
@@ -64,14 +70,18 @@ export class World {
     this.npcs = new NpcManager(cache, (x, z) => this.heightAt(x, z));
     this.farmhouse = new Farmhouse(cache, capingGeometry);
     this.sawah = new Sawah(cache);
-    this.root.add(terrain, this.water, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group, this.sawah.group);
+    this.warung = buildWarung(cache);
+    this.root.add(terrain, this.water, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group, this.sawah.group, this.warung);
     // The sambal kitchen's walls only stand once it is built (setExtraColliders, 'kitchen').
     const fixedBuildings = this.buildings.filter((b) => b.id !== 'sambal-kitchen');
-    this.staticColliders = [...structures.colliders, ...farmhouseColliders(), ...this.facilities.colliders, ...fixedBuildings.flatMap((b) => b.colliders), ...this.vegetation.colliders];
+    const shared = [...structures.colliders, ...farmhouseColliders(), ...fixedBuildings.flatMap((b) => b.colliders), ...this.vegetation.colliders];
+    this.staticColliders = [...shared, ...this.facilities.colliders, ...warungPlayerColliders()];
+    this.staticNpcColliders = [...shared, ...this.facilities.npcColliders, ...warungColliders()];
     this.gateColliders = [...this.regionProps.gateColliders.values()];
     this.active = [...this.staticColliders, ...this.gateColliders];
+    this.activeNpc = [...this.staticNpcColliders, ...this.gateColliders];
     this.setExtraColliders(this.facilities.dynamicColliders, 'kitchen');
-    this.fixedOccluders = [...structures.cameraOccluders, ...this.facilities.cameraOccluders];
+    this.fixedOccluders = [...structures.cameraOccluders, ...this.facilities.cameraOccluders, this.warung];
     // Nothing here moves except the water, clouds, villagers and a few animated parts.
     freeze(terrain);
     for (const o of structures.group.children) freeze(o);
@@ -79,6 +89,7 @@ export class World {
       if (o instanceof THREE.InstancedMesh) freeze(o);
     });
     for (const o of this.facilities.group.children) freeze(o);
+    freeze(this.warung);
     for (const b of this.buildings) {
       // The walls, floor and roof never move (sparkles and contents do).
       freeze(b.exterior);
@@ -107,6 +118,11 @@ export class World {
     return this.active;
   }
 
+  /** Colliders as villagers and workers meet them (the market counter rather than the whole stall). */
+  get npcColliders(): readonly Collider[] {
+    return this.activeNpc;
+  }
+
   readonly bounds = (p: Point2): Point2 => constrainToWorld(p);
 
   setUnlockedRegions(regions: readonly RegionId[]): void {
@@ -119,7 +135,9 @@ export class World {
   }
 
   private rebuildColliders(): void {
-    this.active = [...this.staticColliders, ...this.gateColliders, ...[...this.dynamic.values()].flat()];
+    const dynamic = [...this.dynamic.values()].flat();
+    this.active = [...this.staticColliders, ...this.gateColliders, ...dynamic];
+    this.activeNpc = [...this.staticNpcColliders, ...this.gateColliders, ...dynamic];
   }
 
   /** Colliders that change with the game: placed structures, trees and so on. */

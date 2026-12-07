@@ -8,7 +8,7 @@ import { FACILITY_SITES, type FacilityId, type FacilitySite } from './layout';
 import { groundUnder } from './terrain';
 import { BUILDING_INFO, SAMBAL_SITE_SIGN, type BuildingInfo } from '../config/buildingInfo';
 import { namePlaque } from '../rendering/signText';
-import { WalkInBuilding, type BuildingId, type WalkInDefinition } from './walkIn';
+import { Frame, WalkInBuilding, toWorldColliders, type BuildingId, type WalkInDefinition } from './walkIn';
 import { BARN_BUILDING, BARN_TOP, BarnContents } from './buildings/barn';
 import { MILL_BUILDING, MILL_TOP, MillContents } from './buildings/mill';
 import { KITCHEN_BUILDING, KITCHEN_TOP, KitchenContents } from './buildings/kitchen';
@@ -88,6 +88,11 @@ export interface FacilitySet {
   group: THREE.Group;
   /** Colliders of the market stall and the order board (walk-in buildings have their own). */
   colliders: Collider[];
+  /**
+   * The same for villagers (v1.6): the market's counter and poles only, so Bu Sari can stand
+   * behind her counter. The farmer keeps the whole stall as one box, as before.
+   */
+  npcColliders: Collider[];
   /** Colliders that change: the sambal kitchen's site before it is built, its walls after. */
   dynamicColliders: readonly Collider[];
   cameraOccluders: THREE.Object3D[];
@@ -203,9 +208,18 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
     const hd = (sideways ? s.width : s.depth) / 2 + pad;
     return { kind: 'box', minX: s.x - hw, maxX: s.x + hw, minZ: s.z - hd, maxZ: s.z + hd };
   };
-  const colliders: Collider[] = [
-    box(FACILITY_SITES.market, 0),
-    { kind: 'segment', ax: FACILITY_SITES['order-board'].x, az: FACILITY_SITES['order-board'].z - 0.85, bx: FACILITY_SITES['order-board'].x, bz: FACILITY_SITES['order-board'].z + 0.85, r: 0.15 },
+  const orderBoard: Collider = { kind: 'segment', ax: FACILITY_SITES['order-board'].x, az: FACILITY_SITES['order-board'].z - 0.85, bx: FACILITY_SITES['order-board'].x, bz: FACILITY_SITES['order-board'].z + 0.85, r: 0.15 };
+  const colliders: Collider[] = [box(FACILITY_SITES.market, 0), orderBoard];
+  const m = FACILITY_SITES.market;
+  const marketFrame = new Frame(m.x, m.z, 0, m.rotY);
+  const npcColliders: Collider[] = [
+    ...toWorldColliders(marketFrame, [
+      // The counter with its front poles, and the two back poles of the awning.
+      { kind: 'box', minX: -1.58, maxX: 1.58, minZ: -0.3, maxZ: 0.97 },
+      { kind: 'circle', x: -1.5, z: -0.9, r: 0.08 },
+      { kind: 'circle', x: 1.5, z: -0.9, r: 0.08 },
+    ]),
+    orderBoard,
   ];
   const siteColliders: Collider[] = [{ kind: 'circle', x: FACILITY_SITES['sambal-kitchen'].x, z: FACILITY_SITES['sambal-kitchen'].z, r: 1.45 }];
   let kitchenBuilt = false;
@@ -213,6 +227,7 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
   const set: FacilitySet = {
     group,
     colliders,
+    npcColliders,
     dynamicColliders: siteColliders,
     cameraOccluders: [],
     visuals,
