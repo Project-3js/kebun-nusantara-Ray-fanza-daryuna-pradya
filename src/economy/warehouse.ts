@@ -5,20 +5,21 @@ import { applyDeltas, freeSpaceFor, summarize, withCapacity } from '../inventory
 import type { LedgerOp } from '../inventory/ledger';
 import type { GameState } from '../game/state';
 import { applyToState, ledgerMessage, type EconomyResult } from './ledgerState';
+import { t } from '../i18n/i18n';
 
 /** The barn (lumbung): the farm’s main storage. */
 
 export type CarriedStorage = 'backpack' | 'warehouse';
 
 export function moveItems(state: GameState, itemId: string, quantity: number, from: CarriedStorage, to: CarriedStorage): EconomyResult {
-  if (from === to) return { ok: false, message: 'That amount isn’t valid.' };
+  if (from === to) return { ok: false, message: t('That amount isn’t valid.') };
   const r = applyToState(state, [
     { storage: from, itemId, delta: -quantity },
     { storage: to, itemId, delta: quantity },
   ]);
   if (!r.ok) return { ok: false, message: ledgerMessage(r.result.error, r.result.storage, r.result.itemId) };
   const name = getItem(itemId)?.name.toLowerCase() ?? itemId;
-  return { ok: true, state: r.state, message: `Moved ${quantity} ${name} to ${to === 'warehouse' ? 'the barn' : 'your backpack'}.` };
+  return { ok: true, state: r.state, message: to === 'warehouse' ? t('Moved {quantity} {name} to the barn.', { quantity, name: t(name) }) : t('Moved {quantity} {name} to your backpack.', { quantity, name: t(name) }) };
 }
 
 /**
@@ -40,10 +41,10 @@ export function storeHarvest(state: GameState, kinds: readonly ItemKind[] = ['pr
     ops.push({ storage: 'backpack', itemId: stack.itemId, delta: -fit }, { storage: 'warehouse', itemId: stack.itemId, delta: fit });
     moved += fit;
   }
-  if (moved === 0) return { ok: false, message: ops.length === 0 && summarize(state.backpack).every((s) => !kinds.includes(getItem(s.itemId)?.kind ?? 'supply')) ? 'No harvest in your backpack to store.' : 'The barn is full.' };
+  if (moved === 0) return { ok: false, message: ops.length === 0 && summarize(state.backpack).every((s) => !kinds.includes(getItem(s.itemId)?.kind ?? 'supply')) ? t('No harvest in your backpack to store.') : t('The barn is full.') };
   const r = applyToState(state, ops);
   if (!r.ok) return { ok: false, message: ledgerMessage(r.result.error, r.result.storage, r.result.itemId) };
-  return { ok: true, state: r.state, message: `Stored ${moved} items in the barn.` };
+  return { ok: true, state: r.state, message: t("Stored {moved} items in the barn.", { moved }) };
 }
 
 export function warehouseUpgradeCost(state: GameState): number | null {
@@ -53,14 +54,14 @@ export function warehouseUpgradeCost(state: GameState): number | null {
 export function upgradeWarehouse(state: GameState): EconomyResult {
   const cost = warehouseUpgradeCost(state);
   const next = WAREHOUSE_LEVELS[state.warehouse.level];
-  if (cost === null || !next) return { ok: false, message: 'The barn is already at its largest.' };
+  if (cost === null || !next) return { ok: false, message: t('The barn is already at its largest.') };
   const paid = applyToState(state, [], -cost);
-  if (!paid.ok) return { ok: false, message: `Upgrading costs ${cost} coins.` };
+  if (!paid.ok) return { ok: false, message: t("Upgrading costs {cost} coins.", { cost }) };
   return {
     ok: true,
     // Existing contents are carried over unchanged; only capacity grows.
     state: { ...paid.state, warehouse: { level: state.warehouse.level + 1, storage: withCapacity(paid.state.warehouse.storage, next.capacity) } },
-    message: `Barn upgraded: ${next.capacity} slots.`,
+    message: t("Barn upgraded: {capacity} slots.", { capacity: next.capacity }),
   };
 }
 
@@ -72,8 +73,8 @@ export function backpackUpgradeCost(state: GameState): number | null {
 export function upgradeBackpack(state: GameState): EconomyResult {
   const cost = backpackUpgradeCost(state);
   const next = BACKPACK_LEVELS[state.backpackLevel];
-  if (cost === null || !next) return { ok: false, message: 'Your backpack is already the biggest.' };
+  if (cost === null || !next) return { ok: false, message: t('Your backpack is already the biggest.') };
   const paid = applyToState(state, [], -cost);
-  if (!paid.ok) return { ok: false, message: `A bigger backpack costs ${cost} coins.` };
-  return { ok: true, state: { ...paid.state, backpackLevel: state.backpackLevel + 1, backpack: withCapacity(paid.state.backpack, next.capacity) }, message: `Backpack upgraded: ${next.capacity} slots.` };
+  if (!paid.ok) return { ok: false, message: t("A bigger backpack costs {cost} coins.", { cost }) };
+  return { ok: true, state: { ...paid.state, backpackLevel: state.backpackLevel + 1, backpack: withCapacity(paid.state.backpack, next.capacity) }, message: t("Backpack upgraded: {capacity} slots.", { capacity: next.capacity }) };
 }

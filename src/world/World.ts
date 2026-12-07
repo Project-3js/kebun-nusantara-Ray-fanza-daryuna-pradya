@@ -7,6 +7,7 @@ import { COMPOST_BIN_POS, SEED_CRATE_POS, WELL } from './layout';
 import type { WellBucket } from './well';
 import { NpcManager } from './npcs';
 import { buildRegionProps, type RegionPropSet } from './regionProps';
+import { Sawah } from './sawah';
 import { buildStructures } from './structures';
 import { Farmhouse, farmhouseColliders, farmhouseFloorAt } from './farmhouse';
 import { capingGeometry } from '../player/characterModel';
@@ -14,6 +15,8 @@ import { buildTerrain, buildWater, terrainHeight } from './terrain';
 import { buildVegetation, type VegetationSet } from './vegetation';
 import { constrainToWorld } from './walkable';
 import { freeze } from '../rendering/adaptiveResolution';
+import type { WalkInBuilding } from './walkIn';
+import { buildWarung, warungColliders, warungPlayerColliders } from './warung';
 
 export interface PropTarget {
   id: 'seed-crate' | 'compost-bin' | 'well';
@@ -28,17 +31,27 @@ export class World {
   /** The walk-in farmhouse (v1.1). */
   readonly farmhouse: Farmhouse;
   private readonly fixedOccluders: THREE.Object3D[];
-  private occluderCache: { from: readonly THREE.Object3D[]; list: THREE.Object3D[] } | null = null;
+  private occluderCache: { from: ReadonlyArray<readonly THREE.Object3D[]>; list: THREE.Object3D[] } | null = null;
+  /** The buildings the farmer can walk into besides the farmhouse (v1.5). */
+  readonly buildings: readonly WalkInBuilding[];
   readonly props: PropTarget[];
   /** The well's bucket, which goes down for water when the can is filled. */
   readonly wellBucket: WellBucket;
   readonly facilities: FacilitySet;
   readonly regionProps: RegionPropSet;
   readonly npcs: NpcManager;
+  /** The rice paddies' terraces, dikes, pipe and ducks (v1.4). */
+  readonly sawah: Sawah;
   private readonly vegetation: VegetationSet;
   private readonly water: THREE.Mesh;
+  private readonly terrain: THREE.Mesh;
   private readonly staticColliders: Collider[];
+  /** The same for villagers: the market's counter instead of the whole stall (v1.6). */
+  private readonly staticNpcColliders: Collider[];
   private active: Collider[];
+  private activeNpc: Collider[];
+  /** Warung Mbok Ijah (v1.6). */
+  readonly warung: THREE.Mesh;
   private unlockedKey = '';
   private gateColliders: Collider[] = [];
   private readonly dynamic = new Map<string, readonly Collider[]>();
@@ -46,18 +59,29 @@ export class World {
   constructor(cache: AssetCache, foliageDensity: number) {
     this.root.name = 'world';
     const terrain = buildTerrain();
+    this.terrain = terrain;
     this.water = buildWater();
     const structures = buildStructures(cache);
     this.facilities = buildFacilities(cache);
+    // Before the villagers, who stand on floors through heightAt.
+    this.buildings = this.facilities.buildings;
     this.regionProps = buildRegionProps(cache);
     this.vegetation = buildVegetation(cache, foliageDensity);
-    this.npcs = new NpcManager(cache, terrainHeight);
+    this.npcs = new NpcManager(cache, (x, z) => this.heightAt(x, z));
     this.farmhouse = new Farmhouse(cache, capingGeometry);
-    this.root.add(terrain, this.water, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group);
-    this.staticColliders = [...structures.colliders, ...farmhouseColliders(), ...this.facilities.colliders, ...this.vegetation.colliders];
+    this.sawah = new Sawah(cache);
+    this.warung = buildWarung(cache);
+    this.root.add(terrain, this.water, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group, this.sawah.group, this.warung);
+    // The sambal kitchen's walls only stand once it is built (setExtraColliders, 'kitchen').
+    const fixedBuildings = this.buildings.filter((b) => b.id !== 'sambal-kitchen');
+    const shared = [...structures.colliders, ...farmhouseColliders(), ...fixedBuildings.flatMap((b) => b.colliders), ...this.vegetation.colliders];
+    this.staticColliders = [...shared, ...this.facilities.colliders, ...warungPlayerColliders()];
+    this.staticNpcColliders = [...shared, ...this.facilities.npcColliders, ...warungColliders()];
     this.gateColliders = [...this.regionProps.gateColliders.values()];
     this.active = [...this.staticColliders, ...this.gateColliders];
-    this.fixedOccluders = [...structures.cameraOccluders, ...this.facilities.cameraOccluders];
+    this.activeNpc = [...this.staticNpcColliders, ...this.gateColliders];
+    this.setExtraColliders(this.facilities.dynamicColliders, 'kitchen');
+    this.fixedOccluders = [...structures.cameraOccluders, ...this.facilities.cameraOccluders, this.warung];
     // Nothing here moves except the water, clouds, villagers and a few animated parts.
     freeze(terrain);
     for (const o of structures.group.children) freeze(o);
@@ -65,6 +89,11 @@ export class World {
       if (o instanceof THREE.InstancedMesh) freeze(o);
     });
     for (const o of this.facilities.group.children) freeze(o);
+    freeze(this.warung);
+    for (const b of this.buildings) {
+      // The walls, floor and roof never move (sparkles and contents do).
+      freeze(b.exterior);
+    }
     for (const o of this.regionProps.group.children) freeze(o);
     this.props = [
       { id: 'seed-crate', x: SEED_CRATE_POS.x, z: SEED_CRATE_POS.z, mesh: structures.seedCrate },
@@ -75,9 +104,23 @@ export class World {
     this.wellBucket = structures.wellBucket;
   }
 
+  /**
+   * The ground's colour for the season (v1.4): the grass turns a little straw-yellow in the
+   * dry season. The terrain's own colours are multiplied, so paths and sand stay readable.
+   */
+  setSeason(season: 'rainy' | 'dry'): void {
+    const mat = this.terrain.material as THREE.MeshStandardMaterial;
+    mat.color.set(season === 'dry' ? '#f2e7b8' : '#ffffff');
+  }
+
   /** Colliders in effect now: everything solid plus the gates of locked regions. */
   get colliders(): readonly Collider[] {
     return this.active;
+  }
+
+  /** Colliders as villagers and workers meet them (the market counter rather than the whole stall). */
+  get npcColliders(): readonly Collider[] {
+    return this.activeNpc;
   }
 
   readonly bounds = (p: Point2): Point2 => constrainToWorld(p);
@@ -92,7 +135,9 @@ export class World {
   }
 
   private rebuildColliders(): void {
-    this.active = [...this.staticColliders, ...this.gateColliders, ...[...this.dynamic.values()].flat()];
+    const dynamic = [...this.dynamic.values()].flat();
+    this.active = [...this.staticColliders, ...this.gateColliders, ...dynamic];
+    this.activeNpc = [...this.staticNpcColliders, ...this.gateColliders, ...dynamic];
   }
 
   /** Colliders that change with the game: placed structures, trees and so on. */
@@ -109,18 +154,30 @@ export class World {
     return out;
   }
 
-  /** Large meshes the camera should not pass through (the farmhouse's only while closed). */
+  /** Large meshes the camera should not pass through (a building's only while the farmer is outside it). */
   get cameraOccluders(): readonly THREE.Object3D[] {
-    const house = this.farmhouse.occluders;
-    if (this.occluderCache?.from !== house) this.occluderCache = { from: house, list: [...this.fixedOccluders, ...house] };
-    return this.occluderCache.list;
+    const from = [this.farmhouse.occluders, ...this.buildings.map((b) => b.occluders)];
+    const cached = this.occluderCache;
+    if (!cached || cached.from.length !== from.length || cached.from.some((l, i) => l !== from[i])) this.occluderCache = { from, list: [...this.fixedOccluders, ...from.flat()] };
+    return this.occluderCache!.list;
   }
 
-  /** Ground height, or the farmhouse's floor and steps where the farmer can walk on them. */
+  /** Ground height, or the floor and steps of a building where the farmer can walk on them. */
   heightAt(x: number, z: number): number {
-    const ground = terrainHeight(x, z);
+    let h = terrainHeight(x, z);
     const floor = farmhouseFloorAt(x, z);
-    return floor === null ? ground : Math.max(ground, floor);
+    if (floor !== null) h = Math.max(h, floor);
+    for (const b of this.buildings) {
+      const f = b.floorAt(x, z);
+      if (f !== null) h = Math.max(h, f);
+    }
+    return h;
+  }
+
+  /** The walk-in building the farmer is in, if any (the farmhouse is separate). */
+  buildingAt(x: number, z: number): WalkInBuilding | null {
+    for (const b of this.buildings) if (b.contains(x, z)) return b;
+    return null;
   }
 
   private swayClock = 0;
@@ -128,6 +185,7 @@ export class World {
   /** Hides each outer region’s plants while the player is far from it (they are behind hills). */
   updateDetail(x: number, z: number): void {
     for (const r of this.vegetation.regionGroups.values()) r.group.visible = Math.hypot(x - r.x, z - r.z) < 80;
+    for (const b of this.buildings) b.updateDetail(x, z);
   }
 
   update(time: number, dt: number): void {
@@ -138,7 +196,10 @@ export class World {
       this.vegetation.update(time);
     }
     this.facilities.update(time, dt);
+    // The sambal kitchen's walls once it is built, its pegged-out site before.
+    this.setExtraColliders(this.facilities.dynamicColliders, 'kitchen');
     this.farmhouse.update(dt);
+    for (const b of this.buildings) b.update(dt);
     this.wellBucket.update(dt);
     this.regionProps.update(time);
     this.water.position.y = -0.62 + Math.sin(time * 0.8) * 0.02;

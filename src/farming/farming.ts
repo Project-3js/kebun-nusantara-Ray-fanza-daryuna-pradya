@@ -3,8 +3,9 @@ import { slotFor } from '../config/gameConfig';
 import { FERTILIZER_ITEM_ID } from '../config/items';
 import { applyDeltas, countItem, type Container } from '../inventory/inventory';
 import { growthProgress, harvestOutcome, type HarvestOutcome } from './growth';
-import { rainedOn } from '../environment/environment';
+import { plantedInSeason, rainedOn, seasonAt } from '../environment/environment';
 import { CAN_EMPTY_MESSAGE } from './wateringCan';
+import { t } from '../i18n/i18n';
 
 /**
  * Pure farming rules. Each action validates the plot and the backpack, then returns new
@@ -58,14 +59,30 @@ export type FarmResult =
   | { ok: true; plot: Plot; backpack: Container; harvest?: HarvestOutcome }
   | { ok: false; error: FarmError };
 
+/** A rice paddy (v1.4), as opposed to a field plot or a tree slot. */
+export function isPaddy(plotId: string): boolean {
+  return slotFor(plotId)?.type === 'paddy';
+}
+
+/**
+ * Whether a paddy planted at this moment is irrigated: in the rainy season the bamboo pipe
+ * runs full and keeps it flooded; in the dry season the spring runs low, so rice needs
+ * watering (or a shower) like any crop.
+ */
+export function paddyIrrigated(plantedAt: number): boolean {
+  return seasonAt(plantedAt).id === 'rainy';
+}
+
 /**
  * A crop counts as watered if the player or a worker watered it, or if it rained on its
- * region at any point between planting and the moment it became ready (or now).
+ * region at any point between planting and the moment it became ready (or now). Paddies
+ * planted in the rainy season are irrigated.
  */
 export function isWatered(plot: Plot, now: number): boolean {
   const s = plot.state;
   if (s.kind !== 'planted') return false;
   if (s.wateredAt !== null) return true;
+  if (isPaddy(plot.id) && paddyIrrigated(s.plantedAt)) return true;
   const crop = getCrop(s.cropId);
   if (!crop) return false;
   const readyAt = s.plantedAt + crop.growthDurationSec * 1000;
@@ -128,13 +145,17 @@ export function fertilizePlot(plot: Plot, backpack: Container, now: number): Far
   return { ok: true, plot: { id: plot.id, state: { ...s, fertilized: true } }, backpack: spent.container };
 }
 
-export function harvestPlot(plot: Plot, backpack: Container, now: number): FarmResult {
+/** Extra rice when the farmer keeps ducks (v1.4): in the paddies they eat snails and weeds. */
+export const DUCK_RICE_BONUS = 1;
+
+export function harvestPlot(plot: Plot, backpack: Container, now: number, opts: { ducks?: boolean } = {}): FarmResult {
   const s = plot.state;
   if (s.kind !== 'planted') return { ok: false, error: 'invalid-state' };
   const crop = getCrop(s.cropId);
   if (!crop) return { ok: false, error: 'unknown-crop' };
   if (!isReady(plot, now)) return { ok: false, error: 'not-ready' };
-  const outcome = harvestOutcome(crop, { watered: isWatered(plot, now), fertilized: s.fertilized });
+  const base = harvestOutcome(crop, { watered: isWatered(plot, now), fertilized: s.fertilized, inSeason: plantedInSeason(crop.id, s.plantedAt) });
+  const outcome = opts.ducks && crop.plotType === 'paddy' ? { ...base, produceQuantity: base.produceQuantity + DUCK_RICE_BONUS } : base;
   const stored = applyDeltas(backpack, [
     { itemId: outcome.produceItemId, delta: outcome.produceQuantity },
     { itemId: outcome.seedItemId, delta: outcome.seedQuantity },
@@ -150,6 +171,8 @@ export interface ActionContext {
   selectedSeedCropId: string | null;
   /** Waterings left in the farmer's watering can (see wateringCan.ts). */
   canWater: number;
+  /** Whether the farmer keeps ducks, which help in the paddies (v1.4). */
+  ducks?: boolean;
 }
 
 export function performAction(action: FarmAction, plot: Plot, ctx: ActionContext): FarmResult {
@@ -168,7 +191,7 @@ export function performAction(action: FarmAction, plot: Plot, ctx: ActionContext
     case 'fertilize':
       return fertilizePlot(plot, ctx.backpack, ctx.now);
     case 'harvest':
-      return harvestPlot(plot, ctx.backpack, ctx.now);
+      return harvestPlot(plot, ctx.backpack, ctx.now, { ducks: ctx.ducks ?? false });
   }
 }
 
@@ -217,32 +240,35 @@ function planFor(action: FarmAction, plot: Plot, ctx: ActionContext): ActionPlan
   const tool = ACTION_TOOL[action];
   switch (action) {
     case 'till':
-      return { action, tool, label: 'Till soil', enabled: true };
+      return { action, tool, label: isPaddy(plot.id) ? t('Plough the paddy') : t('Till soil'), enabled: true };
     case 'plant': {
       const seed = chooseSeed(ctx.backpack, ctx.selectedSeedCropId, plot.id);
       if (!seed) {
         const slot = slotFor(plot.id);
         const reason = slot?.type === 'orchard'
-          ? 'This is a tree slot. Plant a sapling here; the market sells saplings once you reach their level.'
-          : slot && slot.region !== 'tropical-lowland'
-            ? 'You have no seeds that grow in this region. Check the market.'
-            : 'You’re out of seeds. The seed crate by the gate has free corn seeds.';
-        return { action, tool, label: 'Plant', enabled: false, reason };
+          ? t('This is a tree slot. Plant a sapling here; the market sells saplings once you reach their level.')
+          : slot?.type === 'paddy'
+            ? t('This is a rice paddy. Plant rice seedlings here; the market sells them.')
+            : slot && slot.region !== 'tropical-lowland'
+            ? t('You have no seeds that grow in this region. Check the market.')
+            : t('You’re out of seeds. The seed crate by the gate has free corn seeds.');
+        return { action, tool, label: t('Plant'), enabled: false, reason };
       }
-      return { action, tool, label: `Plant ${seed.displayName.toLowerCase()}`, enabled: true };
+      return { action, tool, label: t('Plant {crop}', { crop: t(seed.displayName).toLowerCase() }), enabled: true };
     }
     case 'water':
-      return ctx.canWater > 0 ? { action, tool, label: 'Water', enabled: true } : { action, tool, label: 'Water', enabled: false, reason: CAN_EMPTY_MESSAGE };
+      return ctx.canWater > 0 ? { action, tool, label: t('Water'), enabled: true } : { action, tool, label: t('Water'), enabled: false, reason: t(CAN_EMPTY_MESSAGE) };
     case 'fertilize': {
       const has = countItem(ctx.backpack, FERTILIZER_ITEM_ID) > 0;
       return has
-        ? { action, tool, label: 'Add compost', enabled: true }
-        : { action, tool, label: 'Add compost', enabled: false, reason: 'You have no compost. Turn spare harvest into compost at the bin.' };
+        ? { action, tool, label: t('Add compost'), enabled: true }
+        : { action, tool, label: t('Add compost'), enabled: false, reason: t('You have no compost. Turn spare harvest into compost at the bin.') };
     }
     case 'harvest': {
       const cropId = plot.state.kind === 'planted' ? plot.state.cropId : '';
-      const name = getCrop(cropId)?.displayName.toLowerCase() ?? 'crop';
-      return { action, tool, label: `Harvest ${name}`, enabled: true };
+      const crop = getCrop(cropId);
+      const name = crop ? t(crop.displayName).toLowerCase() : t('crop');
+      return { action, tool, label: t('Harvest {crop}', { crop: name }), enabled: true };
     }
   }
 }
@@ -260,7 +286,7 @@ export function recommendAction(plot: Plot, ctx: ActionContext): ActionPlan {
     return planFor('water', plot, ctx);
   }
   if (canCompost) return planFor('fertilize', plot, ctx);
-  return { action: null, tool: null, label: 'Growing', enabled: false };
+  return { action: null, tool: null, label: t('Growing'), enabled: false };
 }
 
 /**
@@ -282,7 +308,7 @@ export const FARM_ERROR_MESSAGES: Record<FarmError, string> = {
   'already-fertilized': 'This crop already has compost.',
   'not-ready': 'Not ready yet. It keeps growing even while you’re away.',
   'crop-ready': 'This crop is ready. Harvest it instead.',
-  'wrong-plot': 'That doesn’t grow here. Trees need tree slots, and each crop has its own region.',
+  'wrong-plot': 'That doesn’t grow here. Trees need tree slots, rice needs a paddy, and each crop has its own region.',
   'backpack-full': 'Your backpack is full. Make compost from spare harvest to free up space.',
   'can-empty': CAN_EMPTY_MESSAGE,
 };

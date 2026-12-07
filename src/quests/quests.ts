@@ -6,6 +6,7 @@ import { applyToState, ledgerMessage, ledgerOf } from '../economy/ledgerState';
 import type { GameState, QuestsState } from '../game/state';
 import type { GameEvent } from '../progression/events';
 import { addXp, playerLevel } from '../progression/progression';
+import { t } from '../i18n/i18n';
 
 /**
  * Quests. Event objectives count player actions after the quest became active; state
@@ -102,38 +103,38 @@ export function objectiveStatus(objective: Objective, counter: number, state: Ga
 }
 
 export function describeObjective(objective: Objective): string {
-  const item = (id: string): string => getItem(id)?.name.toLowerCase() ?? id;
+  const item = (id: string): string => t(getItem(id)?.name ?? id).toLowerCase();
   switch (objective.kind) {
     case 'harvest':
-      return objective.cropId ? `Harvest ${item(objective.cropId)}` : 'Harvest crops';
+      return objective.cropId ? t('Harvest {item}', { item: item(objective.cropId) }) : t('Harvest crops');
     case 'plant':
-      return 'Plant seeds';
+      return t('Plant seeds');
     case 'water':
-      return 'Water crops';
+      return t('Water crops');
     case 'sell':
-      return 'Sell items';
+      return t('Sell items');
     case 'earn':
-      return 'Earn coins at the market';
+      return t('Earn coins at the market');
     case 'store':
-      return 'Store items in the barn';
+      return t('Store items in the barn');
     case 'collect':
-      return objective.itemId ? `Collect ${item(objective.itemId)}` : 'Collect products';
+      return objective.itemId ? t('Collect {item}', { item: item(objective.itemId) }) : t('Collect products');
     case 'deliver':
-      return 'Deliver orders';
+      return t('Deliver orders');
     case 'discover':
-      return 'Discover hidden places';
+      return t('Discover hidden places');
     case 'forage':
-      return 'Forage';
+      return t('Forage');
     case 'reach-level':
-      return `Reach level ${objective.level}`;
+      return t('Reach level {level}', { level: objective.level });
     case 'own-building':
-      return 'Build it';
+      return t('Build it');
     case 'hire':
-      return 'Hire workers';
+      return t('Hire workers');
     case 'unlock-region':
-      return 'Open the gate';
+      return t('Open the gate');
     case 'bring':
-      return `Bring ${item(objective.itemId)}`;
+      return t('Bring {item}', { item: item(objective.itemId) });
   }
 }
 
@@ -151,7 +152,7 @@ export function grantReward(state: GameState, reward: QuestReward, extraOps: rea
         break;
       }
     }
-    if (!placed) return { ok: false, message: 'Make room in your backpack or the barn first.' };
+    if (!placed) return { ok: false, message: t('Make room in your backpack or the barn first.') };
   }
   const paid = applyToState(state, ops, reward.coins);
   if (!paid.ok) return { ok: false, message: ledgerMessage(paid.result.error, paid.result.storage, paid.result.itemId) };
@@ -161,9 +162,9 @@ export function grantReward(state: GameState, reward: QuestReward, extraOps: rea
 
 export function rewardText(reward: QuestReward): string {
   const parts: string[] = [];
-  if (reward.coins) parts.push(`${reward.coins} coins`);
-  if (reward.xp) parts.push(`${reward.xp} XP`);
-  for (const it of reward.items ?? []) parts.push(`${it.quantity} ${getItem(it.itemId)?.name.toLowerCase() ?? it.itemId}`);
+  if (reward.coins) parts.push(t('{n} coins', { n: reward.coins }));
+  if (reward.xp) parts.push(t('{n} XP', { n: reward.xp }));
+  for (const it of reward.items ?? []) parts.push(`${it.quantity} ${t(getItem(it.itemId)?.name ?? it.itemId).toLowerCase()}`);
   return parts.join(', ');
 }
 
@@ -180,8 +181,8 @@ export function mainStatus(state: GameState): ObjectiveStatus | null {
 
 export function claimMain(state: GameState, questId: string): ClaimResult {
   const q = currentMainQuest(state);
-  if (!q || q.id !== questId) return { ok: false, message: 'That quest has already been completed.' };
-  if (!mainStatus(state)!.done) return { ok: false, message: 'Not finished yet.' };
+  if (!q || q.id !== questId) return { ok: false, message: t('That quest has already been completed.') };
+  if (!mainStatus(state)!.done) return { ok: false, message: t('Not finished yet.') };
   const paid = grantReward(state, q.reward);
   if (!paid.ok) return paid;
   const next: GameState = {
@@ -189,7 +190,7 @@ export function claimMain(state: GameState, questId: string): ClaimResult {
     quests: { ...paid.state.quests, mainIndex: state.quests.mainIndex + 1, mainProgress: 0 },
     stats: { ...paid.state.stats, questsClaimed: paid.state.stats.questsClaimed + 1 },
   };
-  return { ok: true, state: next, message: `Quest complete: ${q.title}. You got ${rewardText(q.reward)}.`, levelUps: paid.levelUps };
+  return { ok: true, state: next, message: t("Quest complete: {title}. You got {reward}.", { title: t(q.title), reward: rewardText(q.reward) }), levelUps: paid.levelUps };
 }
 
 // ---------------------------------------------------------------- side
@@ -209,16 +210,16 @@ export function sideQuestsOffered(state: GameState, giver: string): SideQuestDef
 
 export function acceptSide(state: GameState, questId: string): ClaimResult {
   const def = SIDE_QUESTS.find((q) => q.id === questId);
-  if (!def) return { ok: false, message: 'Unknown quest.' };
-  if (!sideQuestsOffered(state, def.giver).some((q) => q.id === questId)) return { ok: false, message: 'That quest isn’t on offer.' };
-  if (state.quests.side.length >= MAX_ACTIVE_SIDE_QUESTS) return { ok: false, message: `You can take on ${MAX_ACTIVE_SIDE_QUESTS} side quests at a time.` };
-  return { ok: true, state: { ...state, quests: { ...state.quests, side: [...state.quests.side, { id: questId, progress: 0 }] } }, message: `New quest: ${def.title}.`, levelUps: [] };
+  if (!def) return { ok: false, message: t('Unknown quest.') };
+  if (!sideQuestsOffered(state, def.giver).some((q) => q.id === questId)) return { ok: false, message: t('That quest isn’t on offer.') };
+  if (state.quests.side.length >= MAX_ACTIVE_SIDE_QUESTS) return { ok: false, message: t('You can take on {n} side quests at a time.', { n: MAX_ACTIVE_SIDE_QUESTS }) };
+  return { ok: true, state: { ...state, quests: { ...state.quests, side: [...state.quests.side, { id: questId, progress: 0 }] } }, message: t("New quest: {title}.", { title: t(def.title) }), levelUps: [] };
 }
 
 /** Dropping a side quest has no penalty; it can be taken again later. */
 export function abandonSide(state: GameState, questId: string): ClaimResult {
-  if (!state.quests.side.some((q) => q.id === questId)) return { ok: false, message: 'That quest isn’t active.' };
-  return { ok: true, state: { ...state, quests: { ...state.quests, side: state.quests.side.filter((q) => q.id !== questId) } }, message: 'Quest dropped. You can pick it up again later.', levelUps: [] };
+  if (!state.quests.side.some((q) => q.id === questId)) return { ok: false, message: t('That quest isn’t active.') };
+  return { ok: true, state: { ...state, quests: { ...state.quests, side: state.quests.side.filter((q) => q.id !== questId) } }, message: t('Quest dropped. You can pick it up again later.'), levelUps: [] };
 }
 
 export function sideStatus(state: GameState, questId: string): ObjectiveStatus | null {
@@ -229,12 +230,12 @@ export function sideStatus(state: GameState, questId: string): ObjectiveStatus |
 
 export function claimSide(state: GameState, questId: string): ClaimResult {
   const def = SIDE_QUESTS.find((q) => q.id === questId);
-  if (!def || !state.quests.side.some((q) => q.id === questId)) return { ok: false, message: 'That quest isn’t active.' };
-  if (!sideStatus(state, questId)!.done) return { ok: false, message: 'Not finished yet.' };
+  if (!def || !state.quests.side.some((q) => q.id === questId)) return { ok: false, message: t('That quest isn’t active.') };
+  if (!sideStatus(state, questId)!.done) return { ok: false, message: t('Not finished yet.') };
   let ops: LedgerOp[] = [];
   if (def.objective.kind === 'bring') {
     const take = planTake(ledgerOf(state), def.objective.itemId, def.objective.count, ['backpack', 'warehouse']);
-    if (!take) return { ok: false, message: 'You don’t have everything yet.' };
+    if (!take) return { ok: false, message: t('You don’t have everything yet.') };
     ops = take;
   }
   const paid = grantReward(state, def.reward, ops);
@@ -244,7 +245,7 @@ export function claimSide(state: GameState, questId: string): ClaimResult {
     quests: { ...paid.state.quests, side: paid.state.quests.side.filter((q) => q.id !== questId), sideDone: [...paid.state.quests.sideDone, questId] },
     stats: { ...paid.state.stats, questsClaimed: paid.state.stats.questsClaimed + 1 },
   };
-  return { ok: true, state: next, message: `${def.title} complete. You got ${rewardText(def.reward)}.`, levelUps: paid.levelUps };
+  return { ok: true, state: next, message: t("{title} complete. You got {reward}.", { title: t(def.title), reward: rewardText(def.reward) }), levelUps: paid.levelUps };
 }
 
 // ---------------------------------------------------------------- daily
@@ -285,9 +286,9 @@ export function nextDayInMs(now: number): number {
 export function claimDaily(state: GameState, questId: string): ClaimResult {
   const entry = state.quests.daily.items.find((q) => q.id === questId);
   const def = DAILY_POOL.find((q) => q.id === questId);
-  if (!entry || !def) return { ok: false, message: 'That task isn’t on today’s list.' };
-  if (entry.claimed) return { ok: false, message: 'Already claimed today.' };
-  if (!objectiveStatus(def.objective, entry.progress, state).done) return { ok: false, message: 'Not finished yet.' };
+  if (!entry || !def) return { ok: false, message: t('That task isn’t on today’s list.') };
+  if (entry.claimed) return { ok: false, message: t('Already claimed today.') };
+  if (!objectiveStatus(def.objective, entry.progress, state).done) return { ok: false, message: t('Not finished yet.') };
   const paid = grantReward(state, def.reward);
   if (!paid.ok) return paid;
   const next: GameState = {
@@ -295,5 +296,5 @@ export function claimDaily(state: GameState, questId: string): ClaimResult {
     quests: { ...paid.state.quests, daily: { ...paid.state.quests.daily, items: paid.state.quests.daily.items.map((q) => (q.id === questId ? { ...q, claimed: true } : q)) } },
     stats: { ...paid.state.stats, questsClaimed: paid.state.stats.questsClaimed + 1 },
   };
-  return { ok: true, state: next, message: `Daily task done: ${def.title}. You got ${rewardText(def.reward)}.`, levelUps: paid.levelUps };
+  return { ok: true, state: next, message: t("Daily task done: {title}. You got {reward}.", { title: t(def.title), reward: rewardText(def.reward) }), levelUps: paid.levelUps };
 }

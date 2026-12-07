@@ -1,5 +1,6 @@
 import type { RegionId } from '../config/crops';
 import { DAY_MS, WEATHER_ODDS, WEATHER_SLOT_MS, type Weather } from '../config/environment';
+import { CROP_SEASON, SEASONS_SINCE, SEASON_DAYS, SEASON_MS, SEASON_WEATHER, type SeasonId } from '../config/seasons';
 
 /**
  * Weather and time of day. Both are deterministic functions of the wall clock, so every
@@ -18,12 +19,40 @@ export function weatherSlot(t: number): number {
   return Math.floor(t / WEATHER_SLOT_MS);
 }
 
-/** The same noise is used for every region, so rain sweeps across the map together. */
+export interface SeasonInfo {
+  id: SeasonId;
+  /** Day of the season, 1 to 10. */
+  day: number;
+  /** When the next season begins. */
+  endsAt: number;
+}
+
+/** The season at a moment (v1.4). Before seasons began it reads as the first rainy season. */
+export function seasonAt(t: number): SeasonInfo {
+  const since = Math.max(0, t - SEASONS_SINCE);
+  const index = Math.floor(since / SEASON_MS);
+  const day = Math.min(SEASON_DAYS, Math.floor((since - index * SEASON_MS) / DAY_MS) + 1);
+  return { id: index % 2 === 0 ? 'rainy' : 'dry', day, endsAt: SEASONS_SINCE + (index + 1) * SEASON_MS };
+}
+
+/** Whether a crop was planted in the season it does best in (never before seasons began). */
+export function plantedInSeason(cropId: string, plantedAt: number): boolean {
+  const best = CROP_SEASON[cropId];
+  return best !== undefined && plantedAt >= SEASONS_SINCE && seasonAt(plantedAt).id === best;
+}
+
+/**
+ * The same noise is used for every region, so rain sweeps across the map together. Since the
+ * seasons began, the rainy season brings rain far more often and the dry season rarely.
+ */
 export function weatherAt(region: RegionId, t: number): Weather {
   const u = slotNoise(weatherSlot(t));
-  const odds = WEATHER_ODDS[region];
-  if (u < odds.rain) return 'rain';
-  if (u < odds.rain + odds.cloudy) return 'cloudy';
+  const base = WEATHER_ODDS[region];
+  const season = t >= SEASONS_SINCE ? SEASON_WEATHER[seasonAt(t).id] : { rain: 1, cloudy: 1 };
+  const rain = Math.min(0.55, base.rain * season.rain);
+  const cloudy = Math.min(0.9 - rain, base.cloudy * season.cloudy);
+  if (u < rain) return 'rain';
+  if (u < rain + cloudy) return 'cloudy';
   return 'sunny';
 }
 

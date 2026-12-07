@@ -14,6 +14,8 @@ export class AmbienceEngine {
   private rain: GainNode | null = null;
   private wind: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  /** The mill's engine and huller (v1.5), built on first use. */
+  private machine: GainNode | null = null;
   private nextBird = 0;
   private nextCricket = 0;
   private volumes = { master: 0.7, ambience: 0.8, muted: false };
@@ -80,6 +82,53 @@ export class AmbienceEngine {
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.volumes.muted ? 0 : this.volumes.master, t, 0.1);
     this.ambience.gain.setTargetAtTime(this.volumes.ambience, t, 0.1);
+  }
+
+  /**
+   * The mill running nearby (v1.5): the thump of a small diesel engine and the rattle of the
+   * huller, `level` 0 (silent, or far away) to 1 (standing beside it).
+   */
+  setMachine(level: number): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.effects || !this.noise) return;
+    if (!this.machine) {
+      if (level <= 0) return;
+      const out = ctx.createGain();
+      out.gain.value = 0;
+      out.connect(this.effects);
+      // Engine: a low sawtooth, muffled, pulsing like a single-cylinder diesel.
+      const engine = ctx.createOscillator();
+      engine.type = 'sawtooth';
+      engine.frequency.value = 46;
+      const muffle = ctx.createBiquadFilter();
+      muffle.type = 'lowpass';
+      muffle.frequency.value = 200;
+      const pulse = ctx.createGain();
+      pulse.gain.value = 0.6;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'square';
+      lfo.frequency.value = 9;
+      const depth = ctx.createGain();
+      depth.gain.value = 0.4;
+      lfo.connect(depth).connect(pulse.gain);
+      engine.connect(muffle).connect(pulse).connect(out);
+      // Huller: grain rattling through steel, a band of noise.
+      const rattle = ctx.createBufferSource();
+      rattle.buffer = this.noise;
+      rattle.loop = true;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 1100;
+      band.Q.value = 0.9;
+      const rattleGain = ctx.createGain();
+      rattleGain.gain.value = 0.35;
+      rattle.connect(band).connect(rattleGain).connect(out);
+      engine.start();
+      lfo.start();
+      rattle.start();
+      this.machine = out;
+    }
+    this.machine.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.12, ctx.currentTime, 0.25);
   }
 
   /** Called a few times per second with the current mix. */
