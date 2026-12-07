@@ -1437,9 +1437,13 @@ export class Game implements GameCommands {
         }
         return { ...s.tutorial, id: currentTutorialStep(s.tutorial)?.id ?? null };
       },
-      /** v1.7: the birds at the sawah; with a paddy, a flock comes down on it now (for tests). */
-      birds: (plotId?: string) => {
-        if (plotId) this.birds.flock = { plotId, phase: 'landing', t: 0, leftBecause: null };
+      /**
+       * v1.7: the birds at the sawah; with a paddy, a flock comes down on it now (for tests), and
+       * with `t`, as if it had been there that many seconds of play already (tests can't count on
+       * play time keeping up with the clock on a slow machine: a frame counts for 0.1 s at most).
+       */
+      birds: (plotId?: string, t = 0) => {
+        if (plotId) this.birds.flock = { plotId, phase: t >= 1.6 ? 'feeding' : 'landing', t, leftBecause: null };
         return { flock: this.birds.flock ? { ...this.birds.flock } : null, nextRoll: this.birds.nextRoll, cooldown: this.birds.cooldown };
       },
       /** v1.7: how long the pump still runs, and the embung's water level. */

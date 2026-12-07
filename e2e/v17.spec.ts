@@ -16,7 +16,7 @@ type Flock = { plotId: string; phase: string; leftBecause: string | null };
 type Debug = {
   tutorial(id?: string): { id: string | null; status: string } | null;
   now(): number;
-  birds(plotId?: string): { flock: Flock | null };
+  birds(plotId?: string, t?: number): { flock: Flock | null };
   pump(): { left: number; water: number };
   player(): { x: number; z: number };
 };
@@ -162,10 +162,16 @@ test('birds: the tali kaleng chases a flock off; one left alone eats, and that i
   await debug(page, (d) => d.birds('paddy-0'));
   await expectAction(page, isMobile, 'Pull the tali kaleng: birds on the rice!');
   await act(page, isMobile);
-  await expect.poll(async () => (await debug(page, (d) => d.birds())).flock?.leftBecause ?? 'gone').toMatch(/rope|gone/);
-  // Another flock, left alone for half a minute: it eats from the paddy.
-  await debug(page, (d) => d.birds('paddy-0'));
-  await expect(page.locator('.toast').filter({ hasText: 'The bondol ate some of the rice' })).toBeVisible({ timeout: 45_000 });
+  // Off they go (still flying off, or gone already).
+  await expect.poll(async () => {
+    const f = (await debug(page, (d) => d.birds())).flock;
+    return f === null ? 'gone' : f.leftBecause;
+  }).toMatch(/rope|gone/);
+  // Another flock, left alone: it eats from the paddy. (It comes down as if it had been feeding
+  // for 29 of its 30 seconds already: on a slow machine play time runs behind the clock, as a
+  // frame counts for 0.1 s at most. The 30 seconds themselves are unit-tested.)
+  await debug(page, (d) => d.birds('paddy-0', 29));
+  await expect(page.locator('.toast').filter({ hasText: 'The bondol ate some of the rice' })).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => readSavedJson(page, `plots.${PADDY0}.state.pecked`)).toBe(1);
   expect(errors).toEqual([]);
 });
@@ -179,6 +185,9 @@ test('the farmer can no longer walk into the embung', async ({ page, isMobile })
   await page.waitForTimeout(3500);
   await page.keyboard.up('KeyW');
   const p = await debug(page, (d) => d.player());
-  expect(Math.hypot(p.x - POND_COLLIDER.x, p.z - POND_COLLIDER.z)).toBeGreaterThan(POND_COLLIDER.r + 0.3);
+  const r = Math.hypot(p.x - POND_COLLIDER.x, p.z - POND_COLLIDER.z);
+  // Walked up to the edge, and no further.
+  expect(r).toBeGreaterThan(POND_COLLIDER.r + 0.3);
+  expect(r).toBeLessThan(POND_COLLIDER.r + 0.7);
   expect(errors).toEqual([]);
 });

@@ -35,6 +35,12 @@ Agreed after v1.6 as the second of two updates. The owner asked for the paddies'
 - New integration test: a real save written by the v1.6.1 build loads unchanged, saves as schema 10, and what birds ate is kept and comes off the harvest.
 - New end-to-end tests (computer and phone emulation): the tutorial's skip both ways; the can refused on a paddy in the dry season; the pump; the rainy season; the tali kaleng and a flock that eats (saved); the farmer stopped at the embung's edge.
 
+### Tests: after the first run on GitHub's runner
+Two end-to-end tests failed on GitHub's runner (both passed here); the runner's results showed both were timing in the tests, not faults in the game:
+- **Birds:** the test waited 45 seconds of the clock for a flock to eat after its 30 seconds. On the runner the game drew few frames a second, and a frame counts for at most 0.1 s of play, so play time ran well behind the clock (the farm clock, which follows real time, went on as it should). The flock now comes down in the test as if it had fed for 29 seconds (a debug hook); the 30 seconds are unit-tested. The test's check that the tali kaleng had chased the first flock off could also pass before the key press had been handled, so the second flock was sometimes the one chased; it now waits for the first to be off.
+- **The phone's tap at the market (v1.6.1):** the check that a button of the stall is under the finger came 7 ms after the stall appeared, in the middle of its 0.2 s rise into place, with a gap between rows under the finger. It now waits for the rise to finish. (In play the guard swallows the lift's click whatever is under the finger.)
+- The embung test also checks that the farmer walked right up to the edge.
+
 ### Compatibility
 - **Save schema 9 → 10.** A planted plot may now carry what birds ate (`pecked`, 0–2). Older saves load unchanged (nothing to convert; tested with a real v1.6.1 save). A save made by v1.7 can't be opened by v1.6 or earlier (they refuse newer saves instead of losing the field).
 - Paddies watered with the can in v1.4–v1.6 keep that watering.

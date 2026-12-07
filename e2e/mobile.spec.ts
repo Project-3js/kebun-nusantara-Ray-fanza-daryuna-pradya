@@ -66,7 +66,10 @@ test('touch layout: the tap that opens the market presses nothing in it, and a t
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] });
   const dialog = page.getByRole('dialog', { name: 'Market stall' });
   await expect(dialog).toBeVisible();
-  // (There is a button of the stall under the finger now.)
+  // Once it has risen into place (it opens with a 0.2 s rise; on a fast machine the check below
+  // came in the middle of it, with a gap between rows under the finger), there is a button of
+  // the stall under the finger.
+  await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') ?? false);
   expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.dialog button')?.getAttribute('aria-label') ?? null, finger)).not.toBeNull();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(800);
