@@ -2,6 +2,24 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.6.1] — 2026-12-07 — Fixes from the GitHub test run (branch `fix/v1.6.1-e2e`, on top of v1.6.0; not yet deployed)
+
+Two end-to-end tests failed on GitHub's runner after v1.6 (a worker test on the computer, the market test in phone emulation). Both came from real faults in the game, not only in the tests.
+
+### Fixed
+- **On a phone, the tap that opened a panel could press a button in it.** The action button acts the moment it is pressed; when the finger lifted, the browser's click went to whatever was under the finger by then. At the market that could be a "Sell all" button, selling a whole stack without asking (the failing test sold 6 rice it never meant to); any panel the action button opens had the same risk wherever one of its buttons lay under the finger. The same happened with a tap beside a dialog: the dialog closed and the button behind it (the backpack, a tool) was pressed too. That click is now swallowed after such a press (only that one; a new tap works as before, and so do keyboard presses). A tap on the game itself is guarded the same way. The action button has acted on the press since v1.1 (hold to chop); closing a dialog with a tap beside it has worked this way since v1.0, so the live v1.0 game has that half of the fault.
+- **Workers walking across the farm still counted as inside the hut** (or the building they had left) until they reached their next goal. They now count as outside once through the door: they get a banana leaf in the rain, keep apart from others, and if they have to find a new way they start from where they are instead of walking back to the hut's door.
+- **Going to bed, the farmer could stop up to 8 cm short of the spot beside the bed**, and so got up (and was saved) a little off it. Found by the full test run for this fix (the sleep test failed once on the computer, 5 cm off); the farmer now steps onto the spot itself. Not visible in play.
+
+### Tests
+- New: a phone test that taps the action button at the market the way a finger does (held for a moment) and checks nothing is sold, then taps beside the dialog and checks nothing behind it is pressed; it fails on v1.6.0 and passes now. A unit test for the click guard. A simulated day checks no worker counts as inside a building while out on the farm, and that every hired worker is seen out of doors on the way to work. A simulated day (with a shower) with the farmer standing at the market, barn, order board, mill and worker hut checks that no villager takes the building's prompt for more than a moment.
+- The worker test now starts at 05:00 and skips the clock to just before the workers get up, so it no longer depends on how long the game takes to load, and it can see them out of the door for the whole walk.
+- The market test checks that opening the stall sold nothing.
+- The sleep test checks the spot beside the bed to the centimetre instead of to 5 cm.
+
+### Compatibility
+- No save change (schema 9). No change to how the game looks or plays apart from the fixes above.
+
 ## [1.6.0] — 2026-12-07 — Villagers with a daily life; workers walk to work (branch `feature/v1.6-npc-hidup`, on top of v1.5.0; not yet deployed)
 
 Agreed after v1.5: the villagers stood still or walked the same loop all day. Now the lowland village keeps a daily schedule on the farm clock, and hired workers walk to their jobs. The risk named up front was villagers getting stuck on buildings the player put down; they find their way round them instead, and tests check it.

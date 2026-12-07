@@ -2,7 +2,7 @@
 
 A cozy, stylized low-poly 3D farming game set on an Indonesian tropical plantation. Built with React, Three.js and TypeScript on Vite, saving locally to IndexedDB, designed landscape-first for desktop and mobile browsers, and headed for Android and iOS packaging later.
 
-**Version 1.6.0 — villagers with a daily life** on branch `feature/v1.6-npc-hidup`, built on v1.5.0 (walk-in buildings, branch `feature/v1.5-interiors`), v1.4.0 (sawah, seasons and market prices, branch `feature/v1.4-sawah-musim`), v1.3.0 (Bahasa Indonesia and the guided tutorial, branch `feature/v1.3-bahasa-tutorial`), v1.2.0 (improvements), v1.1.0 “Nature Interaction & Daily Life” and the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
+**Version 1.6.1 — villagers with a daily life, plus fixes** on branch `fix/v1.6.1-e2e` (v1.6.0 on `feature/v1.6-npc-hidup`), built on v1.5.0 (walk-in buildings, branch `feature/v1.5-interiors`), v1.4.0 (sawah, seasons and market prices, branch `feature/v1.4-sawah-musim`), v1.3.0 (Bahasa Indonesia and the guided tutorial, branch `feature/v1.3-bahasa-tutorial`), v1.2.0 (improvements), v1.1.0 “Nature Interaction & Daily Life” and the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
 
 ## What you can do today
 

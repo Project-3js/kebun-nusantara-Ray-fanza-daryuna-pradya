@@ -2,7 +2,11 @@
 
 Last updated: 2026-12-07.
 
-## Current: v1.6 — Villagers with a daily life (branch `feature/v1.6-npc-hidup`, on top of v1.5; not deployed)
+## Current: v1.6.1 — Fixes from the GitHub test run (branch `fix/v1.6.1-e2e`, on top of v1.6.0; not deployed)
+
+Two end-to-end tests failed on GitHub's runner after v1.6; both came from faults in the game (CHANGELOG 1.6.1, TD-65, TD-66). On a phone, the tap that opened a panel could press a button in it (at the market, "Sell all"), and a tap beside a dialog could press the button behind it; workers walking across the farm still counted as inside the building they had left. The full run for the fix also found the farmer stopping up to 8 cm short of the spot beside the bed. All three are fixed and tested (TESTING.md). v1.7 (the sawah rework) waits until v1.6.1 is in.
+
+## v1.6 — Villagers with a daily life (done; branch `feature/v1.6-npc-hidup`, on top of v1.5; not deployed)
 
 Agreed with the owner after v1.5, as the first of two updates (v1.7 will rework the sawah): the villagers stood still or walked one loop all day. Now they keep a daily schedule, chat, shelter from the rain and go home at night, with lines that fit the moment; workers walk to their jobs. The risk named up front: villagers stuck on buildings the player put down.
 
