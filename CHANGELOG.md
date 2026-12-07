@@ -2,6 +2,43 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.7.0] — 2026-12-07 — The sawah reworked: water that makes sense, birds, a new look (branch `feature/v1.7-sawah`, on top of v1.6.1; not yet deployed)
+
+Agreed after v1.6 as the second of two updates. The owner asked for the paddies' water to be checked properly, new sawah visuals and bird pests (approved: birds can eat gabah, save schema 10), a way past the wait in the tutorial's harvest step, and a check of the villagers for odd movements.
+
+### Changed: where the paddies' water comes from
+- **The bamboo pipe is gone.** It came from a "spring box" lower than the pipe itself (the water surface at about 0.56 m, the pipe at 1.03 m), so the water ran uphill; and ploughed paddies stood under water in the dry season with no source at all.
+- **Rainy season: rain-fed (sawah tadah hujan).** The dikes hold the rain; the overflow runs through notches from paddy to paddy, down the stone-faced step to the lower terrace and out through a bamboo chute into the embung. Rice planted in the rainy season counts as watered, as before.
+- **Dry season: the pump.** A small diesel pump on the embung's bank lifts the water kept there through a hose to the upper terrace; from there it takes the same way down. Pressing E (or the action button) at the pump floods every paddy whose rice needs water ("Start the water pump (2 paddies)"); with nothing to do it says why. A field worker in the lowland runs it too (shown running). Ploughed paddies stay flooded for half a day after the pump has run (not saved: after a reload they are dry again; the rice's watering is saved), and rice planted into such a paddy starts out watered.
+- **The watering can is no use on a paddy.** The prompt says "Needs water" and points to the pump; compost is offered meanwhile if there is any. Fields are watered with the can as before.
+- **Ploughed paddies are flooded only while the rains keep them full**; in the dry season they are drying clods and stubble, and fallow paddies lose their puddles.
+- **The embung runs lower in the dry season** (the lotus follow it down, the saung's stilts stand in mud).
+- **The farmer can no longer walk into the embung** (before, they walked in under the water).
+
+### Added
+- **Birds (save schema 10).** Flocks of bondol come down on rice that is three-quarters grown or ripe, in daylight, never in the rain, only while the game is being played (a chance every 20 seconds of play, one flock at a time, a quiet minute after each). A message says so. Walk within a few metres of the paddy, or pull the **tali kaleng** (ropes of rattling cans across the paddies, from a post north of them), and they fly off; a field worker at work in the lowland shoos them off after a few seconds. Left alone for half a minute they eat some of the grain: one gabah less at that paddy's harvest, at most twice, never below one; the plot card shows it. Workers' harvests count it too.
+- **A new look for the sawah:** a stone-faced step between the terraces; narrow earthen dikes (pematang) with a grassed crown; notches with water running through them and a little fall down the step; a bamboo drain chute into the embung; rice that sways in the wind; clearer paddy water; a saung on stilts over the embung; a scarecrow; the tali kaleng; egrets wading in flooded paddies (they move off when the farmer comes close); lotus on the embung. All of it stands where nothing could ever be built, so no building in a saved farm is in its way.
+- **The tutorial's harvest step can skip the wait.** With nothing ripe, the card says how long the corn still needs and offers "Skip the wait": the quick crop closest to ready (corn, chili or tomato) ripens at once, and harvesting it finishes the step as usual. With nothing quick growing, "Skip this step" moves on.
+- Sounds for the pump, the cans, the birds arriving and flying off.
+
+### Fixed (from a frame-by-frame check of the villagers over whole days)
+- **Workers walked out of the hut's door inside each other**, and two of them stood inside each other getting up (their places in the hut were 0.28 m apart). Their places are spread out, and workers leaving the same building go out one after another, nearest the door first.
+- **Villagers and workers walked into the farmer** (or stood inside them at a spot the farmer was standing on, such as a bench place at the warung or the barn's door). They now walk round the farmer, stop short of a spot the farmer stands on, and squeeze past one standing in a doorway only after a moment.
+- (Found by the full test run for this update: with the farmer standing on the worker hut's step, workers who had squeezed past and planned their way again started from inside the door and stayed stuck. Passing the step now counts as being out.)
+- **Villagers at work stared at the farmer for as long as they stood nearby.** They turn to greet, then go back to their work after a few seconds (talking to them, they keep facing the farmer). Bu Sari serves the farmer at her stall, and Mbok Ijah has a word for them now and then.
+- **Someone turning back set off walking backwards for a moment**; they now turn first. Walkers no longer step backwards when making room, and one following another falls in behind instead of walking into them.
+- Bu Ratna no longer sweeps through the farmer.
+- A plan with no action but a reason (the paddy waiting for the pump) now shows its reason instead of "Growing".
+
+### Tests
+- New unit tests: the paddies' water by season, the pump and the can (sawahWater); the birds' rules and what they eat (birds); the tutorial's skip (tutorialWait); the new scenery keeps to unbuildable ground, the pump and post are in reach, the embung keeps the farmer dry (sawahScene); villagers and workers watched frame by frame over four whole days, the farmer standing at different places, with a shower (villagerMotion); schema 9 → 10.
+- New integration test: a real save written by the v1.6.1 build loads unchanged, saves as schema 10, and what birds ate is kept and comes off the harvest.
+- New end-to-end tests (computer and phone emulation): the tutorial's skip both ways; the can refused on a paddy in the dry season; the pump; the rainy season; the tali kaleng and a flock that eats (saved); the farmer stopped at the embung's edge.
+
+### Compatibility
+- **Save schema 9 → 10.** A planted plot may now carry what birds ate (`pecked`, 0–2). Older saves load unchanged (nothing to convert; tested with a real v1.6.1 save). A save made by v1.7 can't be opened by v1.6 or earlier (they refuse newer saves instead of losing the field).
+- Paddies watered with the can in v1.4–v1.6 keep that watering.
+
 ## [1.6.1] — 2026-12-07 — Fixes from the GitHub test run (branch `fix/v1.6.1-e2e`, on top of v1.6.0; not yet deployed)
 
 Two end-to-end tests failed on GitHub's runner after v1.6 (a worker test on the computer, the market test in phone emulation). Both came from real faults in the game, not only in the tests.

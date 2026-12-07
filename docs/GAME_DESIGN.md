@@ -216,7 +216,19 @@ The buildings fit inside the ground that was already kept free of player buildin
 ## Sawah, seasons and market prices (v1.4)
 
 ### Rice and the paddies
-Six paddies on two terraces beside the embung, open from the start. Rice is planted out as seedlings (bibit padi, 3 coins; 4 in the starter kit), grows only in a paddy (and nothing else does), takes 7 minutes and yields 5 gabah (unhulled rice, 6 coins). A ploughed or planted paddy is flooded; water comes from the spring through a bamboo pipe and spills from the upper terrace to the lower. The mill hulls 5 gabah into 3 beras (13 coins each), as a real rice mill gives about 60%. Ducks kept in a duck pen forage in the flooded paddies and add one gabah to every rice harvest. Kang Asep asks for 10 gabah and Mbok Ijah for 6 beras (side quests).
+Six paddies on two terraces beside the embung, open from the start. Rice is planted out as seedlings (bibit padi, 3 coins; 4 in the starter kit), grows only in a paddy (and nothing else does), takes 7 minutes and yields 5 gabah (unhulled rice, 6 coins). The mill hulls 5 gabah into 3 beras (13 coins each), as a real rice mill gives about 60%. Ducks kept in a duck pen forage in the flooded paddies and add one gabah to every rice harvest. Kang Asep asks for 10 gabah and Mbok Ijah for 6 beras (side quests).
+
+### Water (v1.7)
+Where the water comes from follows the season, as on a rain-fed Indonesian sawah:
+- **Rainy season:** the paddies are rain-fed (tadah hujan). Ploughed and planted paddies stand under water; the overflow runs through notches from paddy to paddy (westwards on the upper terrace), over the stone-faced step to the lower terrace (eastwards) and out through a bamboo chute into the embung. Rice planted in the rainy season counts as watered.
+- **Dry season:** nothing comes by itself, so ploughed paddies are drying clods and planted rice waits for water ("Needs water"). A small diesel pump on the embung's north-west bank lifts the water the embung kept (it runs lower in the dry season) through a hose to the upper east paddy, and it takes the same way down. Starting the pump floods every paddy whose rice needs water; ploughed paddies stay flooded for half a day (not saved), and rice planted into them starts out watered. A field worker in the lowland runs the pump too. A shower waters rice as before.
+- The watering can is for fields only; on a paddy it points to the pump. Paddies are drained (dry) once the rice is ripe, for the harvest.
+
+### Birds (v1.7)
+Flocks of bondol come down on rice at least three-quarters grown, in daylight (06:00–18:00), never in the rain, and only while the game is being played: every 20 seconds of play there is a 35% chance, one flock at a time, never on a paddy within 4 m of the farmer, and a quiet minute after each flock. A message says so. They fly off when the farmer comes within 2.6 m of the paddy, when the tali kaleng is pulled (the post north of the paddies; the cans rattle across all of them), or after 4 seconds when a field worker is at work in the lowland. Left alone for 30 seconds they eat: that paddy's harvest gives one gabah less (at most two less, never below one), shown on its plot card, also for workers' harvests. Nightfall, rain or the harvest sends them off having eaten nothing.
+
+### Around the paddies (v1.7)
+A stone-faced step between the terraces, narrow earthen dikes with grassed crowns, swaying rice, a saung on stilts over the embung, a scarecrow, egrets wading in flooded paddies (they move off when the farmer comes close), lotus on the embung, and the farmer's ducks. The farmer can't walk into the embung. All of it stands on ground where nothing can be built.
 
 ### Seasons
 Ten game days of rainy season (musim hujan), then ten of dry season (musim kemarau): four real hours each, counted from 1 December 2026, starting with the rains as the real calendar does. In the rainy season rain is about 1.9× as likely (capped at 55% a slot) and clouds 1.3×; in the dry season rain is about 0.35× and clouds 0.7×. Crops follow the Indonesian planting calendar:
@@ -227,7 +239,7 @@ Ten game days of rainy season (musim hujan), then ten of dry season (musim kemar
 | Dry | Corn (palawija after the rice), chili, tomato, strawberry, coffee, cloves, pepper, vanilla, mango |
 | All year | Coconut, banana, cacao, nutmeg, lemongrass |
 
-Rare kinds follow their parents. Planted in its season a crop gives one more at harvest; out of season it grows as usual (no penalty). A paddy planted in the rainy season is kept flooded by the pipe (it counts as watered); in the dry season rice must be watered like any crop. The HUD shows the season and its day (1–10) beside the weather; a message says when the season turns; the ground is a paler, drier green in the dry season; the shop marks seeds “In season” or names the season they do best in.
+Rare kinds follow their parents. Planted in its season a crop gives one more at harvest; out of season it grows as usual (no penalty). A paddy planted in the rainy season is kept flooded by the rain (it counts as watered); in the dry season the pump waters it (v1.7; until then the can did). The HUD shows the season and its day (1–10) beside the weather; a message says when the season turns; the ground is a paler, drier green in the dry season; the shop marks seeds “In season” or names the season they do best in.
 
 ### Market prices
 The usual price of every item is the one in the item list and does not change. Each day (at midnight on the farm clock) the market pays a price around it, as prices move at a pasar:
@@ -300,7 +312,7 @@ Eighteen steps (sixteen in v1.3; v1.4 adds the paddies), each about one thing a 
 | 9 | Level, coins, season and time | the status bar | Next |
 | 10 | The rice paddies (v1.4) | the paddies | Next |
 | 11 | Plant rice (v1.4) | the nearest paddy, then the prompt / action button | rice is planted |
-| 12 | Harvest | the ripe plot, then the prompt / action button | a harvest |
+| 12 | Harvest | the ripe plot, then the prompt / action button | a harvest; until something is ripe the card says how long the corn still needs and offers "Skip the wait" (the quick crop closest to ready ripens at once), or "Skip this step" with nothing quick growing (v1.7) |
 | 13 | Your backpack | the backpack button | the backpack opens |
 | 14 | The barn | the barn, then the prompt / action button | something is stored |
 | 15 | The market | the market stall, then the prompt / action button | something is sold |

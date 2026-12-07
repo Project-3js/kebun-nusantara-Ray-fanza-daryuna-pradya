@@ -2,9 +2,40 @@
 
 Last updated: 2026-12-07.
 
-## Current: v1.6.1 — Fixes from the GitHub test run (branch `fix/v1.6.1-e2e`, on top of v1.6.0; not deployed)
+## Current: v1.7 — The sawah reworked (branch `feature/v1.7-sawah`, on top of v1.6.1; not deployed)
 
-Two end-to-end tests failed on GitHub's runner after v1.6; both came from faults in the game (CHANGELOG 1.6.1, TD-65, TD-66). On a phone, the tap that opened a panel could press a button in it (at the market, "Sell all"), and a tap beside a dialog could press the button behind it; workers walking across the farm still counted as inside the building they had left. The full run for the fix also found the farmer stopping up to 8 cm short of the spot beside the bed. All three are fixed and tested (TESTING.md). v1.7 (the sawah rework) waits until v1.6.1 is in.
+Agreed with the owner as the second update after v1.5 (v1.6 was the villagers): check the paddies' water properly, a new look for the sawah, bird pests (birds may eat gabah: save schema 10, approved), a way past the wait in the tutorial's harvest step, and a check of the villagers for odd movements.
+
+### Implemented
+1. Water that makes sense: rain-fed in the rainy season, the pump on the embung's bank in the dry season; the can refuses paddies; ploughed paddies flooded only when there is water; the embung lower in the dry season; the farmer kept out of the embung (TD-67, TD-68).
+2. Birds: flocks of bondol on ripening rice, chased off by walking up, the tali kaleng or a field worker; left alone they eat (`pecked`, schema 10) (TD-69).
+3. A new look: stone-faced step, earthen dikes and notches with running water, drain chute, swaying rice, saung, scarecrow, egrets, lotus, all on unbuildable ground (TD-70, TD-71).
+4. The tutorial's harvest step can skip the wait (TD-73).
+5. Villagers and workers checked frame by frame over whole days; what looked wrong is fixed (TD-72).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| The paddies' water is logical in both seasons | Unit- and browser-tested, visually checked | `tests/unit/sawahWater.test.ts`; `e2e/v17.spec.ts` (the can refused, the pump, the rainy season); screenshots in both seasons, with the pump running |
+| Birds can eat gabah, and can be chased off | Unit-, integration- and browser-tested | `tests/unit/birds.test.ts`; `tests/integration/v17Migration.test.ts`; `e2e/v17.spec.ts` (tali kaleng, a flock that eats, saved) |
+| Old saves load (schema 9 → 10) | Integration-tested with a real v1.6.1 save | `tests/fixtures/v1.6-save.json`, loaded unchanged and saved as schema 10 |
+| New scenery never in the way of saved buildings | Unit-tested | `tests/unit/sawahScene.test.ts` (every point on unbuildable ground) |
+| Tutorial: skip the wait for the harvest | Unit- and browser-tested, visually checked | `tests/unit/tutorialWait.test.ts`; `e2e/v17.spec.ts`; screenshots (computer and phone emulation) |
+| Villagers without odd movements | Unit-tested | `tests/unit/villagerMotion.test.ts` (four whole days frame by frame) |
+| Phones not slower | Measured | Against v1.6.1 (TESTING.md): +0 to +8 draw calls, the most only looking at the sawah; not on a real phone |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox.
+- A ploughed paddy the pump flooded is dry again after a reload (its rice's watering is saved).
+- The saung over the embung can't be entered.
+- Villagers and workers still don't block the farmer (they make room for the farmer instead).
+- A save made by v1.7 can't be opened by v1.6 or earlier.
+
+## v1.6.1 — Fixes from the GitHub test run (done; branch `fix/v1.6.1-e2e`, on top of v1.6.0; not deployed)
+
+Two end-to-end tests failed on GitHub's runner after v1.6; both came from faults in the game (CHANGELOG 1.6.1, TD-65, TD-66). On a phone, the tap that opened a panel could press a button in it (at the market, "Sell all"), and a tap beside a dialog could press the button behind it; workers walking across the farm still counted as inside the building they had left. The full run for the fix also found the farmer stopping up to 8 cm short of the spot beside the bed. All three are fixed and tested (TESTING.md).
 
 ## v1.6 — Villagers with a daily life (done; branch `feature/v1.6-npc-hidup`, on top of v1.5; not deployed)
 
