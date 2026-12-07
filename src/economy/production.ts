@@ -3,6 +3,7 @@ import { applyDeltas, freeSpaceFor, summarize, withCapacity } from '../inventory
 import { planTake, type LedgerOp, type StorageId } from '../inventory/ledger';
 import type { BuildingState, GameState, ProductionJob } from '../game/state';
 import { applyToState, buildingStorage, ledgerMessage, ledgerOf, type EconomyResult } from './ledgerState';
+import { t } from '../i18n/i18n';
 
 /**
  * Timestamp-based production. Jobs run one at a time per building. A finished job moves
@@ -98,11 +99,11 @@ export function getBuildingState(state: GameState, id: string): BuildingState | 
 /** Can this recipe be queued right now, and if not, why? */
 export function recipeAvailability(state: GameState, buildingId: string, recipe: RecipeDefinition, from: readonly StorageId[] = ['backpack', 'warehouse']): { ok: boolean; reason?: string } {
   const building = getBuildingState(state, buildingId);
-  if (!building?.owned) return { ok: false, reason: 'Build this first.' };
-  if (building.queue.length >= levelOf(building).queueSlots) return { ok: false, reason: 'The queue is full.' };
+  if (!building?.owned) return { ok: false, reason: t('Build this first.') };
+  if (building.queue.length >= levelOf(building).queueSlots) return { ok: false, reason: t('The queue is full.') };
   const ledger = ledgerOf(state);
   for (const input of recipe.inputs) {
-    if (!planTake(ledger, input.itemId, input.quantity, from)) return { ok: false, reason: 'Not enough ingredients.' };
+    if (!planTake(ledger, input.itemId, input.quantity, from)) return { ok: false, reason: t('Not enough ingredients.') };
   }
   return { ok: true };
 }
@@ -110,10 +111,10 @@ export function recipeAvailability(state: GameState, buildingId: string, recipe:
 /** Queues a recipe, taking ingredients from the backpack first, then the barn. */
 export function queueRecipe(state: GameState, buildingId: string, recipeId: string, now: number, from: readonly StorageId[] = ['backpack', 'warehouse']): EconomyResult {
   const recipe = getRecipe(recipeId);
-  if (!recipe || recipe.buildingId !== buildingId) return { ok: false, message: 'That recipe isn’t made here.' };
+  if (!recipe || recipe.buildingId !== buildingId) return { ok: false, message: t('That recipe isn’t made here.') };
   const advanced = advanceAll(state, now).state;
   const available = recipeAvailability(advanced, buildingId, recipe, from);
-  if (!available.ok) return { ok: false, message: available.reason ?? 'Not possible right now.' };
+  if (!available.ok) return { ok: false, message: available.reason ?? t('Not possible right now.') };
   const ledger = ledgerOf(advanced);
   const ops: LedgerOp[] = [];
   for (const input of recipe.inputs) ops.push(...(planTake(ledger, input.itemId, input.quantity, from) ?? []));
@@ -122,7 +123,7 @@ export function queueRecipe(state: GameState, buildingId: string, recipeId: stri
   const building = getBuildingState(paid.state, buildingId)!;
   const job: ProductionJob = { id: `job-${advanced.jobSeq + 1}`, recipeId, startedAt: building.queue.length === 0 ? now : null, blockedAt: null, durationMs: recipeDurationMs(building, recipe) };
   const next = replaceBuilding({ ...paid.state, jobSeq: advanced.jobSeq + 1 }, { ...building, queue: [...building.queue, job] });
-  return { ok: true, state: next, message: 'Added to the queue.' };
+  return { ok: true, state: next, message: t('Added to the queue.') };
 }
 
 /**
@@ -132,7 +133,7 @@ export function queueRecipe(state: GameState, buildingId: string, recipeId: stri
 export function collectProducts(state: GameState, buildingId: string, destination: 'backpack' | 'warehouse', now: number): EconomyResult {
   const before = advanceAll(state, now).state;
   const building = getBuildingState(before, buildingId);
-  if (!building || building.storage.stacks.length === 0) return { ok: false, message: 'Nothing to collect yet.' };
+  if (!building || building.storage.stacks.length === 0) return { ok: false, message: t('Nothing to collect yet.') };
   const ledger = ledgerOf(before);
   let target = ledger.storages[destination]!;
   const ops: LedgerOp[] = [];
@@ -146,38 +147,38 @@ export function collectProducts(state: GameState, buildingId: string, destinatio
     ops.push({ storage: buildingStorage(buildingId), itemId: stack.itemId, delta: -fit }, { storage: destination, itemId: stack.itemId, delta: fit });
     moved += fit;
   }
-  if (moved === 0) return { ok: false, message: destination === 'backpack' ? 'Your backpack is full. Send it to the barn instead.' : 'The barn is full.' };
+  if (moved === 0) return { ok: false, message: destination === 'backpack' ? t('Your backpack is full. Send it to the barn instead.') : t('The barn is full.') };
   const applied = applyToState(before, ops);
   if (!applied.ok) return { ok: false, message: ledgerMessage(applied.result.error, applied.result.storage, applied.result.itemId) };
   // Space was freed: a paused job can now finish and the next one starts.
   const resumed = advanceAll(applied.state, now).state;
   const left = getBuildingState(resumed, buildingId)!.storage.stacks.length > 0;
-  return { ok: true, state: resumed, message: left ? `Collected ${moved}. Some didn’t fit and are still here.` : `Collected ${moved}.` };
+  return { ok: true, state: resumed, message: left ? t('Collected {n}. Some didn’t fit and are still here.', { n: moved }) : t('Collected {n}.', { n: moved }) };
 }
 
 export function buildFacility(state: GameState, buildingId: string): EconomyResult {
   const def = getBuilding(buildingId);
   const building = getBuildingState(state, buildingId);
-  if (!def || !building) return { ok: false, message: 'Unknown building.' };
-  if (building.owned) return { ok: false, message: 'Already built.' };
+  if (!def || !building) return { ok: false, message: t('Unknown building.') };
+  if (building.owned) return { ok: false, message: t('Already built.') };
   const paid = applyToState(state, [], -def.buildCost);
-  if (!paid.ok) return { ok: false, message: `Building it costs ${def.buildCost} coins.` };
-  return { ok: true, state: replaceBuilding(paid.state, { ...building, owned: true }), message: `${def.name} built!` };
+  if (!paid.ok) return { ok: false, message: t("Building it costs {buildCost} coins.", { buildCost: def.buildCost }) };
+  return { ok: true, state: replaceBuilding(paid.state, { ...building, owned: true }), message: t("{name} built!", { name: t(def.name) }) };
 }
 
 export function upgradeFacility(state: GameState, buildingId: string): EconomyResult {
   const def = getBuilding(buildingId);
   const building = getBuildingState(state, buildingId);
-  if (!def || !building?.owned) return { ok: false, message: 'Build this first.' };
+  if (!def || !building?.owned) return { ok: false, message: t('Build this first.') };
   const current = levelOf(building);
   const next = def.levels[building.level];
-  if (current.upgradeCost === null || !next) return { ok: false, message: 'Already at the highest level.' };
+  if (current.upgradeCost === null || !next) return { ok: false, message: t('Already at the highest level.') };
   const paid = applyToState(state, [], -current.upgradeCost);
-  if (!paid.ok) return { ok: false, message: `Upgrading costs ${current.upgradeCost} coins.` };
+  if (!paid.ok) return { ok: false, message: t("Upgrading costs {upgradeCost} coins.", { upgradeCost: current.upgradeCost }) };
   const fresh = getBuildingState(paid.state, buildingId)!;
   // Contents and queued jobs are kept; only the limits grow.
   const upgraded: BuildingState = { ...fresh, level: building.level + 1, storage: withCapacity(fresh.storage, fresh.storage.capacity, next.storageItems) };
-  return { ok: true, state: replaceBuilding(paid.state, upgraded), message: `${def.name} upgraded to level ${building.level + 1}.` };
+  return { ok: true, state: replaceBuilding(paid.state, upgraded), message: t("{name} upgraded to level {level}.", { name: t(def.name), level: building.level + 1 }) };
 }
 
 export interface ProductionStatus {

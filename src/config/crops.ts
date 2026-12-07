@@ -9,9 +9,9 @@
 export type PlantCategory = 'tropical-fruit' | 'plantation-crop' | 'spice' | 'food-crop';
 export type RegionId = 'tropical-lowland' | 'highland-plantation' | 'spice-garden' | 'fruit-orchard';
 export type Cultivation = 'outdoor' | 'indoor' | 'both';
-/** Field crops grow on farm plots; orchard crops need tree slots (planned for Phase 3). */
-export type PlotType = 'field' | 'orchard';
-export type CropArchetype = 'stalk' | 'bush' | 'rosette' | 'root' | 'vine' | 'tree';
+/** Field crops grow on farm plots, orchard crops in tree slots, rice in the flooded paddies (v1.4). */
+export type PlotType = 'field' | 'orchard' | 'paddy';
+export type CropArchetype = 'stalk' | 'bush' | 'rosette' | 'root' | 'vine' | 'tree' | 'paddy';
 
 export const GROWTH_STAGES = ['seed', 'sprout', 'growing', 'mature', 'ready'] as const;
 export type GrowthStage = (typeof GROWTH_STAGES)[number];
@@ -60,6 +60,8 @@ export interface CropDefinition {
   rare?: boolean;
   /** Indonesian name for rare varieties. */
   localName?: string;
+  /** The harvested item's name when it is not the crop's (rice is harvested as unhulled rice, gabah). */
+  harvestName?: string;
   visual: CropVisual;
 }
 
@@ -85,6 +87,9 @@ export const CROPS: readonly CropDefinition[] = [
   crop({ id: 'corn', displayName: 'Corn', category: 'food-crop', growthDurationSec: 90, baseYield: 2, seedReturn: 1, baseSellPrice: 6, regions: ['tropical-lowland'], cultivation: 'outdoor', plotType: 'field', unlockLevel: 1, visual: { archetype: 'stalk', foliage: '#5f9e3a', produce: '#f2c230', height: 1.5 } }),
   crop({ id: 'chili', displayName: 'Chili', category: 'food-crop', growthDurationSec: 4 * MIN, baseYield: 3, seedReturn: 1, baseSellPrice: 9, regions: ['tropical-lowland'], cultivation: 'both', plotType: 'field', unlockLevel: 1, visual: { archetype: 'bush', foliage: '#3f8a3a', produce: '#d2361f', height: 0.7 } }),
   crop({ id: 'tomato', displayName: 'Tomato', category: 'food-crop', growthDurationSec: 6 * MIN, baseYield: 3, seedReturn: 1, baseSellPrice: 11, regions: ['tropical-lowland'], cultivation: 'both', plotType: 'field', unlockLevel: 1, visual: { archetype: 'bush', foliage: '#4c9440', produce: '#e04a2c', height: 0.85 } }),
+  // v1.4: rice in the terraced paddies. Real rice takes about as long as chili or tomatoes
+  // (3–4 months) and yields well; gabah fetches about what dried corn does at a market.
+  crop({ id: 'rice', displayName: 'Rice', harvestName: 'Unhulled rice', category: 'food-crop', growthDurationSec: 7 * MIN, baseYield: 5, seedReturn: 1, baseSellPrice: 6, regions: ['tropical-lowland'], cultivation: 'outdoor', plotType: 'paddy', unlockLevel: 1, visual: { archetype: 'paddy', foliage: '#6fae3e', produce: '#e3bf4a', height: 0.95 } }),
   crop({ id: 'sweet-potato', displayName: 'Sweet Potato', category: 'food-crop', growthDurationSec: 10 * MIN, baseYield: 3, seedReturn: 1, baseSellPrice: 16, regions: ['tropical-lowland'], cultivation: 'outdoor', plotType: 'field', unlockLevel: 2, visual: { archetype: 'vine', foliage: '#4f8f3c', produce: '#8a3f6b', height: 0.35 } }),
   crop({ id: 'cassava', displayName: 'Cassava', category: 'food-crop', growthDurationSec: 15 * MIN, baseYield: 3, seedReturn: 1, baseSellPrice: 20, regions: ['tropical-lowland'], cultivation: 'outdoor', plotType: 'field', unlockLevel: 3, visual: { archetype: 'root', foliage: '#4a8a35', produce: '#9a6a3a', height: 1.3 } }),
   crop({ id: 'pineapple', displayName: 'Pineapple', category: 'tropical-fruit', growthDurationSec: 25 * MIN, baseYield: 2, seedReturn: 1, baseSellPrice: 38, regions: ['tropical-lowland'], cultivation: 'outdoor', plotType: 'field', unlockLevel: 3, visual: { archetype: 'rosette', foliage: '#5d8f4a', produce: '#f0a92e', height: 0.8 } }),

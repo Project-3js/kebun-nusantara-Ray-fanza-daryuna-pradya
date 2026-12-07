@@ -32,16 +32,20 @@ const PRODUCTS: ReadonlyArray<Pick<ItemDefinition, 'id' | 'name' | 'localName' |
   { id: 'egg', name: 'Egg', localName: 'Telur ayam', color: '#f3e3c3', sellPrice: 16 },
   { id: 'duck-egg', name: 'Duck egg', localName: 'Telur bebek', color: '#cfe3dc', sellPrice: 30 },
   { id: 'goat-milk', name: 'Goat milk', localName: 'Susu kambing', color: '#f7f4ec', sellPrice: 48 },
+  // v1.4: milled at the mill, 5 unhulled → 3 milled (about 60%, as in real milling), and
+  // about twice the price of gabah, as at a real market.
+  { id: 'rice-grain', name: 'Milled rice', localName: 'Beras', color: '#f4efe0', sellPrice: 13 },
 ];
 
 const items: ItemDefinition[] = [];
 for (const c of CROPS) {
   const local = c.localName ? { localName: c.localName } : {};
-  items.push({ id: c.id, name: c.displayName, ...local, kind: 'produce', stackSize: 50, color: c.visual.produce, cropId: c.id, sellPrice: c.baseSellPrice, buyPrice: 0 });
+  items.push({ id: c.id, name: c.harvestName ?? c.displayName, ...local, kind: 'produce', stackSize: 50, color: c.visual.produce, cropId: c.id, sellPrice: c.baseSellPrice, buyPrice: 0 });
   const tree = c.plotType === 'orchard';
   items.push({
     id: c.seed.itemId,
-    name: tree ? `${c.displayName} sapling` : `${c.displayName} seeds`,
+    // Rice is planted out as seedlings (bibit).
+    name: tree ? `${c.displayName} sapling` : c.plotType === 'paddy' ? `${c.displayName} seedlings` : `${c.displayName} seeds`,
     kind: 'seed',
     stackSize: 30,
     color: c.visual.foliage,

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../../src/game/state';
 import { plotLayout } from '../../src/config/gameConfig';
 import { SCHEMA_VERSION, checksum, checksumOf, migrate, sanitizeSettings, validateGameState } from '../../src/persistence/schema';
+import { TUTORIAL_STEPS, V12_STEP_TO_V13, V13_STEP_TO_V14, currentTutorialStep } from '../../src/tutorial/tutorial';
+import { countItem, createContainer } from '../../src/inventory/inventory';
 
 const T0 = 1_700_000_000_000;
 
@@ -99,6 +101,95 @@ describe('schema migration', () => {
     expect(migrate({}, 0).ok).toBe(false);
   });
 
+  it('schema 7 → 8 (v1.3): only the tutorial step moves, to the same place in the new tutorial', () => {
+    const base = createNewGameState(T0);
+    // v1.2 step 4 was "Water it": it carries on at the new explanation of the tools, just before watering.
+    const v12 = { ...base, tutorial: { status: 'active', stepIndex: 4, seen: ['moved', 'camera', 'tilled', 'planted'] } };
+    const out = migrate(structuredClone(v12), 7, undefined, 8);
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    const { tutorial, ...rest } = out.data as typeof base;
+    const { tutorial: _old, ...restBefore } = v12;
+    expect(rest).toEqual(restBefore);
+    expect(tutorial).toEqual({ status: 'active', stepIndex: V12_STEP_TO_V13[4], seen: ['moved', 'camera', 'tilled', 'planted'] });
+    expect(currentTutorialStep(tutorial)?.id).toBe('tools');
+    expect(validateGameState(out.data).ok).toBe(true);
+    // A finished or skipped v1.2 tutorial stays finished or skipped.
+    // A finished or skipped v1.2 tutorial stays finished or skipped (16: the v1.3 tutorial's end).
+    const done = migrate({ ...base, tutorial: { status: 'completed', stepIndex: 10, seen: [] } }, 7, undefined, 8);
+    expect(done.ok && (done.data as typeof base).tutorial).toEqual({ status: 'completed', stepIndex: 16, seen: [] });
+    const skipped = migrate({ ...base, tutorial: { status: 'skipped', stepIndex: 2, seen: ['moved'] } }, 7, undefined, 8);
+    expect(skipped.ok && currentTutorialStep((skipped.data as typeof base).tutorial)).toBeNull();
+    // Anything odd is left for validation to judge, not guessed at.
+    const odd = migrate({ ...base, tutorial: { status: 'active', stepIndex: 99, seen: [] } }, 7, undefined, 8);
+    expect(odd.ok && (odd.data as typeof base).tutorial.stepIndex).toBe(99);
+  });
+
+  it('schema 8 → 9 (v1.4): adds the six paddies, moves the tutorial past the rice steps, gives rice seedlings', () => {
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(9);
+    const base = createNewGameState(T0);
+    const paddies = plotLayout().filter((s) => s.type === 'paddy').map((s) => s.id);
+    expect(paddies).toEqual(['paddy-0', 'paddy-1', 'paddy-2', 'paddy-3', 'paddy-4', 'paddy-5']);
+    // A v1.3 farm: no paddies, no rice seedlings, about to harvest (v1.3 step 9).
+    const v13 = {
+      ...base,
+      plots: base.plots.filter((p) => !paddies.includes(p.id)),
+      backpack: createContainer(12, [{ itemId: 'corn', quantity: 4 }]),
+      tutorial: { status: 'active', stepIndex: 9, seen: ['intro', 'moved'] },
+    };
+    const out = migrate(structuredClone(v13), 8);
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    const after = out.data as typeof base;
+    expect(after.plots.slice(0, v13.plots.length)).toEqual(v13.plots);
+    expect(after.plots.slice(v13.plots.length)).toEqual(paddies.map((id) => ({ id, state: { kind: 'wild' } })));
+    // The rice steps come first, then the harvest as before.
+    expect(after.tutorial).toEqual({ status: 'active', stepIndex: 9, seen: ['intro', 'moved'] });
+    expect(currentTutorialStep(after.tutorial)?.id).toBe('sawah');
+    expect(V13_STEP_TO_V14.map((i) => TUTORIAL_STEPS[i]?.id ?? 'done')).toEqual(['intro', 'move', 'camera', 'till', 'plant', 'tools', 'water', 'well', 'status', 'sawah', 'backpack', 'store', 'sell', 'journal', 'build', 'pause', 'done']);
+    expect(after.backpack.stacks).toEqual([{ itemId: 'corn', quantity: 4 }, { itemId: 'seed-rice', quantity: 4 }]);
+    const { plots: _p, tutorial: _t, backpack: _b, ...rest } = after;
+    const { plots: _p0, tutorial: _t0, backpack: _b0, ...restBefore } = v13;
+    expect(rest).toEqual(restBefore);
+    expect(validateGameState(after).ok).toBe(true);
+    // A full backpack: the seedlings go to the barn; both full: no gift, nothing else lost.
+    const full = createContainer(12, Array.from({ length: 12 }, (_, i) => ({ itemId: i % 2 ? 'corn' : 'chili', quantity: 50 })));
+    const toBarn = migrate(structuredClone({ ...v13, backpack: full }), 8);
+    expect(toBarn.ok && countItem((toBarn.data as typeof base).warehouse.storage, 'seed-rice')).toBe(4);
+    expect(toBarn.ok && (toBarn.data as typeof base).backpack).toEqual(full);
+    const barnFull = { ...v13.warehouse, storage: createContainer(16, Array.from({ length: 16 }, () => ({ itemId: 'corn', quantity: 50 }))) };
+    const none = migrate(structuredClone({ ...v13, backpack: full, warehouse: barnFull }), 8);
+    expect(none.ok && (none.data as typeof base).warehouse).toEqual(barnFull);
+    expect(none.ok && validateGameState(none.data).ok).toBe(true);
+    // A finished tutorial stays finished, at the new end.
+    const done = migrate(structuredClone({ ...v13, tutorial: { status: 'completed', stepIndex: 16, seen: [] } }), 8);
+    expect(done.ok && (done.data as typeof base).tutorial).toEqual({ status: 'completed', stepIndex: TUTORIAL_STEPS.length, seen: [] });
+  });
+
+  it('schema 9 → 10 (v1.7): nothing changes; a planted plot may now say what birds ate (0–2)', () => {
+    expect(SCHEMA_VERSION).toBe(10);
+    const v9 = createNewGameState(T0);
+    v9.plots[v9.plots.length - 1] = { id: v9.plots[v9.plots.length - 1]!.id, state: { kind: 'planted', cropId: 'rice', plantedAt: T0, wateredAt: null, fertilized: true } };
+    const out = migrate(structuredClone(v9), 9);
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.data).toEqual(v9);
+    // What birds ate is kept, 1 or 2; 0 is left out; anything else is refused.
+    const withPecked = (pecked: unknown) => {
+      const s = structuredClone(v9) as unknown as { plots: Array<{ state: Record<string, unknown> }> };
+      s.plots[s.plots.length - 1]!.state.pecked = pecked;
+      return validateGameState(s);
+    };
+    for (const n of [1, 2]) {
+      const r = withPecked(n);
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.value.plots[r.value.plots.length - 1]!.state).toMatchObject({ kind: 'planted', pecked: n });
+    }
+    const zero = withPecked(0);
+    expect(zero.ok && 'pecked' in zero.value.plots[zero.value.plots.length - 1]!.state).toBe(false);
+    for (const bad of [3, -1, 1.5, '2', null]) expect(withPecked(bad).ok, String(bad)).toBe(false);
+  });
+
   it('does not mutate the input while migrating', () => {
     const input = { a: 1 };
     migrate(input, 1, { 1: (d) => Object.assign(d, { b: 2 }) }, 2);
@@ -114,10 +205,12 @@ describe('checksums and settings', () => {
   });
 
   it('sanitizes settings and falls back to defaults', () => {
-    const audio = { masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false };
+    const audio = { masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false, language: 'id' };
     expect(sanitizeSettings(null)).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 1, invertCameraY: false, ...audio });
     expect(sanitizeSettings({ graphicsQuality: 'ultra', cameraSensitivity: 99, invertCameraY: 'yes', masterVolume: 7, muted: 'no' })).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 2, invertCameraY: false, ...audio, masterVolume: 1 });
-    expect(sanitizeSettings({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true })).toEqual({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true });
+    expect(sanitizeSettings({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en' })).toEqual({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en' });
+    // Settings saved before v1.3 (no language) or with an unknown one get Bahasa Indonesia.
+    expect(sanitizeSettings({ language: 'fr' }).language).toBe('id');
   });
 });
 
@@ -128,7 +221,7 @@ describe('new game state', () => {
     expect(s.plots).toHaveLength(plotLayout().length);
     expect(s.regions).toEqual(['tropical-lowland']);
     expect(s.xp).toBe(0);
-    expect(s.backpack.stacks.map((x) => x.itemId)).toEqual(['seed-corn', 'seed-chili', 'seed-tomato', 'fertilizer']);
+    expect(s.backpack.stacks.map((x) => x.itemId)).toEqual(['seed-corn', 'seed-chili', 'seed-tomato', 'seed-rice', 'fertilizer']);
     expect(s.tutorial.status).toBe('active');
     expect(s.lastSeenAt).toBe(T0);
   });

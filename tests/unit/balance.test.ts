@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CROPS } from '../../src/config/crops';
 import { REGIONS } from '../../src/config/regions';
+import { HOT_ITEM_BONUS, PRICE_CEILING, PRICE_FLOOR, PRICE_SWING, PROCESSED_DAILY, PROCESSED_SEASON_SHARE } from '../../src/config/market';
 import { animalMargins, cropEconomy, estimatePacing, recipeMargins } from '../../src/balance/analysis';
 import { convertLegacyXp, legacyXpForLevel, xpForLevel } from '../../src/config/progression';
 import { levelForXp } from '../../src/progression/progression';
@@ -70,6 +71,17 @@ describe('balance', () => {
       '',
       ...animalMargins().map((a) => `- ${a.kind}: ${a.margin} coins over the cost of its feed, per product`),
       ...recipeMargins().map((r) => `- ${r.id}: ${r.margin} coins over its ingredients`),
+      '',
+      '## Daily market prices (v1.4)',
+      '',
+      `All figures above use the usual prices. Since v1.4 the market pays a price of the day around them (\`src/config/market.ts\`, \`src/economy/prices.ts\`): always ${Math.round(PRICE_FLOOR * 100)}–${Math.round(PRICE_CEILING * 100)}% of the usual price, averaging out at it over a year, so the averages above hold. Largest seasonal swing and day-to-day jitter per kind of goods:`,
+      '',
+      '| Goods | Seasonal swing | Daily jitter |',
+      '| --- | --- | --- |',
+      ...Object.entries(PRICE_SWING).map(([g, s]) => `| ${g} | ±${Math.round(s.season * 100)}% | ±${Math.round(s.daily * 100)}% |`),
+      `| processed goods | ${Math.round(PROCESSED_SEASON_SHARE * 100)}% of the main ingredient's | ±${Math.round(PROCESSED_DAILY * 100)}% |`,
+      '',
+      `A harvest is cheapest in the middle of its own season and dearest in the middle of the other; one common item a day fetches ${Math.round(HOT_ITEM_BONUS * 100)}% more. The swings are kept below the point where planting out of season (no bonus, dearer price) would beat planting in season (one more at harvest, cheaper price) for a crop sold straight away; storing the harvest and selling it when it is scarce pays more (tests/unit/marketPrices.test.ts).`,
       '',
       '## Pacing (active play, crops only)',
       '',

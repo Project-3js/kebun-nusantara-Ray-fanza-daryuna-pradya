@@ -76,12 +76,13 @@ describe('saving the watering can', () => {
   it('a v1.1 save (schema 6) gets a full can; nothing else changes', () => {
     const { wateringCan, ...v6 } = createNewGameState(T0);
     expect(wateringCan).toBeDefined();
-    const migrated = migrate(v6, 6);
+    // Only the schema 6 → 7 step (later steps add v1.3's and v1.4's changes).
+    const migrated = migrate(v6, 6, undefined, 7);
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
     expect(migrated.data).toEqual({ ...v6, wateringCan: { water: CAN_CAPACITY } });
     expect(validateGameState(migrated.data).ok).toBe(true);
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(7);
   });
 
   it('keeps the water level through a save, and rejects a damaged one', () => {

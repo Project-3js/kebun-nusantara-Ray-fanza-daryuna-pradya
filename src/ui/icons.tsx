@@ -163,6 +163,24 @@ export const RainIcon = (p: IconProps): ReactElement => (
   </Svg>
 );
 
+/** The rainy season (v1.4): an umbrella in the rain. */
+export const RainySeasonIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M3.5 12a8.5 8.5 0 0 1 17 0z" />
+    <path d="M12 12v6.5a2 2 0 0 1-4 0" />
+    <path d="M6 3.5l-.8 1.8M18.8 3.5l-.8 1.8" />
+  </Svg>
+);
+
+/** The dry season (v1.4): a low sun over cracked ground. */
+export const DrySeasonIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M7.5 13a4.5 4.5 0 0 1 9 0" />
+    <path d="M12 4.5v2M5 7.5l1.4 1.4M19 7.5l-1.4 1.4" />
+    <path d="M3 16.5h18M7 16.5l1.5 2.5-1 2M14 16.5l-1 2 1.8 2.5" />
+  </Svg>
+);
+
 export const RotateArrowIcon = (p: IconProps): ReactElement => (
   <Svg {...p}>
     <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />

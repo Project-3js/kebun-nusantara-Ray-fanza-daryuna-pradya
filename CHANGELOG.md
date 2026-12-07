@@ -2,6 +2,165 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.7.0] — 2026-12-07 — The sawah reworked: water that makes sense, birds, a new look (branch `feature/v1.7-sawah`, on top of v1.6.1; not yet deployed)
+
+Agreed after v1.6 as the second of two updates. The owner asked for the paddies' water to be checked properly, new sawah visuals and bird pests (approved: birds can eat gabah, save schema 10), a way past the wait in the tutorial's harvest step, and a check of the villagers for odd movements.
+
+### Changed: where the paddies' water comes from
+- **The bamboo pipe is gone.** It came from a "spring box" lower than the pipe itself (the water surface at about 0.56 m, the pipe at 1.03 m), so the water ran uphill; and ploughed paddies stood under water in the dry season with no source at all.
+- **Rainy season: rain-fed (sawah tadah hujan).** The dikes hold the rain; the overflow runs through notches from paddy to paddy, down the stone-faced step to the lower terrace and out through a bamboo chute into the embung. Rice planted in the rainy season counts as watered, as before.
+- **Dry season: the pump.** A small diesel pump on the embung's bank lifts the water kept there through a hose to the upper terrace; from there it takes the same way down. Pressing E (or the action button) at the pump floods every paddy whose rice needs water ("Start the water pump (2 paddies)"); with nothing to do it says why. A field worker in the lowland runs it too (shown running). Ploughed paddies stay flooded for half a day after the pump has run (not saved: after a reload they are dry again; the rice's watering is saved), and rice planted into such a paddy starts out watered.
+- **The watering can is no use on a paddy.** The prompt says "Needs water" and points to the pump; compost is offered meanwhile if there is any. Fields are watered with the can as before.
+- **Ploughed paddies are flooded only while the rains keep them full**; in the dry season they are drying clods and stubble, and fallow paddies lose their puddles.
+- **The embung runs lower in the dry season** (the lotus follow it down, the saung's stilts stand in mud).
+- **The farmer can no longer walk into the embung** (before, they walked in under the water).
+
+### Added
+- **Birds (save schema 10).** Flocks of bondol come down on rice that is three-quarters grown or ripe, in daylight, never in the rain, only while the game is being played (a chance every 20 seconds of play, one flock at a time, a quiet minute after each). A message says so. Walk within a few metres of the paddy, or pull the **tali kaleng** (ropes of rattling cans across the paddies, from a post north of them), and they fly off; a field worker at work in the lowland shoos them off after a few seconds. Left alone for half a minute they eat some of the grain: one gabah less at that paddy's harvest, at most twice, never below one; the plot card shows it. Workers' harvests count it too.
+- **A new look for the sawah:** a stone-faced step between the terraces; narrow earthen dikes (pematang) with a grassed crown; notches with water running through them and a little fall down the step; a bamboo drain chute into the embung; rice that sways in the wind; clearer paddy water; a saung on stilts over the embung; a scarecrow; the tali kaleng; egrets wading in flooded paddies (they move off when the farmer comes close); lotus on the embung. All of it stands where nothing could ever be built, so no building in a saved farm is in its way.
+- **The tutorial's harvest step can skip the wait.** With nothing ripe, the card says how long the corn still needs and offers "Skip the wait": the quick crop closest to ready (corn, chili or tomato) ripens at once, and harvesting it finishes the step as usual. With nothing quick growing, "Skip this step" moves on.
+- Sounds for the pump, the cans, the birds arriving and flying off.
+
+### Fixed (from a frame-by-frame check of the villagers over whole days)
+- **Workers walked out of the hut's door inside each other**, and two of them stood inside each other getting up (their places in the hut were 0.28 m apart). Their places are spread out, and workers leaving the same building go out one after another, nearest the door first.
+- **Villagers and workers walked into the farmer** (or stood inside them at a spot the farmer was standing on, such as a bench place at the warung or the barn's door). They now walk round the farmer, stop short of a spot the farmer stands on, and squeeze past one standing in a doorway only after a moment.
+- (Found by the full test run for this update: with the farmer standing on the worker hut's step, workers who had squeezed past and planned their way again started from inside the door and stayed stuck. Passing the step now counts as being out.)
+- **Villagers at work stared at the farmer for as long as they stood nearby.** They turn to greet, then go back to their work after a few seconds (talking to them, they keep facing the farmer). Bu Sari serves the farmer at her stall, and Mbok Ijah has a word for them now and then.
+- **Someone turning back set off walking backwards for a moment**; they now turn first. Walkers no longer step backwards when making room, and one following another falls in behind instead of walking into them.
+- Bu Ratna no longer sweeps through the farmer.
+- A plan with no action but a reason (the paddy waiting for the pump) now shows its reason instead of "Growing".
+
+### Tests
+- New unit tests: the paddies' water by season, the pump and the can (sawahWater); the birds' rules and what they eat (birds); the tutorial's skip (tutorialWait); the new scenery keeps to unbuildable ground, the pump and post are in reach, the embung keeps the farmer dry (sawahScene); villagers and workers watched frame by frame over four whole days, the farmer standing at different places, with a shower (villagerMotion); schema 9 → 10.
+- New integration test: a real save written by the v1.6.1 build loads unchanged, saves as schema 10, and what birds ate is kept and comes off the harvest.
+- New end-to-end tests (computer and phone emulation): the tutorial's skip both ways; the can refused on a paddy in the dry season; the pump; the rainy season; the tali kaleng and a flock that eats (saved); the farmer stopped at the embung's edge.
+
+### Tests: after the first run on GitHub's runner
+Two end-to-end tests failed on GitHub's runner (both passed here); the runner's results showed both were timing in the tests, not faults in the game:
+- **Birds:** the test waited 45 seconds of the clock for a flock to eat after its 30 seconds. On the runner the game drew few frames a second, and a frame counts for at most 0.1 s of play, so play time ran well behind the clock (the farm clock, which follows real time, went on as it should). The flock now comes down in the test as if it had fed for 29 seconds (a debug hook); the 30 seconds are unit-tested. The test's check that the tali kaleng had chased the first flock off could also pass before the key press had been handled, so the second flock was sometimes the one chased; it now waits for the first to be off.
+- **The phone's tap at the market (v1.6.1):** the check that a button of the stall is under the finger came 7 ms after the stall appeared, in the middle of its 0.2 s rise into place, with a gap between rows under the finger. It now waits for the rise to finish. (In play the guard swallows the lift's click whatever is under the finger.)
+- The embung test also checks that the farmer walked right up to the edge.
+
+### Compatibility
+- **Save schema 9 → 10.** A planted plot may now carry what birds ate (`pecked`, 0–2). Older saves load unchanged (nothing to convert; tested with a real v1.6.1 save). A save made by v1.7 can't be opened by v1.6 or earlier (they refuse newer saves instead of losing the field).
+- Paddies watered with the can in v1.4–v1.6 keep that watering.
+
+## [1.6.1] — 2026-12-07 — Fixes from the GitHub test run (branch `fix/v1.6.1-e2e`, on top of v1.6.0; not yet deployed)
+
+Two end-to-end tests failed on GitHub's runner after v1.6 (a worker test on the computer, the market test in phone emulation). Both came from real faults in the game, not only in the tests.
+
+### Fixed
+- **On a phone, the tap that opened a panel could press a button in it.** The action button acts the moment it is pressed; when the finger lifted, the browser's click went to whatever was under the finger by then. At the market that could be a "Sell all" button, selling a whole stack without asking (the failing test sold 6 rice it never meant to); any panel the action button opens had the same risk wherever one of its buttons lay under the finger. The same happened with a tap beside a dialog: the dialog closed and the button behind it (the backpack, a tool) was pressed too. That click is now swallowed after such a press (only that one; a new tap works as before, and so do keyboard presses). A tap on the game itself is guarded the same way. The action button has acted on the press since v1.1 (hold to chop); closing a dialog with a tap beside it has worked this way since v1.0, so the live v1.0 game has that half of the fault.
+- **Workers walking across the farm still counted as inside the hut** (or the building they had left) until they reached their next goal. They now count as outside once through the door: they get a banana leaf in the rain, keep apart from others, and if they have to find a new way they start from where they are instead of walking back to the hut's door.
+- **Going to bed, the farmer could stop up to 8 cm short of the spot beside the bed**, and so got up (and was saved) a little off it. Found by the full test run for this fix (the sleep test failed once on the computer, 5 cm off); the farmer now steps onto the spot itself. Not visible in play.
+
+### Tests
+- New: a phone test that taps the action button at the market the way a finger does (held for a moment) and checks nothing is sold, then taps beside the dialog and checks nothing behind it is pressed; it fails on v1.6.0 and passes now. A unit test for the click guard. A simulated day checks no worker counts as inside a building while out on the farm, and that every hired worker is seen out of doors on the way to work. A simulated day (with a shower) with the farmer standing at the market, barn, order board, mill and worker hut checks that no villager takes the building's prompt for more than a moment.
+- The worker test now starts at 05:00 and skips the clock to just before the workers get up, so it no longer depends on how long the game takes to load, and it can see them out of the door for the whole walk.
+- The market test checks that opening the stall sold nothing.
+- The sleep test checks the spot beside the bed to the centimetre instead of to 5 cm.
+
+### Compatibility
+- No save change (schema 9). No change to how the game looks or plays apart from the fixes above.
+
+## [1.6.0] — 2026-12-07 — Villagers with a daily life; workers walk to work (branch `feature/v1.6-npc-hidup`, on top of v1.5.0; not yet deployed)
+
+Agreed after v1.5: the villagers stood still or walked the same loop all day. Now the lowland village keeps a daily schedule on the farm clock, and hired workers walk to their jobs. The risk named up front was villagers getting stuck on buildings the player put down; they find their way round them instead, and tests check it.
+
+### Added
+- **Daily schedules** for the six lowland villagers. They walk in from the village along the roads in the morning and walk home between 17:00 and 19:30; between, each has their own day:
+  - **Bu Sari** keeps the market stall beside her counter, serving whoever comes to buy and taking Pak Budi's sacks, has lunch at the warung, packs up at 17:15.
+  - **Mbok Ijah** cooks at her new **warung** from 05:15 to 19:30, stirring the wok and serving whoever sits down.
+  - **Pak Darto** walks round the farm in the morning and late afternoon (the field, the orchard, the paddies, the embung, the mill and kitchen, the barn; a different round each day), waits by the farmhouse at midday, eats at the warung, shops at the market.
+  - **Kang Asep** herds **three goats** round the east meadow; they follow in his footsteps and graze where he stops.
+  - **Bu Ratna** sweeps the yard in front of the barn and the market with a sapu lidi, goes for walks, shops (and goes home with a basket), chats at the warung, rests on its bench after lunch.
+  - **Pak Budi** ties sacks at the mill and carries flour to Bu Sari on his shoulder, twice a day.
+- **Warung Mbok Ijah**: a food stall under a blue tarp with a table, a glass case of gorengan, a charcoal stove with a wok, a kerupuk tin and a long bench. Three villagers eat there at lunchtime (a caping comes off to eat).
+- **Villagers chat when they meet**, turning to each other with a speech bubble, and **take shelter when it rains** (under the market's awning or on the warung's bench); those in a peci or kerudung walk under a **banana leaf**. Bu Sari moves behind her counter while it rains.
+- **What they say fits the moment**: what they are doing, the time of day, rain, the season, and the farmer's farm (crops or padi ready, a nearly full lumbung, the mill running, the sambal kitchen, hired workers); their old sayings still come up. The villager panel shows what they are doing (“Menyapu halaman”).
+- **Workers walk to work**: out of the hut in the morning, along the farm and in through the door of the mill, kitchen or barn, or out to the plots; a lunch break sitting down with a bowl; lowland field workers carry a basket of the harvest to the barn twice a day; back to their place in the hut in the evening. Workers sent to a far region walk out along its road. Workers with no job rest in the hut, as before.
+
+### Changed
+- Villagers find their way with a walking grid built from everything solid, the player's own buildings included, and plan again when something is put down in their way. If there is no way at all, they wait where they are and move on only where the camera can't see it happen.
+- A villager walking past no longer takes the prompt from a building or plot beside the farmer (tap them to talk); villagers walking stop for the farmer for a few seconds, then carry on.
+- Walking up to a villager on the move follows them.
+- The farmer meets the warung as one block (like the market stall), so the camera never loses the farmer under its roof.
+
+### Compatibility and performance
+- **No save change** (schema 9). Schedules follow the farm clock, so after a load or a night's sleep everyone is simply where their day has them. The warung stands inside the circle round Mbok Ijah's spot where nothing could ever be built; every other place villagers stand (behind the market counter, at the mill) is inside a facility's no-build square, and the places out on the farm are walked to around anything built there. Scenery and placement rules are unchanged.
+- Measured in Chromium (software rendering) against v1.5 at the same places and hour (11:00), back to back: draw calls at Balanced 153→155 at the farm's centre, 142→158 by the market and warung (where villagers gather at that hour), 155→159 at the barn, 139→134 at the mill, 83→86 in the meadow with the goats, 53→53 far out; at Low 66→72, 76→82, 68→76, 51→53, 26→26, 36→36; triangles +0–2%. Moving everyone takes 0.3–0.7 ms a frame there (development build). The walking grid is worked out once at the start (about 70 ms in Node, behind the title screen); a rebuild when something is built takes under 1 ms, and a walk across the whole farm about 2.5 ms to plan. Not measured on a real phone.
+
+### Tests
+- Unit tests: the walking grid; every place villagers use free to stand on and reachable from the roads; the warung inside its no-build circle and the farmer kept out from under its tarp; schedules (every minute covered, no seat or market place double-booked) and what villagers say; a whole day simulated (nobody stuck or inside anything, no shared seats, the goats with Kang Asep; where everyone is in the morning, at lunch and at night), a rainy morning, five layouts of 45 random player buildings (nobody needs to skip ahead), a stall walled in on every side; the prompt with villagers about.
+- End-to-end, on a computer and in phone emulation: the villagers' day, talking to Mbok Ijah, a shower, workers walking to work and back, a reload at lunchtime (save schema 9, no villager data). The side quest from Mbok Ijah now picks a morning hour, since she goes home in the evening.
+- The market test (from v1.4) now reads the day's corn price instead of assuming the usual 6 coins; villager tests that meet people at a set hour also set dry weather.
+- Debug-only hooks: villagers' state, forcing rain, the time spent on villagers per frame.
+
+## [1.5.0] — 2026-12-04 — Walk into the barn, the mill, the sambal kitchen and the worker hut; a furnished farmhouse (branch `feature/v1.5-interiors`, on top of v1.4.0; not yet deployed)
+
+Agreed after v1.4: the farm's buildings become places you can walk into, furnished the way such places are in an Indonesian village, and what is inside follows the game, so there is a reason to go in. Three things had to hold: no saved farm may break (the buildings may not grow into ground where a player could have built), phones must not get slower, and the camera must keep the farmer in view in small rooms.
+
+### Added
+- **The lumbung (barn)** is a rice barn on stilts with rat guards, a small porch and steps, plank walls and a steep thatched roof. Inside, along the back wall, a para-para holds baskets of whatever is stored; gabah sacks (brown jute) and beras sacks (white) are piled on the left, bunches of corn hang on the right wall, and seed padi hangs by the door. **The stock follows the barn's contents**: a sack for every five gabah or beras, a bunch for every three ears of corn, a basket for each other kind of item, fuller the more there is.
+- **The penggilingan (mill)** has plastered walls and a clay-tile roof. Inside: a huller with its hopper, driven by a belt from a diesel engine's flywheel; sacks waiting by the hopper (one per job in the queue) and finished sacks by the outlet (one per item waiting to be collected); a platform scale, a small corn and chili grinder, a heap of husk and a basket of bran. **While it runs, the flywheel turns, the machines shake and you hear the engine and the huller**, louder the closer you are.
+- **The dapur sambal (sambal kitchen)**, once built, is a bamboo kitchen open above the half walls: a clay stove with a wajan and a pot, a work table with the cobek and ulekan, chilies and tomatoes, a spice rack whose lower shelves hold **the jars of sambal and bottles of sauce waiting to be collected**, a water jar and firewood. **Steam rises from the wajan and the fire glows while something cooks.**
+- **The pondok pekerja (worker hut)** has a low wooden floor, woven bamboo walls and a thatched roof: two bale-bale with mats and a wide mat on the floor, a kendi on a low table, hoes and caping on the wall, the task board, a bench outside. **Hired workers with no job rest there, lying on the bale-bale or the mat**; workers at the mill, the kitchen or the barn now **work inside**, at the huller, the stove or the barn's rack.
+- **The farmhouse** has three corners: the bed (unchanged; the chest moved to its foot), a **pawon** at the back with a clay stove, kettle and rice pot, a dish rack and a water jar, and a **ruang tamu** at the front with two rattan chairs round a low table set with tea and pisang goreng, a cabinet with a radio, a small picture and a **wall calendar showing the season and its day** (in the player's language). The oil lamp is lit after dark and the stove burns at mealtimes.
+- In every building the panel opens from anywhere inside (the shelves, the machine, the table, the task board); from the spot in front of the door it opens at once, as before.
+
+### Changed
+- Inside a building, its roof and the upper half of its walls fade and stop pushing the camera in, as in the farmhouse; things outside can't be used from inside and the other way round. A building's sparkle hides while the farmer is inside it.
+- The farmhouse's corner posts now fade above the lower walls like the rest, so a low camera never loses the farmer behind one.
+
+### Compatibility and performance
+- **No save change** (schema 9, as in v1.4). Every building stays inside the square around its site where nothing could ever be built, so no building a player placed is in the way; placement rules, scenery, villagers' homes and walks are unchanged. A farmer saved standing where a building now is stands on its floor (tested).
+- Furniture inside is one merged mesh per building plus a few instanced meshes for the stock, casts no shadows and is only drawn within 14 m. Measured in Chromium against v1.4 at the same places, back to back: 2–12 more draw calls (+4–14%) and 2–8% more triangles near the buildings, fewer at the worker hut, and fewer inside any building than at the starting spot.
+
+### Tests
+- Unit tests: every building inside its no-build square and clear of villagers, their walks, plots, the fence, trees, weeds and scattered plants; walking from the front through the door to the panel and back; no way in but the door; smooth steps; the whole room in reach; **the farmer's head in view of the camera from every point inside, from 12 directions, 3 camera heights and 2 zoom levels, with the stock at its fullest** (and the same for the farmhouse); workers' places; what each room shows; the kitchen's site and walls; the mill's sound falloff.
+- End-to-end, on a computer and in phone emulation: walking into each building, the roof fading, nothing between camera and farmer, the panel opening inside, walking out; the kitchen closed until built; a farmer saved inside the barn; workers resting in the hut.
+
+## [1.4.0] — 2026-12-04 — Pictures for every item, rice paddies, seasons, daily market prices (branch `feature/v1.4-sawah-musim`, on top of v1.3.0; not yet deployed)
+
+Four additions agreed after v1.3, with one rule from the brief: everything has to make sense the way Indonesian farming and markets work, and the usual prices stay as they are (only the day-to-day movement follows market logic).
+
+### Added
+- **A picture for every item** instead of a coloured square: all harvests (corn cob, chili, tomato, gabah sheaf, durian, salak, cloves…), goods (corn flour, sambal in a cobek, wedang jahe, eggs, milk, beras in a bakul…), compost, wood and fiber, seed sacks with the crop on the label and saplings for the orchard trees. Shown in the backpack, the barn, the market, the mill and kitchen recipes, orders and the seed picker; small flat drawings that read at 16–32 px, with a light outline in dark mode.
+- **Rice paddies (sawah)** beside the embung, open from the start: six paddies on two terraces with grassy dikes, water let in from the spring through a bamboo pipe and spilling from the upper terrace to the lower one. Rice is planted out as seedlings (bibit padi, 4 in the starter kit), grows only in a paddy, and is harvested as gabah. A ploughed or planted paddy is flooded. The mill (was the corn mill) hulls 5 gabah into 3 beras, as a real rice mill gives about 60%; beras sells for about twice gabah. Ducks kept in a duck pen forage in the flooded paddies and add one gabah to every rice harvest (itik in the sawah, as farmers do). Two new side quests (Kang Asep wants gabah, Mbok Ijah wants beras) and Pak Budi talks about the mill.
+- **The tutorial shows the paddies:** two new steps after the status bar: the rice paddies (the ring or the edge arrow points at them) and planting rice in a paddy. Eighteen steps in all.
+- **Seasons, kemarau and hujan:** ten game days of rainy season, then ten of dry season (four real hours each), counted from 1 December 2026, starting with the rains as the real calendar does. The rainy season makes rain about twice as likely, the dry season about a third. Crops follow the Indonesian planting calendar: rice, tubers, pineapple, the rhizomes, durian, rambutan, mangosteen, salak and tea do best in the rains; corn, chili, tomatoes, strawberries, coffee, cloves, pepper, vanilla and mango in the dry season; coconut, banana, cacao, nutmeg and lemongrass bear all year. Planted in its season a crop gives one more at harvest; out of season it grows as usual. Paddies planted in the rains are kept flooded by the pipe; in the dry season rice needs watering like any crop. The HUD shows the season and its day beside the weather (icon and day on phones), a message says when the season turns, the ground dries to a paler green in kemarau, the market's Buy tab marks seeds “In season” or the season they do best in, and the plot card says when a crop was planted in its season.
+- **Market prices that move every day.** The usual prices are unchanged; each day's price moves around them: a harvest is plentiful and cheaper in its own season (lowest in the middle, panen raya) and scarce and dearer out of it; chili, tomatoes and strawberries swing most, rice, corn and tubers least, estate crops follow traders more than the weather, processed goods half as much as what they are made from, eggs and milk have no season; a little drift from day to day; and one common item a day that buyers want more of (“Laris hari ini”, +20%). Prices stay within 70–140% of the usual price and average out at it over the year; seeds, compost, wood and fiber never move. The swings are kept small enough that planting in season and selling at once still pays at least as well as planting out of season; keeping the harvest in the barn and selling it when it is scarce pays better. The Sell tab shows today's price with an arrow and the usual price when it differs, “Panen raya”, “Langka” and “Laris hari ini” tags, the item of the day and a tip; a message on a new market day names the item of the day when the player has some or can grow it. The barn assistant sells at the price of the day its round falls on, also when catching up offline. Prices change at midnight on the farm clock.
+
+### Changed
+- The corn mill is now **the mill** (penggilingan): it mills gabah into beras as well as corn and chili.
+- The embung moved a little to make room for the paddies. The scenery (trees, rocks, grass) stays where it was, except the plants that stood where the paddies and the moved embung are now, which are cleared; every building place that was valid in v1.3 is still valid (checked over all 181,490 of them).
+
+### Save compatibility
+- Schema 9. Farms from v1.3 get the six paddies (wild, after every other plot, so plots keep their order), the tutorial step moves past the two new rice steps (or stays at them if the player had not yet reached that point), and a gift of 4 rice seedlings (into the backpack, or the barn if the backpack is full; nothing if both are). Nothing else changes. Seasons and prices are not saved; they follow the farm clock. Tested with a save captured from the real v1.3 build, and with the v1.2, v1.1 and v1.0 saves through every step. App version 1.4.0.
+
+### Tests and tools
+- Unit tests for the item pictures (every item has one), the paddies (layout, seedlings, milling, irrigation, ducks, no building on them, scenery unchanged), the seasons (calendar, rain odds, crops, the season bonus, irrigation), the market prices (bounds, the yearly average, the seasonal logic per kind of goods, drift, the item of the day, planting in season still pays, no buy-and-sell-back profit, selling at today's price) and the schema 8 → 9 migration; an integration test loading a real v1.3 save.
+- End-to-end tests for the tutorial's rice steps, ploughing and planting a paddy, the season chip and the change of season, and selling at today's price (computer and phone emulation); updated tests for the 18-step tutorial and the mill (the panel-focus test now picks the mill's buttons by name, since its first recipe, beras, is disabled without gabah).
+- Debug-only hook reading the farm clock.
+
+## [1.3.0] — 2026-12-03 — Bahasa Indonesia, a guided tutorial, placing by finger (branch `feature/v1.3-bahasa-tutorial`, on top of v1.2.0; not yet deployed)
+
+From the first test of the v1.2 preview on a phone: there was no Indonesian, the tutorial was only text in the top-left corner, and placing a building on a phone should follow the finger rather than the joystick.
+
+### Added
+- **Bahasa Indonesia (the default) and English.** A language switch on the title screen and in Settings (“Bahasa / Language”). Everything the game shows is translated: menus, the HUD, prompts and messages, panels, item, crop, animal and building names, quests, villagers, regions, the building plaques and gate signs drawn in the world, and the tutorial. Switching applies at once, also in the middle of play, and is remembered on the device. Local names that are already Indonesian (lumbung, sambal, wedang jahe) are kept as they are.
+- **A guided tutorial with a glowing ring.** Sixteen steps (was ten): a welcome, then each step puts a pulsing ring around the thing it is about and a small card next to it saying what it is for: the joystick (phone) or the farmer (computer), the side of the screen that turns the camera, the plot to work on and then the action button, the toolbar, the well, the status bar (level, region, coins, time and weather), the backpack, the barn, the market, the journal, the build button and the pause button. When a place in the farm is off the screen, an arrow on the screen's edge shows which way it is, and tapping it turns the camera there. Explanations have a Next button; actions move on when the player does them, also when done early. The card stays clear of the ring, of the other controls where it can and of the middle of the view; it hides while a panel is open. Skippable at every step and replayable from the pause menu, as before.
+- **Placing buildings by finger on phones**: while placing or moving, the building follows a finger dragged anywhere on the view, keeping the offset from where the finger went down. The joystick stays and walks the farmer meanwhile (a first version hid it; after testing on a real phone it is back). Two fingers turn the camera (drag) and zoom (pinch). On a computer, click and drag as in v1.2.
+- The language switch on the title screen is a small pill as wide as its two names, with the chosen one in yellow (a first version stretched across half the screen on a real phone, because a later general rule overrode its width and colours).
+
+### Save compatibility
+- Schema 8. The only change is the tutorial's step number: a farm that was in the middle of the old ten-step tutorial carries on at the same point of the new one (at the new explanation just before it, where there is one); a finished or skipped tutorial stays finished or skipped. Nothing else in the save changes. Tested with a save captured from the real v1.2 build. The language is a device setting, not part of the farm save. App version 1.3.0.
+
+### Tests and tools
+- Unit tests for the translations (every text in the source and in the game data has a translation, placeholders match, no unused entries, switching), the new tutorial (order, Next, early events, skipping, the v1.2 step mapping) and the schema 7 → 8 migration; an integration test loading a real v1.2 save.
+- End-to-end tests for the language switch (title screen, settings, in the middle of play; phone controls in Indonesian), the guided tutorial on a computer (the welcome, the ring on the farmer, Next, the edge arrow turning the camera, Finish) and on a phone (rings round the joystick, the action button and the toolbar, the card never covering them, hiding behind panels, Skip), and placing with one and two fingers.
+- Debug-only hook to jump to a tutorial step.
+
 ## [1.2.0] — 2026-12-02 — v1.2 improvements (branch `feature/v1.2-improvements`, on top of v1.1.0; not yet deployed)
 
 The eight problems investigated in v1.1 (see `docs/DEVELOPMENT_ROADMAP.md`) are fixed, one at a time, each with tests and a visual check. The larger backlog items (other building interiors, villager routines, a guided tutorial, Bahasa Indonesia) are not part of this release.

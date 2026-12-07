@@ -26,23 +26,33 @@ The game is one cohesive application with strictly separated layers. React draws
 | `app/uiStore.ts` | A tiny external store. The game patches a `UiSnapshot` about 8 times a second and on events; only changed fields notify React (`useSyncExternalStore`). |
 | `ui/*` | React components. They read snapshots and call commands; they never touch Three.js or game state. |
 | `input/InputManager.ts` | Converts keyboard, mouse, touch and on-screen joystick input into a device-independent `InputFrame` consumed once per frame. Gameplay never reads DOM events. A `grab` callback can claim a press (the building preview), so that pointer's drag arrives as `drag` instead of turning the camera (v1.2). |
+| `input/ghostClick.ts` | After a press that acted at once (the action button, a tap beside a dialog, a tap on the game view), swallows the click the browser sends when that finger lifts, so it can't press a button that has just opened under it (v1.6.1, TD-65). |
 | `interaction/InteractionSystem.ts` | Focus by proximity and facing, raycast picking of taps, auto-walk goals with stuck detection. Targets have a level (ground or up in the farmhouse); only targets on the farmer's level can be focused, reached or tapped. |
 | `farming/farming.ts`, `growth.ts`, `farmProps.ts` | Pure rules: plot state transitions, action planning and the hybrid tool system, growth from timestamps, harvest outcomes, seed crate and compost. Every function returns new values or an error; inputs are never mutated. |
 | `farming/wateringCan.ts`, `world/well.ts` | v1.2 watering can: water level, pouring one per watering, filling at the well (refusing when full). The action context carries the level so the farming rules refuse watering with an empty can. The well's bucket on its rope, lowered and raised when the can is filled. |
 | `inventory/inventory.ts` | Immutable containers with slot capacity and an optional total-item limit. `applyDeltas` validates a whole change set and applies all of it or none of it. |
 | `inventory/ledger.ts` | Atomic transactions across several containers (backpack, barn, each building’s storage) plus the coin balance. Every inventory-moving economy action goes through it. |
 | `economy/*` | Pure economy rules on `GameState`: market (sell, buy), barn (move, store all, upgrade), order board (generate, refresh, deliver, set aside), production (queue, advance, collect, build, upgrade). Each returns a whole new state or a message with no change. |
+| `economy/prices.ts`, `config/market.ts` | v1.4 daily market prices: a pure function of the item and the market day (seasonal swing per kind of goods, drifting jitter, the item of the day), clamped and rounded around the usual price. `sellItem` takes the time it sells at. |
+| `config/seasons.ts` | v1.4 seasons: ten game days of rain, ten dry, from 1 December 2026; the season's effect on rain odds; each crop's best season and the bonus for planting in it. |
+| `world/sawah.ts`, `world/layout.ts` (`SAWAH`, `sawahGround`) | The rice paddies' setting (v1.4, reworked in v1.7): terraces with a stone-faced step, earthen dikes with notches, water drawn running through them and down a bamboo chute into the embung (rainy season, or while the pump runs), the pump (`PUMP`) and its hoses, the tali kaleng (`ROPE_POST`), saung, scarecrow, egrets, lotus, the flock of bondol and the ducks. `EMBUNG_LEVEL` (by season) and `POND_COLLIDER`. `Sawah.footprint()` lists where it stands, for the no-build check. Terrace heights are shared by the terrain, the paddy water and the ducks. |
+| `world/walkIn.ts`, `world/buildings/*` | v1.5 walk-in buildings: the shared framework (local frame, floors and steps, room, colliders, fading roof and upper walls, camera occluders, furniture drawn only nearby) and the barn, mill, kitchen and hut, each with its contents (`stock.ts` decides what they show from the game state). |
+| `rendering/calendar.ts` | v1.5: the farmhouse's wall calendar, a canvas texture showing the season and its day. |
+| `ui/itemDrawings.tsx`, `ui/ItemIcon.tsx` | v1.4: a 32×32 SVG picture for every item (seeds and saplings built from the crop drawings), used wherever items are listed. |
 | `game/economyView.ts` | Pure builders that turn state into what facility panels, prompts and status cards show. |
 | `progression/*` | XP and levels (level derived from total XP), level rewards paid exactly once (`levelRewardsClaimed`), and the `GameEvent` pipeline: every player action becomes an event that adds XP and advances quests in one step. |
 | `quests/quests.ts` | Main chain, side quests and daily tasks. Event objectives count events after a quest becomes active; state objectives (level, building, region, workers, items held) read the state. Claims pay through the ledger and mark or remove the quest in the same step. |
 | `regions/regions.ts`, `config/worldMap.ts`, `world/walkable.ts` | Region unlocking, the physical layout (plateaus, passes, gates) and the walkable zones the player is kept inside. |
 | `exploration/exploration.ts` | One-time discoveries and timed forage patches. |
 | `workers/workers.ts` | Hiring, assignment, training, and `runWorkers`, which processes every due work round in time order. |
-| `world/npcs.ts` | Villagers and hired workers as characters that stand, walk routes, greet the player and play work animations. |
+| `world/npcs.ts` | Villagers and hired workers (v1.6): each follows a plan of steps (walk, wait, sit, lie, sweep, gear up, vanish, far region) made from their schedule; walks follow paths from the walking grid, re-planned when stuck or when the colliders change; chats between villagers, rain shelters, greeting the farmer, goats, and putting everyone where the hour has them after a load or a skip. |
+| `npc/navGrid.ts`, `npc/lowland.ts` | v1.6 walking grid: 0.5 m cells over the lowland, solid from the colliders grown by a body's radius (player buildings included), crops soft (villagers keep off, workers may cross), paths cheaper, wall-side cells dearer; A* with string pulling, exact last steps into snug spots; the ground layer is worked out once and rebuilds only mark colliders. The roads home. |
+| `npc/schedule.ts`, `npc/places.ts`, `npc/greetings.ts`, `npc/goats.ts`, `npc/bubble.ts` | v1.6 villagers' days as pure functions of the hour (and the workers' day), the spots they use (market, warung, mill, rounds, grazing, sweeping, shelters), what they say from the moment and the farm, Kang Asep's goats, the chat bubble. |
+| `world/warung.ts` | v1.6 Warung Mbok Ijah: model, villagers' colliders (table, bench, drum, poles) and the farmer's single block, seats; inside her spot's no-build circle. |
 | `structures/placement.ts` | Grid footprints with rotation and every placement rule (terrain, region, roads, fixed obstacles, other structures, runtime obstacles such as trees). Place, move and put away. |
 | `structures/placementPointer.ts` | v1.2: where a screen ray meets the terrain height function (march and bisect), the cell that centres a footprint on a point, whether a press grabs the preview, and the farmer's reach. `Game` anchors the preview at a tapped or dragged point. |
 | `livestock/animals.ts` | Animal houses: buying, feeding (ledger transaction), timestamped production, collection, upgrades. |
-| `environment/environment.ts` | Weather per 8-minute slot from a hash of the slot number; `rainedOn` for crop watering; day phase, time-of-day labels, daylight and the ambience mix; `skyBodies` for the sun, moon and light direction (v1.2). |
+| `environment/environment.ts` | Weather per 8-minute slot from a hash of the slot number, with the season's odds since v1.4; `seasonAt` and `plantedInSeason`; `rainedOn` for crop watering; day phase, time-of-day labels, daylight and the ambience mix; `skyBodies` for the sun, moon and light direction (v1.2). |
 | `audio/AmbienceEngine.ts` | WebAudio graph: looping filtered noise for rain and wind, scheduled synthesized birdsong and crickets, effect tones. Starts on the first user gesture. |
 | `world/StructureRenderer.ts`, `world/structureModels.ts` | Placed structures, their animals, glow at night and the placement preview. Each torch or lantern has a light anchor at its flame; at night it gets a halo and a painted pool of light on the ground. |
 | `world/torchLights.ts` | v1.2: a fixed pool of shadowless point lights (4, 2 or 1 by quality) handed to the flames nearest the farmer, with fades and a keep margin; never grows with the number of torches. |
@@ -58,11 +68,14 @@ The game is one cohesive application with strictly separated layers. React draws
 | `world/farmhouse.ts` | The walk-in farmhouse in house-local coordinates with one transform: geometry (base and lower walls; upper walls and roof that fade while the farmer is up on the house; the bed as its own pickable mesh; folded and spread blankets; the hat on the chest), the floor and steps heights (fed into `World.heightAt`), colliders (platform rim open only at the steps, walls with a door, furniture), the level test, and the bed's centre, side spot and lying pose derived from the bed transform. |
 | `game/worldView.ts` | Pure builders for the journal, gate, villager and worker hut panels. |
 | `persistence/*` | IndexedDB wrapper, `SaveManager` (main + backup slots, checksums, queueing, migrations), `schema.ts` (validation and sanitization). |
-| `tutorial/tutorial.ts` | Pure tutorial state machine driven by gameplay events. |
+| `tutorial/tutorial.ts` | Pure tutorial state machine driven by gameplay events; since v1.3 each step also names what its ring points at per device (a HUD control or a place in the farm) and whether it is an explanation (Next) or an action. |
+| `ui/TutorialCoach.tsx` | The guided tutorial overlay (v1.3): pulsing ring, card with a pointer, edge arrow. Positions every animation frame from `[data-tour]` elements or `Game.tutorialAnchor()` (a projected world point); picks the card's side to avoid the ring, other controls and the middle of the view. |
+| `i18n/i18n.ts`, `i18n/id.ts`, `ui/useT.ts` | Languages (v1.3): `t()` / `translate()` with English text as the key and `{placeholders}`, `mark()` for constants translated where shown, the current language with listeners (canvas signs redraw), `useT()` for components. `id.ts` is the Bahasa Indonesia table. |
 | `world/*` | Terrain height field and mesh, structures, instanced vegetation, ground colliders, farm layout constants. Everything that stands on the ground takes the lowest terrain under its footprint (`groundUnder`, `groundUnderRect`; v1.2). Region gates and buildings carry name signs (`regionProps.ts`, `facilities.ts`, `config/buildingInfo.ts`). |
 | `player/*` | Procedural farmer rig, movement with collision, procedural animation. A chop swing can be lowered smoothly when interrupted. Lying in bed is a visual pose on top of the logical position (which stays beside the bed), with lie-down and get-up transitions and a hat-less head. |
 | `camera/CameraRig.ts` | Follow / orbit / zoom camera with occlusion pull-in and menu orbit. Below level pitch the camera stays at shoulder height, comes closer and tilts its aim up to the sky (v1.2). |
-| `farming/PlotRenderer.ts`, `cropModels.ts` | Field visuals derived from plot state: soil, crop stage meshes, ready sparkles, focus ring, tutorial arrow. |
+| `farming/PlotRenderer.ts`, `cropModels.ts` | Field visuals derived from plot state: soil, crop stage meshes, ready sparkles, focus ring, tutorial arrow. Paddies by season (v1.7: flooded, drying clods, puddles); rice sways through a vertex-shader material. |
+| `farming/birds.ts` | Birds at the sawah (v1.7): pure rules for flocks (when they come, chasing them off, eating) stepped with the frame time; `peckPlot` adds to a paddy's `pecked`. |
 | `rendering/*` | WebGL renderer, quality profiles, sky and lights, geometry helpers. Sun, its glow and the moon are unlit discs in a group that follows the camera, placed from `skyBodies(phase)` along with the light direction (v1.2). Canvas-texture signs (`signText.ts`) and a shared glow texture. |
 | `assets/AssetCache.ts` | Every geometry and material is requested by a stable key and built once. Procedural placeholders today; GLB models later under the same keys. |
 | `config/*` | Data: plant catalog, items and prices, production buildings and recipes, regions, economy and field tuning. |
@@ -74,10 +87,11 @@ Each `requestAnimationFrame`:
 
 1. Compute `dt` (clamped to 0.1 s) and read the monotonic game clock.
 2. Consume one `InputFrame`.
-3. If playing: camera, movement or auto-walk, collisions, tap handling, focus, interaction (including one queued press), tutorial arrow.
-4. Every 0.25 s re-derive plot visuals from timestamps; every 0.5 s advance production and refill the order board from timestamps; animate sparkles, the mill wheel, kitchen steam and vegetation.
-5. Render.
-6. Every 0.125 s publish the HUD snapshot; run the periodic autosave if anything moved.
+3. Villagers and workers (also behind the title screen): plans follow the hour and the lowland's weather; their targets follow them, are hidden while they're gone home and count for a little less while they walk (v1.6).
+4. If playing: camera, movement or auto-walk, collisions, tap handling, focus, interaction (including one queued press), tutorial arrow.
+5. Every 0.25 s re-derive plot visuals from timestamps; every 0.5 s advance production and refill the order board from timestamps; animate sparkles, the mill wheel, kitchen steam and vegetation.
+6. Render.
+7. Every 0.125 s publish the HUD snapshot; run the periodic autosave if anything moved.
 
 ## Time and offline progression
 
@@ -116,7 +130,9 @@ Three slots. Empty slots hold a refill time; when it passes, an order is generat
 
 ## Environment
 
-Time of day and weather are pure functions of the wall clock. Weather for an 8-minute slot comes from a hash of the slot number compared with per-region odds, using the same hash for every region so rain sweeps across the map together. A crop counts as watered if it was watered by hand or by a worker, or if `rainedOn` finds rain in its region between planting and the moment it became ready. Because nothing is random at run time, the answer is the same live, after reload and after any offline gap.
+Time of day and weather are pure functions of the wall clock. Weather for an 8-minute slot comes from a hash of the slot number compared with per-region odds, using the same hash for every region so rain sweeps across the map together. A crop counts as watered if it was watered by hand or by a worker, or if `rainedOn` finds rain in its region between planting and the moment it became ready; a paddy also if it was planted in a rainy season (the pipe keeps it flooded). Because nothing is random at run time, the answer is the same live, after reload and after any offline gap.
+
+Since v1.4 the season (`seasonAt`) and the market's price of the day (`economy/prices.ts`) are also pure functions of the farm clock: the season scales the per-slot rain and cloud odds, and a day's price depends only on the item and the day number. Neither is saved; a worker's offline round sells at the price of its own day.
 
 ## Schema versions
 
@@ -124,6 +140,8 @@ Time of day and weather are pure functions of the wall clock. Weather for an 8-m
 | --- | --- | --- |
 | 1 | 1 | Farm, backpack, plots, tutorial, stats |
 | 2 | 2 | Coins, barn, production buildings and queues, order board, job counter, economy stats. Migration from v1 keeps everything and adds defaults. |
+| 9 | v1.4 | Six paddies appended to the plots (wild); the tutorial step moved past the two new rice steps (`V13_STEP_TO_V14`); 4 rice seedlings as a gift (backpack, else barn, else none). Tested on a real save written by v1.3 and on the older fixtures through every step. |
+| 8 | v1.3 | The tutorial's step number mapped to the longer guided tutorial (`V12_STEP_TO_V13`). Tested on a real save written by v1.2. |
 | 7 | v1.2 | The watering can's water level (`wateringCan.water`, 0–10). Migration from v6 gives a full can; tested on real saves written by v1.1 and v1.0. |
 | 6 | v1.1 | Nature state (tree chops, felled trees, wood waiting at stumps, cleared weed patches) and the farm clock offset. Migration from v5 starts with every tree standing, nothing cleared and no offset; tested on a real save written by v1.0. |
 | 5 | 5 | XP converted to the steeper curve, keeping level and progress. |

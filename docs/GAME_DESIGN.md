@@ -44,7 +44,7 @@ Coins are the currency. The player starts with 60. The shop sells seeds and sapl
 Rules: items stack (50 produce, 30 seeds, products and compost per stack); full storage refuses additions with a message and never deletes anything; upgrades keep existing contents.
 
 ### Market stall (warung)
-Sells produce and products for their base price, taking from the backpack first, then the barn. The shop sells seeds of growable crops (half the crop’s price, at least 2 coins) and compost (10 coins). Seeds are never bought back, so seeds can’t be farmed for coins.
+Sells produce and products at the day's price (v1.4; see “Market prices” below), taking from the backpack first, then the barn. The shop sells seeds of growable crops (half the crop’s price, at least 2 coins) and compost (10 coins). Seeds are never bought back, so seeds can’t be farmed for coins.
 
 ### Order board
 Three orders from villagers (Bu Sari, Pak Budi, Warung Mbok Ijah and others), each for one to three items. Rewards are 1.4× market value plus 5 coins. A delivered order is replaced after 30 seconds; one set aside after 60 seconds. There is no penalty and no streak. Orders never ask for anything the player can’t make yet.
@@ -52,7 +52,8 @@ Three orders from villagers (Bu Sari, Pak Budi, Warung Mbok Ijah and others), ea
 ### Production
 | Building | Cost | Recipe | Ingredients | Time | Sells for |
 | --- | --- | --- | --- | --- | --- |
-| Corn mill (penggilingan) | Owned | Corn flour (tepung jagung) | 3 corn | 1 min | 26 |
+| Mill (penggilingan; the corn mill until v1.4) | Owned | Milled rice (beras) | 5 gabah | 1 min 30 s | 13 each, 3 made |
+| | | Corn flour (tepung jagung) | 3 corn | 1 min | 26 |
 | | | Chili powder (bubuk cabai) | 3 chili | 1 min 20 s | 38 |
 | Sambal kitchen (dapur sambal) | 150 coins | Tomato sambal (sambal tomat) | 2 chili, 2 tomato | 2 min | 65 |
 | | | Tomato sauce (saus tomat) | 3 tomato | 1 min 30 s | 48 |
@@ -111,7 +112,7 @@ Levels 1–3: a round every 90, 60 or 40 seconds with 2, 3 or 4 tasks; training 
 ### Building
 Placeables on a 1 m grid, rotatable in quarter turns. Fixed farm buildings (house, barn, market, mill, kitchen, worker hut) stay where they are and carry a name plaque (v1.2); facing one shows its name and purpose in the info card.
 
-Placing (v1.2): the preview starts in front of the farmer. A tap or click on the ground puts it there, and it stays while the farmer walks; pressing on the preview and dragging slides it over the ground (a drag anywhere else still turns the camera, two fingers still zoom). Taps more than 25 m from the farmer are refused. E or Place confirms. On phones the placement bar sits bottom right, clear of the joystick and the farmer.
+Placing (v1.2): the preview starts in front of the farmer. A tap or click on the ground puts it there, and it stays while the farmer walks; pressing on the preview and dragging slides it over the ground (a drag anywhere else still turns the camera, two fingers still zoom). Taps more than 25 m from the farmer are refused. E or Place confirms. On phones the placement bar sits bottom right, clear of the joystick and the farmer. Since v1.3, on phones a finger dragged anywhere on the view (not on the joystick) moves the building as if the finger were on it, the joystick keeps walking the farmer, and two fingers turn and zoom the camera.
 
 | Item | Size | Cost | Level |
 | --- | --- | --- | --- |
@@ -137,7 +138,7 @@ Placing (v1.2): the preview starts in front of the farmer. A tap or click on the
 Houses hold 3/5/8 chickens or ducks and 2/4/6 goats by level, and 8/12/18 (goats 6/10/14) finished goods. Animals never get sick or die; unfed animals simply wait.
 
 ### Day, night and weather
-A game day lasts 24 real minutes (one real minute is one game hour): morning 05:17–11:17, afternoon to 17:17, evening to 20:10, then night. Nights are dark blue but readable and the farmer carries a warm light. The sun rises in the east at 06:00, crosses the sky and sets in the west at 18:00; the moon follows the opposite arc at night, among the stars (v1.2). Both fade behind clouds and rain. Torches and lanterns light their surroundings at night (v1.2): the nearest few cast real light (4 on High quality, 2 on Balanced, 1 on Low), and every flame has a halo and a soft pool of light on the ground. Weather changes every 8 minutes; rain chance per slot is 16% in the lowland, 28% in the highlands, 22% in the spice garden and 14% in the orchard. Rain waters every growing crop in its region; it never harms crops.
+A game day lasts 24 real minutes (one real minute is one game hour): morning 05:17–11:17, afternoon to 17:17, evening to 20:10, then night. Nights are dark blue but readable and the farmer carries a warm light. The sun rises in the east at 06:00, crosses the sky and sets in the west at 18:00; the moon follows the opposite arc at night, among the stars (v1.2). Both fade behind clouds and rain. Torches and lanterns light their surroundings at night (v1.2): the nearest few cast real light (4 on High quality, 2 on Balanced, 1 on Low), and every flame has a halo and a soft pool of light on the ground. Weather changes every 8 minutes; rain chance per slot is 16% in the lowland, 28% in the highlands, 22% in the spice garden and 14% in the orchard. Rain waters every growing crop in its region; it never harms crops. Since v1.4 the season changes the odds (see below).
 
 ### Sound
 Synthesized ambience follows time and weather: birds by day (quieter when cloudy, almost silent in rain), crickets at night, rain, and wind. Mute, master volume and nature volume in Settings.
@@ -177,13 +178,92 @@ In the room, from 18:00 to 06:00, the bed offers “Sleep in bed” (only from i
 
 XP: 1 per chop, 6 per tree felled, 2 per weed patch cleared.
 
+## Villagers' days (v1.6)
+
+The lowland villagers live in the village beyond the farm and keep a day on the farm clock (one game hour is one real minute). They walk in along the roads in the morning and walk home between 17:00 and 19:30. Nothing about them is saved: after a load or a night's sleep everyone is where the hour has them.
+
+| Villager | Their day |
+| --- | --- |
+| Bu Sari (trader) | 05:45 market stall, beside her counter (behind it in the rain), serving whoever comes to buy and taking Pak Budi's sacks; 11:30 lunch at the warung; back to the stall; 17:15 packs up; home 17:45 |
+| Mbok Ijah | 05:15–19:30 cooks at her warung (stirs the wok; serves whoever sits down; talks with visitors) |
+| Pak Darto (village head) | 06:30 rounds of the farm (four of: the field gate, the field from the east, the orchard, the paddies, the embung, the mill and kitchen, the barn; a different set each day); 10:30 waits by the farmhouse; 12:15 lunch; 13:00 by the farmhouse; 15:30 shops at the market; 16:15 a short round; home 17:30 |
+| Kang Asep | 06:00 herds three goats round the east meadow (six grazing places, a different order each day); 12:00 lunch; 13:00 herding; home 17:00 |
+| Bu Ratna | 06:15 sweeps the yard in front of the barn and market; 08:00 a walk; 09:30 shops (and carries a basket home); 10:15 chats at the warung; 12:15 lunch, then rests on the bench; 14:30 a walk; 16:30 chats at the warung; home 17:15 |
+| Pak Budi (miller) | 06:00 ties sacks at the mill; 07:00–10:30 and 14:00–16:00 carries flour on his shoulder to Bu Sari; 11:15 lunch; home 17:15 |
+
+- **Warung Mbok Ijah:** table with a glass case of gorengan, charcoal stove and wok, kerupuk tin, a long bench for three under a blue tarp. Three eat there at a time; a caping comes off to eat.
+- **Chats:** two villagers who meet while walking or standing about may stop and talk for 6–10 seconds (a speech bubble over whoever is speaking), then not again for a while.
+- **Rain:** those outdoors go under the market's awning or onto the warung's bench, whichever is free and nearest; walking in the rain, a villager in a peci or kerudung holds a banana leaf over the head (a caping is a rain hat already). If every shelter is taken they carry on.
+- **The farmer:** villagers stop and turn to the farmer within about 3 m; walkers carry on after a few seconds. The panel shows what they are doing and a line that fits the moment: their activity, the time of day, rain, the season, and the farm (crops or padi ready, a nearly full lumbung, the mill at work, the sambal kitchen, hired workers), mixed with their old sayings. A villager walking past doesn't take the prompt from a building or plot beside the farmer; tap them to talk. While they're gone home they can't be talked to; quests can still be claimed from the journal.
+- **Finding the way:** villagers walk round anything solid, the player's buildings included, and plan again when something is put down in their way. With no way at all they wait, and move on only where the camera can't see it.
+- **Workers:** out of the hut at 05:45, to the plots, or in through the door of the mill, kitchen or barn; lunch 12:00–12:45 sitting down with a bowl; lowland field workers carry a basket to the barn at 10:00 and 15:00; back to their place in the hut at 17:30. Workers sent to a far region walk out along its road. Workers with no job rest in the hut.
+- The villagers of the other regions (Pak Made, Pak Wayan, Ci Mei) stay at their places and work there now and then.
+
+## Walk-in buildings (v1.5)
+
+The barn, the mill, the sambal kitchen (once built) and the worker hut can be entered like the farmhouse. From the spot in front of the door, E (or the action button) still opens the building's panel at once; inside, it opens from anywhere in the room. Inside, the roof and the upper half of the walls fade so the camera keeps the farmer in view.
+
+| Building | What it looks like | What follows the game |
+| --- | --- | --- |
+| Lumbung (barn) | Raised on stilts with rat guards, porch and steps, plank walls, steep thatched roof; para-para along the back wall, sacks on the left, corn on the right wall, seed padi by the door | A gabah sack (brown) or beras sack (white) for every 5 stored, up to 12; a bunch of corn for every 3 ears, up to 8; a basket for each other kind of item, most plentiful first, fuller the more there is, up to 8 |
+| Penggilingan (mill) | Plastered walls, clay-tile roof; huller with hopper, diesel engine and flywheel with a belt, platform scale, small corn and chili grinder, husk heap, bran basket | A sack by the hopper for each queued job; a sack by the outlet for each item waiting to be collected; while it runs the flywheel turns, the machines shake and the engine and huller can be heard within about 16 m |
+| Dapur sambal (sambal kitchen) | Bamboo half walls, open above, thatched roof with a smoke vent; clay stove with wajan and pot, work table with cobek and ulekan, spice rack, water jar, firewood | Jars (sambal, marning, chips) and bottles (sauce, wedang jahe) on the rack for each item waiting; steam from the wajan and fire in the stove while cooking |
+| Pondok pekerja (worker hut) | Low wooden floor, woven bamboo walls, thatched roof; two bale-bale, a floor mat, kendi, hoes and caping, task board, bench outside | Hired workers with no job lie resting on the bale-bale or the mat; workers at the mill, kitchen or barn work inside their building |
+| Rumah (farmhouse) | The bed's corner (chest at its foot), a pawon with stove, kettle, rice pot, dish rack and water jar, a ruang tamu with rattan chairs, tea table, cabinet with radio, a picture | The wall calendar shows the season and its day; the lamp is lit after dark; the stove burns 05:00–07:30 and 17:00–20:00 |
+
+The buildings fit inside the ground that was already kept free of player buildings around each site, so no saved farm changes.
+
+## Sawah, seasons and market prices (v1.4)
+
+### Rice and the paddies
+Six paddies on two terraces beside the embung, open from the start. Rice is planted out as seedlings (bibit padi, 3 coins; 4 in the starter kit), grows only in a paddy (and nothing else does), takes 7 minutes and yields 5 gabah (unhulled rice, 6 coins). The mill hulls 5 gabah into 3 beras (13 coins each), as a real rice mill gives about 60%. Ducks kept in a duck pen forage in the flooded paddies and add one gabah to every rice harvest. Kang Asep asks for 10 gabah and Mbok Ijah for 6 beras (side quests).
+
+### Water (v1.7)
+Where the water comes from follows the season, as on a rain-fed Indonesian sawah:
+- **Rainy season:** the paddies are rain-fed (tadah hujan). Ploughed and planted paddies stand under water; the overflow runs through notches from paddy to paddy (westwards on the upper terrace), over the stone-faced step to the lower terrace (eastwards) and out through a bamboo chute into the embung. Rice planted in the rainy season counts as watered.
+- **Dry season:** nothing comes by itself, so ploughed paddies are drying clods and planted rice waits for water ("Needs water"). A small diesel pump on the embung's north-west bank lifts the water the embung kept (it runs lower in the dry season) through a hose to the upper east paddy, and it takes the same way down. Starting the pump floods every paddy whose rice needs water; ploughed paddies stay flooded for half a day (not saved), and rice planted into them starts out watered. A field worker in the lowland runs the pump too. A shower waters rice as before.
+- The watering can is for fields only; on a paddy it points to the pump. Paddies are drained (dry) once the rice is ripe, for the harvest.
+
+### Birds (v1.7)
+Flocks of bondol come down on rice at least three-quarters grown, in daylight (06:00–18:00), never in the rain, and only while the game is being played: every 20 seconds of play there is a 35% chance, one flock at a time, never on a paddy within 4 m of the farmer, and a quiet minute after each flock. A message says so. They fly off when the farmer comes within 2.6 m of the paddy, when the tali kaleng is pulled (the post north of the paddies; the cans rattle across all of them), or after 4 seconds when a field worker is at work in the lowland. Left alone for 30 seconds they eat: that paddy's harvest gives one gabah less (at most two less, never below one), shown on its plot card, also for workers' harvests. Nightfall, rain or the harvest sends them off having eaten nothing.
+
+### Around the paddies (v1.7)
+A stone-faced step between the terraces, narrow earthen dikes with grassed crowns, swaying rice, a saung on stilts over the embung, a scarecrow, egrets wading in flooded paddies (they move off when the farmer comes close), lotus on the embung, and the farmer's ducks. The farmer can't walk into the embung. All of it stands on ground where nothing can be built.
+
+### Seasons
+Ten game days of rainy season (musim hujan), then ten of dry season (musim kemarau): four real hours each, counted from 1 December 2026, starting with the rains as the real calendar does. In the rainy season rain is about 1.9× as likely (capped at 55% a slot) and clouds 1.3×; in the dry season rain is about 0.35× and clouds 0.7×. Crops follow the Indonesian planting calendar:
+
+| Best season | Crops |
+| --- | --- |
+| Rainy | Rice, cassava, sweet potato, pineapple, ginger, turmeric, durian, rambutan, mangosteen, salak, tea |
+| Dry | Corn (palawija after the rice), chili, tomato, strawberry, coffee, cloves, pepper, vanilla, mango |
+| All year | Coconut, banana, cacao, nutmeg, lemongrass |
+
+Rare kinds follow their parents. Planted in its season a crop gives one more at harvest; out of season it grows as usual (no penalty). A paddy planted in the rainy season is kept flooded by the rain (it counts as watered); in the dry season the pump waters it (v1.7; until then the can did). The HUD shows the season and its day (1–10) beside the weather; a message says when the season turns; the ground is a paler, drier green in the dry season; the shop marks seeds “In season” or names the season they do best in.
+
+### Market prices
+The usual price of every item is the one in the item list and does not change. Each day (at midnight on the farm clock) the market pays a price around it, as prices move at a pasar:
+
+| Goods | Seasonal swing | Day-to-day jitter |
+| --- | --- | --- |
+| Chili, tomato, strawberry (perishable, everyone harvests at once) | ±11% | ±8% |
+| Rice, corn, cassava, sweet potato (keep for months; Bulog's floor price) | ±8% | ±3% |
+| Fruit | ±7% | ±5% |
+| Estate crops: coconut, cacao, tea, coffee, vanilla, cloves, nutmeg, pepper (traders, world prices) | ±6% | ±5% |
+| Rhizomes: ginger, turmeric, lemongrass | ±8% | ±5% |
+| Eggs, duck eggs, goat milk | none | ±5% |
+| Processed goods | half of their main ingredient's | ±4% |
+| Seeds, compost, wood, fiber | fixed | fixed |
+
+A harvest is cheapest in the middle of its own season (panen raya, “Panen raya” tag) and dearest in the middle of the other (“Langka”, scarce); a crop that bears all year has no seasonal swing. The jitter drifts (each day leans on the two before it). One common harvest or product a day is most wanted (“Laris hari ini”, +20%). A day's price stays within 70–140% of the usual one, and averages out at it over the year. The swings are small enough that planting in season and selling at once pays at least as well as planting out of season, even for well-tended rambutan; storing the harvest in the barn and selling it when it is scarce pays more. Nothing the shop sells can be sold back for more than it costs. Orders keep their rewards (1.4× the usual value plus 5). Prices are a function of the clock, not saved; the barn assistant sells at the day's price of its round.
+
 ## Plant catalog (Built as data)
 
-24 plants, each with id, name, category, seed requirement, growth duration, stage thresholds, base yield, seed return, base price, care bonuses, regions, indoor/outdoor suitability, plot type (field or orchard), unlock level and visual description.
+25 plants, each with id, name, category, seed requirement, growth duration, stage thresholds, base yield, seed return, base price, care bonuses, regions, indoor/outdoor suitability, plot type (field, orchard or paddy), unlock level and visual description.
 
 | Category | Plants |
 | --- | --- |
-| Food crops and vegetables | Corn, Chili, Tomato, Sweet Potato, Cassava |
+| Food crops and vegetables | Corn, Chili, Tomato, Rice (v1.4), Sweet Potato, Cassava |
 | Tropical fruits | Pineapple, Banana, Mango, Coconut, Durian, Rambutan, Mangosteen, Salak, Strawberry |
 | Plantation crops | Coffee, Tea, Cacao, Vanilla |
 | Indonesian spices | Ginger, Turmeric, Lemongrass, Pepper, Cloves, Nutmeg |
@@ -194,7 +274,7 @@ Growth times range from 90 seconds (corn) to 90 minutes (durian). Rare varieties
 
 | Region | Status | Unlock (configurable) |
 | --- | --- | --- |
-| Tropical Lowland | Built (starting farm with barn, market, order board, corn mill, sambal kitchen) | Start |
+| Tropical Lowland | Built (starting farm with barn, market, order board, mill, sambal kitchen, embung and sawah) | Start |
 | Highland Plantation | Built | Level 5, 500 coins |
 | Spice Garden | Built | Level 7, 1,000 coins |
 | Fruit Orchard | Built | Level 9, 1,600 coins |
@@ -215,9 +295,36 @@ Growth times range from 90 seconds (corn) to 90 minutes (durian). Rare varieties
 
 Manual movement always cancels auto-walk. There are no permanent on-screen action buttons beyond the single contextual one.
 
-## Tutorial (Built)
+## Tutorial (Built; guided since v1.3)
 
-Ten interactive steps: walk, look around, till, plant, water, harvest, open the backpack, store in the barn, sell at the market, open the journal. Instructions match the device. Steps done early are remembered, so the player is never stuck on an old step. A floating arrow points at the relevant plot. Skippable, saved, replayable from the pause menu. The journal step introduces quests, daily tasks and level unlocks.
+Eighteen steps (sixteen in v1.3; v1.4 adds the paddies), each about one thing a new player does not know yet, shown with a pulsing ring around it and a short card next to it saying what it is for:
+
+| # | Step | Ring around (computer / phone) | Moves on when |
+| --- | --- | --- | --- |
+| 1 | Welcome | nothing; the card is in the middle | Start |
+| 2 | Walk | the farmer / the joystick | the farmer walks |
+| 3 | Look around | nothing (the card says drag and scroll) / the side of the screen to swipe | the camera turns |
+| 4 | Till the soil | the nearest grassy plot, then the prompt / action button when standing on it | a plot is tilled |
+| 5 | Plant a seed | the plot, then the prompt / action button | a seed is planted |
+| 6 | Your tools | the toolbar | Next (or picking a tool) |
+| 7 | Water it | the plot, then the prompt / action button | a crop is watered |
+| 8 | The well | the well | Next (or filling the can) |
+| 9 | Level, coins, season and time | the status bar | Next |
+| 10 | The rice paddies (v1.4) | the paddies | Next |
+| 11 | Plant rice (v1.4) | the nearest paddy, then the prompt / action button | rice is planted |
+| 12 | Harvest | the ripe plot, then the prompt / action button | a harvest; until something is ripe the card says how long the corn still needs and offers "Skip the wait" (the quick crop closest to ready ripens at once), or "Skip this step" with nothing quick growing (v1.7) |
+| 13 | Your backpack | the backpack button | the backpack opens |
+| 14 | The barn | the barn, then the prompt / action button | something is stored |
+| 15 | The market | the market stall, then the prompt / action button | something is sold |
+| 16 | Your journal | the journal button | the journal opens |
+| 17 | Build | the build button | Next (or opening the build menu) |
+| 18 | Pause and settings | the pause button | Finish (or pausing) |
+
+A place in the farm that is off the screen gets an arrow on the screen's edge instead; tapping it turns the camera there. The 3D arrow over the plot, barn, market or well is kept. Instructions match the device. Activities done early are remembered, so the player is never stuck on an old step. The card keeps clear of the ring, of other controls where it can and of the middle of the view (where the farmer is), and hides while a panel is open. Skippable at every step, saved, replayable from the pause menu.
+
+## Languages (v1.3)
+
+Bahasa Indonesia is the default; English is one tap away on the title screen and in Settings. The choice is a device setting (remembered on the device), applies at once, also in the middle of play, and covers everything including the signs drawn in the world. Regional names the game already used (lumbung, warung, sambal, wedang jahe, Nanas Madu, Kopi Gayo) stay as they are.
 
 ## Planned systems
 

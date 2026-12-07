@@ -1,5 +1,6 @@
 import { BEDTIME_HOUR, DAY_MS, WAKE_HOUR } from '../config/environment';
 import { clockLabel, dayPhase } from '../environment/environment';
+import { t } from '../i18n/i18n';
 
 /**
  * Sleeping (v1.1). Sleep is optional and has no energy system: it only moves the farm’s time
@@ -61,5 +62,5 @@ export function canSleep(now: number, bedtimeHour: number = BEDTIME_HOUR, wakeHo
   if (night) return { ok: true };
   const availableInMs = (bed - intoDay + DAY_MS) % DAY_MS;
   const label = `${String(bedtimeHour).padStart(2, '0')}:00`;
-  return { ok: false, reason: `Too early for bed. You can sleep from ${label}.`, availableInMs };
+  return { ok: false, reason: t("Too early for bed. You can sleep from {label}.", { label }), availableInMs };
 }

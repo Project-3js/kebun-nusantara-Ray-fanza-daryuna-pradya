@@ -1,8 +1,9 @@
 import { getCrop } from '../config/crops';
+import { isLanguage } from '../i18n/i18n';
 import { plotLayout } from '../config/gameConfig';
 import { TOOLS, type Plot, type PlotState, type ToolId } from '../farming/farming';
-import { validateContainer, type Container } from '../inventory/inventory';
-import { TUTORIAL_STEPS, type TutorialEvent, type TutorialState } from '../tutorial/tutorial';
+import { applyDeltas, validateContainer, type Container } from '../inventory/inventory';
+import { TUTORIAL_STEPS, V12_STEP_TO_V13, V13_STEP_TO_V14, type TutorialEvent, type TutorialState } from '../tutorial/tutorial';
 import { ORDERS, STARTING_COINS, WAREHOUSE_LEVELS } from '../config/economy';
 import { getItem } from '../config/items';
 import { BUILDINGS, getRecipe } from '../config/production';
@@ -14,7 +15,7 @@ import { DAILY_COUNT, DAILY_POOL, MAIN_QUESTS, MAX_ACTIVE_SIDE_QUESTS, SIDE_QUES
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
 import { KEEP_OPTIONS, WORKER_LEVELS } from '../config/workers';
 import { MAX_LEVEL, convertLegacyXp } from '../config/progression';
-import { cropFitsPlot } from '../farming/farming';
+import { MAX_PECKED, cropFitsPlot } from '../farming/farming';
 import { levelForXp } from '../progression/progression';
 import { BACKPACK_LEVELS, STRUCTURES, getStructure } from '../config/structures';
 import type { PlacedStructure } from '../game/state';
@@ -24,7 +25,10 @@ import { fullCan, isValidCan } from '../farming/wateringCan';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 10;
+
+/** Rice seedlings every farm gets with the paddies (v1.4), to try them straight away. */
+export const PADDY_GIFT = { itemId: 'seed-rice', quantity: 4 } as const;
 
 export type SaveSlot = 'main' | 'backup';
 
@@ -105,7 +109,59 @@ export const MIGRATIONS: MigrationTable = {
    * nobody loads into a farm they suddenly cannot water.
    */
   6: (d) => ({ ...d, wateringCan: fullCan() }),
+  /**
+   * v7 → v8 (v1.3): the guided tutorial has more steps (info steps between the old ones), so
+   * the step a farm was on moves to the same step in the new list. Nothing else changes.
+   */
+  7: (d) => {
+    const tut = d.tutorial;
+    if (!isRecord(tut) || !Number.isInteger(tut.stepIndex)) return d;
+    const mapped = V12_STEP_TO_V13[tut.stepIndex as number];
+    return mapped === undefined ? d : { ...d, tutorial: { ...tut, stepIndex: mapped } };
+  },
+  /**
+   * v8 → v9 (v1.4): the rice paddies. Adds the six paddies (fallow) after the existing plots,
+   * moves the tutorial step past the two new rice steps (V13_STEP_TO_V14), and gives four
+   * rice seedlings: into the backpack, or the barn if the backpack is full, or not at all if
+   * both are full. Nothing else changes; seasons and market prices are worked out from time.
+   */
+  8: (d) => {
+    const plots = Array.isArray(d.plots) ? d.plots : [];
+    const extra = plotLayout().slice(plots.length).map((slot) => ({ id: slot.id, state: { kind: 'wild' } }));
+    let out: Record<string, unknown> = { ...d, plots: [...plots, ...extra] };
+    const tut = d.tutorial;
+    if (isRecord(tut) && Number.isInteger(tut.stepIndex)) {
+      const mapped = V13_STEP_TO_V14[tut.stepIndex as number];
+      if (mapped !== undefined) out = { ...out, tutorial: { ...tut, stepIndex: mapped } };
+    }
+    const gift = [{ itemId: PADDY_GIFT.itemId, delta: PADDY_GIFT.quantity }];
+    const pack = containerOrNull(d.backpack);
+    const backpack = pack ? applyDeltas(pack, gift) : null;
+    if (backpack?.ok) return { ...out, backpack: backpack.container };
+    const warehouse = d.warehouse;
+    const storage = isRecord(warehouse) ? containerOrNull(warehouse.storage) : null;
+    if (isRecord(warehouse) && storage) {
+      const barn = applyDeltas(storage, gift);
+      if (barn.ok) return { ...out, warehouse: { ...warehouse, storage: barn.container } };
+    }
+    return out;
+  },
+  /**
+   * v9 → v10 (v1.7): birds can eat from ripening rice. A planted plot may now carry `pecked`
+   * (how many times a flock ate from it unchased, 0–2); saves before have none, which means
+   * none was eaten, so nothing needs changing. The version moves on so an older game, which
+   * doesn't know the field, refuses these saves instead of dropping it.
+   */
+  9: (d) => d,
 };
+
+/** A container from saved data, if it is a sound one (the full check comes after migrating). */
+function containerOrNull(value: unknown): Container | null {
+  if (!isRecord(value) || !Number.isInteger(value.capacity) || !Array.isArray(value.stacks)) return null;
+  if (!value.stacks.every((s) => isRecord(s) && typeof s.itemId === 'string' && Number.isInteger(s.quantity))) return null;
+  const c = value as unknown as Container;
+  return validateContainer(c).length === 0 ? c : null;
+}
 
 /** FNV-1a 32-bit hash, used to detect damaged save payloads. */
 export function checksum(text: string): string {
@@ -181,14 +237,19 @@ function validatePlotState(v: unknown, path: string, slotId: string, errors: str
     if (!isTimestamp(v.plantedAt)) errors.push(`${path} has an invalid planting time`);
     if (!(v.wateredAt === null || isTimestamp(v.wateredAt))) errors.push(`${path} has an invalid watering time`);
     if (typeof v.fertilized !== 'boolean') errors.push(`${path} has an invalid fertilizer flag`);
-    if (!crop || !isTimestamp(v.plantedAt) || typeof v.fertilized !== 'boolean') return null;
-    return {
+    const peckedOk = v.pecked === undefined || (Number.isInteger(v.pecked) && (v.pecked as number) >= 0 && (v.pecked as number) <= MAX_PECKED);
+    if (!peckedOk) errors.push(`${path} has an invalid count of what birds ate`);
+    if (!crop || !isTimestamp(v.plantedAt) || typeof v.fertilized !== 'boolean' || !peckedOk) return null;
+    const state: PlotState = {
       kind: 'planted',
       cropId: crop.id,
       plantedAt: v.plantedAt,
       wateredAt: isTimestamp(v.wateredAt) ? v.wateredAt : null,
       fertilized: v.fertilized,
     };
+    // Only kept when birds ate something, so saves stay as they were otherwise.
+    if (typeof v.pecked === 'number' && v.pecked > 0) state.pecked = v.pecked;
+    return state;
   }
   errors.push(`${path} has an unknown state`);
   return null;
@@ -592,5 +653,7 @@ export function sanitizeSettings(input: unknown): GameSettings {
     ambienceVolume: isFiniteNumber(input.ambienceVolume) ? Math.min(1, Math.max(0, input.ambienceVolume)) : DEFAULT_SETTINGS.ambienceVolume,
     muted: typeof input.muted === 'boolean' ? input.muted : DEFAULT_SETTINGS.muted,
     showStats: typeof input.showStats === 'boolean' ? input.showStats : DEFAULT_SETTINGS.showStats,
+    // Settings saved before v1.3 have no language: they get the default, Bahasa Indonesia.
+    language: isLanguage(input.language) ? input.language : DEFAULT_SETTINGS.language,
   };
 }
