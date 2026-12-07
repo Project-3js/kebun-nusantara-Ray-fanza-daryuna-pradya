@@ -2,7 +2,7 @@
 
 A cozy, stylized low-poly 3D farming game set on an Indonesian tropical plantation. Built with React, Three.js and TypeScript on Vite, saving locally to IndexedDB, designed landscape-first for desktop and mobile browsers, and headed for Android and iOS packaging later.
 
-**Version 1.5.0 — walk-in buildings** on branch `feature/v1.5-interiors`, built on v1.4.0 (sawah, seasons and market prices, branch `feature/v1.4-sawah-musim`), v1.3.0 (Bahasa Indonesia and the guided tutorial, branch `feature/v1.3-bahasa-tutorial`), v1.2.0 (improvements), v1.1.0 “Nature Interaction & Daily Life” and the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
+**Version 1.6.0 — villagers with a daily life** on branch `feature/v1.6-npc-hidup`, built on v1.5.0 (walk-in buildings, branch `feature/v1.5-interiors`), v1.4.0 (sawah, seasons and market prices, branch `feature/v1.4-sawah-musim`), v1.3.0 (Bahasa Indonesia and the guided tutorial, branch `feature/v1.3-bahasa-tutorial`), v1.2.0 (improvements), v1.1.0 “Nature Interaction & Daily Life” and the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
 
 ## What you can do today
 
@@ -27,6 +27,8 @@ Improvements (v1.2): the watering can holds 10 waterings and is filled at the we
 Sawah, seasons and the market (v1.4): every item has its own picture; rice grows in flooded paddies fed by a bamboo pipe from the spring, ducks in the paddies add gabah, and the mill turns gabah into beras; ten game days of rainy season alternate with ten of dry season, with more or less rain and crops that do best in one or the other, as the Indonesian planting calendar goes; and market prices move every day around the usual price: cheaper when a crop is in season, dearer when it is scarce, with one item a day that buyers want more of, so the barn is worth filling.
 
 Walk-in buildings (v1.5): the barn, the mill, the sambal kitchen and the worker hut can be entered like the farmhouse, furnished as in a village: the barn's sacks, corn and baskets follow what is stored, the mill's huller shakes and rumbles while it works, steam rises from the kitchen's wajan, workers with no job rest on the hut's bale-bale, and the farmhouse has a pawon, a ruang tamu and a calendar showing the season.
+
+Villagers with a daily life (v1.6): the lowland villagers walk in from the village in the morning and home in the evening; Bu Sari keeps her stall, Mbok Ijah cooks at her new warung where three of them have lunch, Pak Darto walks round the farm, Kang Asep herds his goats, Bu Ratna sweeps the yard and goes shopping, Pak Budi carries flour to the market. They chat when they meet, shelter from the rain (under a banana leaf on the way), say things that fit the moment and the farm, and find their way round anything built. Hired workers walk to their jobs and back to the hut.
 
 Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera (drag up to look at the sky), scroll to zoom, E to act (hold E to chop), B for the backpack, J for the journal, R to rotate while building, 1–7 for tools (press 3 again to cycle seeds; 6 is the axe, 7 the sickle), Escape to pause. Click or tap a plot to walk to it. While building, click the ground to put the preview there and drag it to slide it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button (press and hold it to chop); while building, tap the ground and drag the preview.
 
@@ -87,6 +89,7 @@ pwa/sw-template.js              Service worker; the build fills in the file list
   player/       Farmer model and controller
   camera/       Hybrid follow/orbit camera
   world/        Terrain, regions, gates, structures, vegetation, villagers, colliders, walkable zones
+  npc/          Villagers' walking grid, schedules, places, greetings, goats
   rendering/    WebGL renderer, quality profiles, geometry helpers
   assets/       Shared geometry/material cache
   persistence/  IndexedDB save manager, schema validation, migrations

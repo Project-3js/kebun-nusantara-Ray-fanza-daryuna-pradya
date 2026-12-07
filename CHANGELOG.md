@@ -2,6 +2,39 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.6.0] — 2026-12-07 — Villagers with a daily life; workers walk to work (branch `feature/v1.6-npc-hidup`, on top of v1.5.0; not yet deployed)
+
+Agreed after v1.5: the villagers stood still or walked the same loop all day. Now the lowland village keeps a daily schedule on the farm clock, and hired workers walk to their jobs. The risk named up front was villagers getting stuck on buildings the player put down; they find their way round them instead, and tests check it.
+
+### Added
+- **Daily schedules** for the six lowland villagers. They walk in from the village along the roads in the morning and walk home between 17:00 and 19:30; between, each has their own day:
+  - **Bu Sari** keeps the market stall beside her counter, serving whoever comes to buy and taking Pak Budi's sacks, has lunch at the warung, packs up at 17:15.
+  - **Mbok Ijah** cooks at her new **warung** from 05:15 to 19:30, stirring the wok and serving whoever sits down.
+  - **Pak Darto** walks round the farm in the morning and late afternoon (the field, the orchard, the paddies, the embung, the mill and kitchen, the barn; a different round each day), waits by the farmhouse at midday, eats at the warung, shops at the market.
+  - **Kang Asep** herds **three goats** round the east meadow; they follow in his footsteps and graze where he stops.
+  - **Bu Ratna** sweeps the yard in front of the barn and the market with a sapu lidi, goes for walks, shops (and goes home with a basket), chats at the warung, rests on its bench after lunch.
+  - **Pak Budi** ties sacks at the mill and carries flour to Bu Sari on his shoulder, twice a day.
+- **Warung Mbok Ijah**: a food stall under a blue tarp with a table, a glass case of gorengan, a charcoal stove with a wok, a kerupuk tin and a long bench. Three villagers eat there at lunchtime (a caping comes off to eat).
+- **Villagers chat when they meet**, turning to each other with a speech bubble, and **take shelter when it rains** (under the market's awning or on the warung's bench); those in a peci or kerudung walk under a **banana leaf**. Bu Sari moves behind her counter while it rains.
+- **What they say fits the moment**: what they are doing, the time of day, rain, the season, and the farmer's farm (crops or padi ready, a nearly full lumbung, the mill running, the sambal kitchen, hired workers); their old sayings still come up. The villager panel shows what they are doing (“Menyapu halaman”).
+- **Workers walk to work**: out of the hut in the morning, along the farm and in through the door of the mill, kitchen or barn, or out to the plots; a lunch break sitting down with a bowl; lowland field workers carry a basket of the harvest to the barn twice a day; back to their place in the hut in the evening. Workers sent to a far region walk out along its road. Workers with no job rest in the hut, as before.
+
+### Changed
+- Villagers find their way with a walking grid built from everything solid, the player's own buildings included, and plan again when something is put down in their way. If there is no way at all, they wait where they are and move on only where the camera can't see it happen.
+- A villager walking past no longer takes the prompt from a building or plot beside the farmer (tap them to talk); villagers walking stop for the farmer for a few seconds, then carry on.
+- Walking up to a villager on the move follows them.
+- The farmer meets the warung as one block (like the market stall), so the camera never loses the farmer under its roof.
+
+### Compatibility and performance
+- **No save change** (schema 9). Schedules follow the farm clock, so after a load or a night's sleep everyone is simply where their day has them. The warung stands inside the circle round Mbok Ijah's spot where nothing could ever be built; every other place villagers stand (behind the market counter, at the mill) is inside a facility's no-build square, and the places out on the farm are walked to around anything built there. Scenery and placement rules are unchanged.
+- Measured in Chromium (software rendering) against v1.5 at the same places and hour (11:00), back to back: draw calls at Balanced 153→155 at the farm's centre, 142→158 by the market and warung (where villagers gather at that hour), 155→159 at the barn, 139→134 at the mill, 83→86 in the meadow with the goats, 53→53 far out; at Low 66→72, 76→82, 68→76, 51→53, 26→26, 36→36; triangles +0–2%. Moving everyone takes 0.3–0.7 ms a frame there (development build). The walking grid is worked out once at the start (about 70 ms in Node, behind the title screen); a rebuild when something is built takes under 1 ms, and a walk across the whole farm about 2.5 ms to plan. Not measured on a real phone.
+
+### Tests
+- Unit tests: the walking grid; every place villagers use free to stand on and reachable from the roads; the warung inside its no-build circle and the farmer kept out from under its tarp; schedules (every minute covered, no seat or market place double-booked) and what villagers say; a whole day simulated (nobody stuck or inside anything, no shared seats, the goats with Kang Asep; where everyone is in the morning, at lunch and at night), a rainy morning, five layouts of 45 random player buildings (nobody needs to skip ahead), a stall walled in on every side; the prompt with villagers about.
+- End-to-end, on a computer and in phone emulation: the villagers' day, talking to Mbok Ijah, a shower, workers walking to work and back, a reload at lunchtime (save schema 9, no villager data). The side quest from Mbok Ijah now picks a morning hour, since she goes home in the evening.
+- The market test (from v1.4) now reads the day's corn price instead of assuming the usual 6 coins; villager tests that meet people at a set hour also set dry weather.
+- Debug-only hooks: villagers' state, forcing rain, the time spent on villagers per frame.
+
 ## [1.5.0] — 2026-12-04 — Walk into the barn, the mill, the sambal kitchen and the worker hut; a furnished farmhouse (branch `feature/v1.5-interiors`, on top of v1.4.0; not yet deployed)
 
 Agreed after v1.4: the farm's buildings become places you can walk into, furnished the way such places are in an Indonesian village, and what is inside follows the game, so there is a reason to go in. Three things had to hold: no saved farm may break (the buildings may not grow into ground where a player could have built), phones must not get slower, and the camera must keep the farmer in view in small rooms.

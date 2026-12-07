@@ -178,6 +178,27 @@ In the room, from 18:00 to 06:00, the bed offers “Sleep in bed” (only from i
 
 XP: 1 per chop, 6 per tree felled, 2 per weed patch cleared.
 
+## Villagers' days (v1.6)
+
+The lowland villagers live in the village beyond the farm and keep a day on the farm clock (one game hour is one real minute). They walk in along the roads in the morning and walk home between 17:00 and 19:30. Nothing about them is saved: after a load or a night's sleep everyone is where the hour has them.
+
+| Villager | Their day |
+| --- | --- |
+| Bu Sari (trader) | 05:45 market stall, beside her counter (behind it in the rain), serving whoever comes to buy and taking Pak Budi's sacks; 11:30 lunch at the warung; back to the stall; 17:15 packs up; home 17:45 |
+| Mbok Ijah | 05:15–19:30 cooks at her warung (stirs the wok; serves whoever sits down; talks with visitors) |
+| Pak Darto (village head) | 06:30 rounds of the farm (four of: the field gate, the field from the east, the orchard, the paddies, the embung, the mill and kitchen, the barn; a different set each day); 10:30 waits by the farmhouse; 12:15 lunch; 13:00 by the farmhouse; 15:30 shops at the market; 16:15 a short round; home 17:30 |
+| Kang Asep | 06:00 herds three goats round the east meadow (six grazing places, a different order each day); 12:00 lunch; 13:00 herding; home 17:00 |
+| Bu Ratna | 06:15 sweeps the yard in front of the barn and market; 08:00 a walk; 09:30 shops (and carries a basket home); 10:15 chats at the warung; 12:15 lunch, then rests on the bench; 14:30 a walk; 16:30 chats at the warung; home 17:15 |
+| Pak Budi (miller) | 06:00 ties sacks at the mill; 07:00–10:30 and 14:00–16:00 carries flour on his shoulder to Bu Sari; 11:15 lunch; home 17:15 |
+
+- **Warung Mbok Ijah:** table with a glass case of gorengan, charcoal stove and wok, kerupuk tin, a long bench for three under a blue tarp. Three eat there at a time; a caping comes off to eat.
+- **Chats:** two villagers who meet while walking or standing about may stop and talk for 6–10 seconds (a speech bubble over whoever is speaking), then not again for a while.
+- **Rain:** those outdoors go under the market's awning or onto the warung's bench, whichever is free and nearest; walking in the rain, a villager in a peci or kerudung holds a banana leaf over the head (a caping is a rain hat already). If every shelter is taken they carry on.
+- **The farmer:** villagers stop and turn to the farmer within about 3 m; walkers carry on after a few seconds. The panel shows what they are doing and a line that fits the moment: their activity, the time of day, rain, the season, and the farm (crops or padi ready, a nearly full lumbung, the mill at work, the sambal kitchen, hired workers), mixed with their old sayings. A villager walking past doesn't take the prompt from a building or plot beside the farmer; tap them to talk. While they're gone home they can't be talked to; quests can still be claimed from the journal.
+- **Finding the way:** villagers walk round anything solid, the player's buildings included, and plan again when something is put down in their way. With no way at all they wait, and move on only where the camera can't see it.
+- **Workers:** out of the hut at 05:45, to the plots, or in through the door of the mill, kitchen or barn; lunch 12:00–12:45 sitting down with a bowl; lowland field workers carry a basket to the barn at 10:00 and 15:00; back to their place in the hut at 17:30. Workers sent to a far region walk out along its road. Workers with no job rest in the hut.
+- The villagers of the other regions (Pak Made, Pak Wayan, Ci Mei) stay at their places and work there now and then.
+
 ## Walk-in buildings (v1.5)
 
 The barn, the mill, the sambal kitchen (once built) and the worker hut can be entered like the farmhouse. From the spot in front of the door, E (or the action button) still opens the building's panel at once; inside, it opens from anywhere in the room. Inside, the roof and the upper half of the walls fade so the camera keeps the farmer in view.

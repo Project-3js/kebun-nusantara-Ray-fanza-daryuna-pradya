@@ -44,7 +44,10 @@ The game is one cohesive application with strictly separated layers. React draws
 | `regions/regions.ts`, `config/worldMap.ts`, `world/walkable.ts` | Region unlocking, the physical layout (plateaus, passes, gates) and the walkable zones the player is kept inside. |
 | `exploration/exploration.ts` | One-time discoveries and timed forage patches. |
 | `workers/workers.ts` | Hiring, assignment, training, and `runWorkers`, which processes every due work round in time order. |
-| `world/npcs.ts` | Villagers and hired workers as characters that stand, walk routes, greet the player and play work animations. |
+| `world/npcs.ts` | Villagers and hired workers (v1.6): each follows a plan of steps (walk, wait, sit, lie, sweep, gear up, vanish, far region) made from their schedule; walks follow paths from the walking grid, re-planned when stuck or when the colliders change; chats between villagers, rain shelters, greeting the farmer, goats, and putting everyone where the hour has them after a load or a skip. |
+| `npc/navGrid.ts`, `npc/lowland.ts` | v1.6 walking grid: 0.5 m cells over the lowland, solid from the colliders grown by a body's radius (player buildings included), crops soft (villagers keep off, workers may cross), paths cheaper, wall-side cells dearer; A* with string pulling, exact last steps into snug spots; the ground layer is worked out once and rebuilds only mark colliders. The roads home. |
+| `npc/schedule.ts`, `npc/places.ts`, `npc/greetings.ts`, `npc/goats.ts`, `npc/bubble.ts` | v1.6 villagers' days as pure functions of the hour (and the workers' day), the spots they use (market, warung, mill, rounds, grazing, sweeping, shelters), what they say from the moment and the farm, Kang Asep's goats, the chat bubble. |
+| `world/warung.ts` | v1.6 Warung Mbok Ijah: model, villagers' colliders (table, bench, drum, poles) and the farmer's single block, seats; inside her spot's no-build circle. |
 | `structures/placement.ts` | Grid footprints with rotation and every placement rule (terrain, region, roads, fixed obstacles, other structures, runtime obstacles such as trees). Place, move and put away. |
 | `structures/placementPointer.ts` | v1.2: where a screen ray meets the terrain height function (march and bisect), the cell that centres a footprint on a point, whether a press grabs the preview, and the farmer's reach. `Game` anchors the preview at a tapped or dragged point. |
 | `livestock/animals.ts` | Animal houses: buying, feeding (ledger transaction), timestamped production, collection, upgrades. |
@@ -82,10 +85,11 @@ Each `requestAnimationFrame`:
 
 1. Compute `dt` (clamped to 0.1 s) and read the monotonic game clock.
 2. Consume one `InputFrame`.
-3. If playing: camera, movement or auto-walk, collisions, tap handling, focus, interaction (including one queued press), tutorial arrow.
-4. Every 0.25 s re-derive plot visuals from timestamps; every 0.5 s advance production and refill the order board from timestamps; animate sparkles, the mill wheel, kitchen steam and vegetation.
-5. Render.
-6. Every 0.125 s publish the HUD snapshot; run the periodic autosave if anything moved.
+3. Villagers and workers (also behind the title screen): plans follow the hour and the lowland's weather; their targets follow them, are hidden while they're gone home and count for a little less while they walk (v1.6).
+4. If playing: camera, movement or auto-walk, collisions, tap handling, focus, interaction (including one queued press), tutorial arrow.
+5. Every 0.25 s re-derive plot visuals from timestamps; every 0.5 s advance production and refill the order board from timestamps; animate sparkles, the mill wheel, kitchen steam and vegetation.
+6. Render.
+7. Every 0.125 s publish the HUD snapshot; run the periodic autosave if anything moved.
 
 ## Time and offline progression
 

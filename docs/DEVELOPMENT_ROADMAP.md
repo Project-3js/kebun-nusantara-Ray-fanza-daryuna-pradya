@@ -1,8 +1,35 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-04.
+Last updated: 2026-12-07.
 
-## Current: v1.5 — Walk-in buildings (branch `feature/v1.5-interiors`, on top of v1.4; not deployed)
+## Current: v1.6 — Villagers with a daily life (branch `feature/v1.6-npc-hidup`, on top of v1.5; not deployed)
+
+Agreed with the owner after v1.5, as the first of two updates (v1.7 will rework the sawah): the villagers stood still or walked one loop all day. Now they keep a daily schedule, chat, shelter from the rain and go home at night, with lines that fit the moment; workers walk to their jobs. The risk named up front: villagers stuck on buildings the player put down.
+
+### Implemented
+1. A walking grid built from the colliders (player buildings included), with A*, string pulling and exact last steps; re-planning when stuck or when buildings change; wait in sight, skip ahead only unseen.
+2. Schedules for the six lowland villagers (stall, warung, rounds, goats, sweeping, sacks, shopping, lunch, home), Warung Mbok Ijah, chats, rain shelters and banana leaves, goats, greetings from the moment and the farm, the activity in the villager panel.
+3. Workers' day: out to the plots or into their building through the door, lunch break, baskets to the barn, back to the hut.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Villagers move about with a daily schedule | Unit- and browser-tested, visually checked | `tests/unit/villagerDay.test.ts` (a whole day simulated: where everyone is in the morning, at lunch, at night); `e2e/villagers.spec.ts` on desktop and Pixel 7 landscape emulation; screenshots |
+| Nobody gets stuck, also with player buildings | Unit-tested | Full-day simulations with 45 random valid buildings (five layouts), the camera counting as seeing everything: every walk ends within 75 s (about 40 s in practice) and nobody skips ahead; a stall walled in on all sides: the villager waits in sight and moves on only unseen; nobody ever inside a wall, tree or stall; no shared seats |
+| Old saves load unchanged | Unit- and browser-tested | No schema change (`e2e/villagers.spec.ts` checks schema 9 with no villager data); the warung inside Mbok Ijah's no-build circle, other fixed spots inside facility no-build squares (`tests/unit/villagePlaces.test.ts`); scenery and placement unchanged |
+| Phones not slower | Measured | Against v1.5 at the same places and hour (Chromium, software rendering): −5 to +16 draw calls at Balanced (the +16, +11%, only by the market and warung where villagers gather at that hour), 0 to +8 at Low, triangles +0–2%; moving everyone 0.3–0.7 ms a frame; the grid built once at start (about 70 ms in Node), rebuilt in under 1 ms. Not on a real phone |
+| Chats, rain, greetings, workers walking | Unit- and browser-tested, visually checked | `tests/unit/villagerDay.test.ts` (rainy day), `e2e/villagers.spec.ts` (shower, talking, workers); screenshots |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox.
+- The villagers of the other regions (Pak Made, Pak Wayan, Ci Mei) have no schedule yet; they stay at their places.
+- The villages themselves aren't on the map: villagers walk home along the roads and leave the world out of sight.
+- Villagers walk through each other and the farmer (they keep a little apart while walking, but don't collide).
+- While a villager is gone home, their side quests can't be accepted (quests can still be claimed from the journal).
+
+## v1.5 — Walk-in buildings (done; branch `feature/v1.5-interiors`, not deployed)
 
 Agreed with the owner after v1.4: the barn, the mill, the sambal kitchen and the worker hut can be entered, furnished as in an Indonesian village, with contents that follow the game; the farmhouse gets a pawon and a ruang tamu. The owner's conditions: no bugs, old saves safe, phones not slower, the camera fine in small rooms.
 
@@ -24,7 +51,7 @@ Agreed with the owner after v1.4: the barn, the mill, the sambal kitchen and the
 
 ### Known limitations
 - Not tested on physical phones, Safari or Firefox.
-- Workers teleport to their spots when their job changes (as before), rather than walking there; they rest in the hut by day and night alike.
+- Workers teleport to their spots when their job changes (as before), rather than walking there; they rest in the hut by day and night alike. (Done in v1.6: workers walk.)
 - Furniture inside is decoration apart from what follows the state; only the bed (farmhouse) and the room as a whole (panel) can be used.
 
 ## v1.4 — Pictures, sawah, seasons, daily market prices (done; branch `feature/v1.4-sawah-musim`, not deployed)
