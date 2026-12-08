@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { rememberedLanguage } from '../i18n/i18n';
 import type { ItemKind } from '../config/items';
 import type { ToolId } from '../farming/farming';
 import type { InputDevice } from '../input/InputManager';
@@ -65,7 +66,13 @@ export interface ItemView {
 
 export interface SellRow {
   item: ItemView;
+  /** Today's price (v1.4), and the usual one it moves around. */
   price: number;
+  usual: number;
+  /** The day's most wanted item. */
+  hot: boolean;
+  /** A harvest in its season is plentiful (cheaper); out of season it is scarce (dearer). */
+  supply: 'plentiful' | 'scarce' | null;
   inBackpack: number;
   inWarehouse: number;
 }
@@ -74,6 +81,8 @@ export interface ShopRow {
   item: ItemView;
   price: number;
   owned: number;
+  /** The crop does best if planted now (v1.4); null for things that are not seeds. */
+  season: { inSeason: boolean; best: 'rainy' | 'dry' | null } | null;
 }
 
 export interface OrderView {
@@ -171,7 +180,7 @@ export type PanelView =
       warehouseUsed: number;
       warehouseCapacity: number;
     }
-  | { kind: 'market'; sell: SellRow[]; shop: ShopRow[] }
+  | { kind: 'market'; sell: SellRow[]; shop: ShopRow[]; hot: { item: ItemView; price: number } | null }
   | { kind: 'orders'; orders: OrderView[]; nextOrderInMs: number | null }
   | {
       kind: 'building';
@@ -223,6 +232,8 @@ export type PanelView =
       name: string;
       role: string;
       greeting: string;
+      /** What they are doing now, e.g. "Sweeping the yard" (v1.6). */
+      doing: string | null;
       opens?: 'market' | 'corn-mill';
       main: QuestView | null;
       offers: QuestView[];
@@ -251,6 +262,12 @@ export type PanelView =
       canStore: boolean;
     }
   | {
+      /** The Guide (v1.8): the farm's places, and everything there is to do. */
+      kind: 'guide';
+      places: Array<{ id: string; name: string; what: string; status: 'open' | 'locked' | 'unbuilt'; distance: number }>;
+      activities: Array<{ id: string; title: string; how: string; done: boolean | null }>;
+    }
+  | {
       kind: 'workers';
       used: number;
       max: number;
@@ -266,11 +283,24 @@ export interface SeedOption {
   color: string;
 }
 
+/**
+ * The current tutorial step and what its glowing ring points at: a button on the screen (by
+ * its data-tour name), a place in the farm (the game projects it onto the screen every frame,
+ * see `tutorialAnchor`), or nothing.
+ */
 export interface TutorialView {
+  id: string;
   title: string;
   body: string;
   step: number;
   total: number;
+  kind: 'info' | 'action';
+  target: { kind: 'hud'; key: string } | { kind: 'world' } | null;
+  /**
+   * The harvest step's way past the wait (v1.7): ripen the quick crop closest to ready (and how
+   * many seconds it still has), or pass the step when nothing quick is growing.
+   */
+  skip: { kind: 'ripen'; seconds: number } | { kind: 'step'; seconds: null } | null;
 }
 
 export interface PwaState {
@@ -310,13 +340,25 @@ export interface UiSnapshot {
   regionName: string;
   tracker: QuestView | null;
   journalBadge: number;
-  env: { time: string; period: 'morning' | 'afternoon' | 'evening' | 'night'; weather: 'sunny' | 'cloudy' | 'rain'; next: string | null };
+  env: {
+    time: string;
+    period: 'morning' | 'afternoon' | 'evening' | 'night';
+    weather: 'sunny' | 'cloudy' | 'rain';
+    next: string | null;
+    /** The season (v1.4): which, the day of it out of ten, and when the next one begins. */
+    season: { id: 'rainy' | 'dry'; day: number; days: number; next: string };
+  };
   /** `anchored`: the player has put the preview somewhere (tap, click or drag) instead of it following the farmer. */
   placing: { name: string; valid: boolean; reason: string; moving: boolean; anchored: boolean } | null;
   pwa: PwaState;
   stats: { fps: number; calls: number; triangles: number; scale: number } | null;
   /** The wake-up screen after sleeping. */
   wake: { time: string; lines: string[] } | null;
+  /**
+   * A tip (v1.8): what a place or thing is, the first time the farmer meets it, or what to do
+   * next. `placeId`: the Show button turns the camera there.
+   */
+  hint: { id: string; text: string; placeId: string | null; kind: 'first' | 'suggest' } | null;
   /** Set only while a chop swing is under way; cleared when it lands or stops. */
   chopSwing: ChopSwingView | null;
   /** Going to bed or getting up ('settling': controls inert) or asleep (night falls). */
@@ -356,17 +398,18 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   regionName: 'Tropical Lowland',
   tracker: null,
   journalBadge: 0,
-  env: { time: '06:00', period: 'morning', weather: 'sunny', next: null },
+  env: { time: '06:00', period: 'morning', weather: 'sunny', next: null, season: { id: 'rainy', day: 1, days: 10, next: '' } },
   placing: null,
   pwa: { offlineReady: false, updateReady: false, canInstall: false },
   stats: null,
   wake: null,
+  hint: null,
   chopSwing: null,
   sleeping: 'none',
   panel: null,
   tutorial: null,
   toasts: [],
-  settings: DEFAULT_SETTINGS,
+  settings: { ...DEFAULT_SETTINGS, language: rememberedLanguage() },
   saving: 'idle',
   autoWalking: false,
 };

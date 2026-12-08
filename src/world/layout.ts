@@ -1,6 +1,6 @@
 import { FIELD } from '../config/gameConfig';
 import { REGION_AREAS, distanceToSegment as segDistance } from '../config/worldMap';
-import { plotLayout as allPlots } from '../config/gameConfig';
+import { SAWAH_CENTRE, plotLayout as allPlots } from '../config/gameConfig';
 import { NPCS } from '../config/npcs';
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
 
@@ -24,7 +24,56 @@ export const HOUSE = { x: -13, z: -9, width: 5.6, depth: 4.6 } as const;
 export const WELL = { x: -7.2, z: -4.2 } as const;
 export const SEED_CRATE_POS = { x: -4.4, z: -2.3 } as const;
 export const COMPOST_BIN_POS = { x: 0.6, z: -2.4 } as const;
-export const POND = { x: 17, z: 15, radius: 6.5 } as const;
+/**
+ * The embung: a small farm pond that keeps water for the paddies. Until v1.3 a larger pond
+ * filled this spot; since v1.4 the paddy terraces take its north-west part. Everything here
+ * stays inside the old pond's no-build circle (centre 17, 15, radius 8), so no building a
+ * player placed before v1.4 can be in the way.
+ */
+export const POND = { x: 19.8, z: 18.4, radius: 3.0 } as const;
+
+/**
+ * The pond as it was until v1.3. Scenery is still scattered around this footprint, so every
+ * palm, bush and rock elsewhere grows exactly where it did before (buildings players placed
+ * were kept clear of them); plants that would now stand on the paddies are left out.
+ */
+export const POND_BEFORE_V14 = { x: 17, z: 15, radius: 6.5 } as const;
+
+/**
+ * The rice paddies (v1.4): two terraces of three paddies, stepping down towards the embung.
+ * Levels are ground heights; the north terrace is the higher one. The rectangle includes the
+ * outer dikes.
+ */
+export const SAWAH = (() => {
+  const step = FIELD.plotSize + FIELD.gap;
+  const halfW = step + FIELD.plotSize / 2 + 0.45;
+  const halfD = step / 2 + FIELD.plotSize / 2 + 0.45;
+  return {
+    minX: SAWAH_CENTRE.x - halfW,
+    maxX: SAWAH_CENTRE.x + halfW,
+    minZ: SAWAH_CENTRE.z - halfD,
+    maxZ: SAWAH_CENTRE.z + halfD,
+    /** Where the two terraces meet (the dike between the rows). */
+    splitZ: SAWAH_CENTRE.z,
+    upper: 0.48,
+    lower: 0.22,
+  } as const;
+})();
+
+/** Ground height of the paddy terraces at a point and how much it applies (0 outside, 1 on them). */
+export function sawahGround(x: number, z: number): { level: number; weight: number } {
+  const dx = Math.max(SAWAH.minX - x, 0, x - SAWAH.maxX);
+  const dz = Math.max(SAWAH.minZ - z, 0, z - SAWAH.maxZ);
+  const outside = Math.hypot(dx, dz);
+  // A short bank down to the surrounding ground.
+  const weight = outside <= 0 ? 1 : Math.max(0, 1 - outside / 0.9);
+  const t = Math.min(1, Math.max(0, (z - (SAWAH.splitZ - 0.2)) / 0.4));
+  return { level: SAWAH.upper + (SAWAH.lower - SAWAH.upper) * t, weight };
+}
+
+export function insideSawah(x: number, z: number, margin = 0): boolean {
+  return x > SAWAH.minX - margin && x < SAWAH.maxX + margin && z > SAWAH.minZ - margin && z < SAWAH.maxZ + margin;
+}
 export const GATE_SIGN = { x: -26, z: 18 } as const;
 
 /** Dirt path from the house steps to the field gate. */
@@ -91,12 +140,23 @@ export function nearFacility(x: number, z: number, margin = 0): boolean {
 
 /** Places that must stay clear of decorative vegetation: plots, paths, NPCs, discoveries. */
 export function isReserved(x: number, z: number, margin = 0): boolean {
+  return reserved(x, z, margin, allPlots());
+}
+
+/** Reserved ground as scenery saw it before v1.4 (without the paddies): see POND_BEFORE_V14. */
+export function isReservedForScenery(x: number, z: number, margin = 0): boolean {
+  return reserved(x, z, margin, SCENERY_PLOTS);
+}
+
+const SCENERY_PLOTS = allPlots().filter((s) => s.type !== 'paddy');
+
+function reserved(x: number, z: number, margin: number, plots: ReadonlyArray<{ x: number; z: number }>): boolean {
   if (insideFarmClearing(x, z, margin)) return true;
   for (const r of REGION_AREAS) {
     if (r.corridor && segDistance(x, z, r.corridor).d < r.corridor.halfWidth + 2 + margin) return true;
     if (r.id !== 'tropical-lowland' && Math.hypot(x - r.cx, z - r.cz) < 9 + margin) return true;
   }
-  for (const s of allPlots()) if (Math.hypot(x - s.x, z - s.z) < 2.6 + margin) return true;
+  for (const s of plots) if (Math.hypot(x - s.x, z - s.z) < 2.6 + margin) return true;
   for (const n of NPCS) {
     if (Math.hypot(x - n.home.x, z - n.home.z) < 2 + margin) return true;
     const route = n.route ?? [];

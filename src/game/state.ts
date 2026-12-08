@@ -1,4 +1,5 @@
 import type { RegionId } from '../config/crops';
+import { DEFAULT_LANGUAGE, type Language } from '../i18n/i18n';
 import { STARTING_COINS, WAREHOUSE_LEVELS } from '../config/economy';
 import { BACKPACK_CAPACITY, PLAYER, STARTER_KIT, plotLayout } from '../config/gameConfig';
 import { BUILDINGS, type ItemAmount } from '../config/production';
@@ -241,6 +242,14 @@ export interface GameSettings {
   muted: boolean;
   /** Shows frame rate, draw calls and resolution, for checking performance on a device. */
   showStats: boolean;
+  /** Interface language (v1.3); Bahasa Indonesia unless the player picks English. */
+  language: Language;
+  /** Names float over the farm's places (v1.8). */
+  placeLabels: boolean;
+  /** Tips: what a place is the first time there, and what to do next (v1.8). */
+  hints: boolean;
+  /** Tips already given once on this device (v1.8), so they aren't repeated. */
+  hintsSeen: string[];
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -251,4 +260,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   ambienceVolume: 0.8,
   muted: false,
   showStats: false,
+  language: DEFAULT_LANGUAGE,
+  placeLabels: true,
+  hints: true,
+  hintsSeen: [],
 };

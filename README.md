@@ -2,13 +2,13 @@
 
 A cozy, stylized low-poly 3D farming game set on an Indonesian tropical plantation. Built with React, Three.js and TypeScript on Vite, saving locally to IndexedDB, designed landscape-first for desktop and mobile browsers, and headed for Android and iOS packaging later.
 
-**Version 1.2.0 — improvements** on branch `feature/v1.2-improvements`, built on v1.1.0 “Nature Interaction & Daily Life” (branch `feature/v1.1-nature-interaction`) and the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
+**Version 1.8.0 — finding the way without the tutorial; faster crops** on branch `feature/v1.8-panduan`, built on v1.7.0 (the sawah reworked, branch `feature/v1.7-sawah`), v1.6.1 (fixes, branch `fix/v1.6.1-e2e`), v1.6.0 (villagers with a daily life, branch `feature/v1.6-npc-hidup`), v1.5.0 (walk-in buildings, branch `feature/v1.5-interiors`), v1.4.0 (sawah, seasons and market prices, branch `feature/v1.4-sawah-musim`), v1.3.0 (Bahasa Indonesia and the guided tutorial, branch `feature/v1.3-bahasa-tutorial`), v1.2.0 (improvements), v1.1.0 “Nature Interaction & Daily Life” and the v1.0 release (tag `v1.0`, Phases 1–5 complete). See [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) for exactly what is done, what is verified, and what is still outstanding.
 
 ## What you can do today
 
-Walk around the Tropical Lowland starting farm, till the twelve plots of the starting field, plant corn, chili or tomato, water them and add compost for bigger harvests, and harvest when they sparkle. Crops grow in real time, including while the game is closed.
+Walk around the Tropical Lowland starting farm, till the twelve plots of the starting field, plant corn, chili or tomato, plant rice seedlings in the six terraced paddies (sawah) by the embung, water them and add compost for bigger harvests, and harvest when they sparkle. Crops grow in real time, including while the game is closed: corn in a minute, the slowest tree (durian) in half an hour, and watering and compost each make a crop grow 15% faster.
 
-Around the field: store harvest in the **lumbung** (rice barn), sell it for coins at the **warung** market stall and buy seeds and compost there, fill requests from villagers on the **order board**, grind corn flour and chili powder at the **corn mill**, and build the **sambal kitchen** to make sambal tomat, saus tomat and marning jagung. Production keeps running while the game is closed and pauses safely when a building’s storage is full. The barn and both buildings can be upgraded with coins.
+Around the field: store harvest in the **lumbung** (rice barn), sell it for coins at the **warung** market stall and buy seeds and compost there, fill requests from villagers on the **order board**, hull gabah into beras and grind corn flour and chili powder at the **mill** (penggilingan), and build the **sambal kitchen** to make sambal tomat, saus tomat and marning jagung. Production keeps running while the game is closed and pauses safely when a building’s storage is full. The barn and both buildings can be upgraded with coins.
 
 Level up from 1 to 20 by farming, trading, producing and exploring; every level pays coins and unlocks new crops, workers or region gates. Open the **Highland Plantation** (tea, coffee, strawberries), the **Spice Garden** (ginger, turmeric, lemongrass, pepper, vanilla, cloves, nutmeg) and the **Fruit Orchard** (salak, rambutan, mangosteen, durian) through gates in the hills. Follow Pak Darto’s main quests, help villagers with side quests, pick up three small daily tasks, find eight hidden places (some hide rare seeds: Nanas Madu, Kopi Gayo, Jahe Merah) and forage wild patches that regrow. From level 3, hire field workers, production workers and a warehouse assistant who keep working while the game is closed.
 
@@ -16,13 +16,25 @@ Build on a 1 m grid from the hammer menu: a chicken coop, duck pen and goat shed
 
 The game is an installable, offline-first PWA: after one visit it starts with no connection, and new versions are offered with your farm saved first. Export a save file from Settings at any time; import one from the title screen.
 
-A seed crate by the field gate gives free corn seeds whenever you run low, and a compost bin turns spare harvest into fertilizer, so you can never get stuck. A ten-step interactive tutorial teaches the basics and can be skipped or replayed.
+A seed crate by the field gate gives free corn seeds whenever you run low, and a compost bin turns spare harvest into fertilizer, so you can never get stuck. A guided tutorial puts a glowing ring around each button and place a new player needs, with a short explanation next to it; it can be skipped or replayed. Skipped or not, the farm's places carry their names, each says what it is for the first time the farmer comes near (trees say how to chop them), tips suggest what to do next, and the Guide (? at the top) lists every place with a Show button and everything there is to do.
+
+The game speaks Bahasa Indonesia by default, and English with one tap (title screen or Settings).
 
 Nature and daily life (v1.1): hold to chop sengon, teak and pine trees with the axe for wood (old banyans are protected), clear alang-alang and wild scrub with the sickle for fiber, build a log bench, wooden fence or scarecrow from them, and walk into the farmhouse to sleep in its bed from 18:00 until 06:00 while the farm keeps working.
 
 Improvements (v1.2): the watering can holds 10 waterings and is filled at the well; torches and lanterns light their surroundings at night; the sun and moon cross the sky with the farm clock; the camera can look up at the sky; region gates and buildings carry name signs, and walking up to a gate shows what the region offers and what it takes to open; on phones, tap the ground to put a building there and drag it to adjust; trees, rocks and plants no longer float on slopes.
 
-Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera (drag up to look at the sky), scroll to zoom, E to act (hold E to chop), B for the backpack, J for the journal, R to rotate while building, 1–7 for tools (press 3 again to cycle seeds; 6 is the axe, 7 the sickle), Escape to pause. Click or tap a plot to walk to it. While building, click the ground to put the preview there and drag it to slide it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button (press and hold it to chop); while building, tap the ground and drag the preview.
+Sawah, seasons and the market (v1.4): every item has its own picture; rice grows in flooded paddies, ducks in the paddies add gabah, and the mill turns gabah into beras; ten game days of rainy season alternate with ten of dry season, with more or less rain and crops that do best in one or the other, as the Indonesian planting calendar goes; and market prices move every day around the usual price: cheaper when a crop is in season, dearer when it is scarce, with one item a day that buyers want more of, so the barn is worth filling.
+
+Walk-in buildings (v1.5): the barn, the mill, the sambal kitchen and the worker hut can be entered like the farmhouse, furnished as in a village: the barn's sacks, corn and baskets follow what is stored, the mill's huller shakes and rumbles while it works, steam rises from the kitchen's wajan, workers with no job rest on the hut's bale-bale, and the farmhouse has a pawon, a ruang tamu and a calendar showing the season.
+
+Villagers with a daily life (v1.6): the lowland villagers walk in from the village in the morning and home in the evening; Bu Sari keeps her stall, Mbok Ijah cooks at her new warung where three of them have lunch, Pak Darto walks round the farm, Kang Asep herds his goats, Bu Ratna sweeps the yard and goes shopping, Pak Budi carries flour to the market. They chat when they meet, shelter from the rain (under a banana leaf on the way), say things that fit the moment and the farm, and find their way round anything built. Hired workers walk to their jobs and back to the hut.
+
+The sawah reworked (v1.7): the paddies' water makes sense. In the rainy season they are rain-fed (sawah tadah hujan) and the overflow runs through notches from paddy to paddy, down the stone-faced step and out through a bamboo chute into the embung; in the dry season nothing comes by itself, so a small diesel pump on the embung's bank lifts the water kept there to the upper terrace (the embung runs lower then), and the watering can is no use on a paddy. Flocks of bondol come down on ripening rice in daylight; walk up to them or pull the tali kaleng (ropes of rattling cans across the paddies) before they eat some of the grain (at most twice per paddy, never the last sack). A new look: narrow earthen dikes, swaying rice, a saung over the embung, a scarecrow, egrets and lotus. The farmer can no longer walk into the embung. The tutorial's harvest step can skip the wait. Villagers no longer walk into the farmer or stare at him for as long as he stands there, and workers come out of the hut one after another.
+
+Finding the way (v1.8): names float over the house, lumbung, market, mill and every other place near the farmer; the first time near a place, a tree, a villager or the bed, a short tip says what it is and how to use it; when the player seems unsure, a tip suggests what to do next, with a Show button that turns the camera there; the Guide (?) lists every place and what there is to do, ticked as it is done; skipping the tutorial asks whether to keep the tips. Crops grow faster (short ones in about half the time, long ones in about a third), and watering and compost each make them grow 15% faster. The morning card says "Tap anywhere to start the day" (or Enter on a keyboard), with a bar running down to when the farmer gets up.
+
+Controls on desktop: W A S D to walk, Shift to run, drag to turn the camera (drag up to look at the sky), scroll to zoom, E to act (hold E to chop; Enter, Space or E also start the day on the morning card), B for the backpack, J for the journal, R to rotate while building, 1–7 for tools (press 3 again to cycle seeds; 6 is the axe, 7 the sickle), Escape to pause. Click or tap a plot to walk to it. While building, click the ground to put the preview there and drag it to slide it. On phones: drag on the left side to walk, swipe elsewhere to look, pinch to zoom, tap the round action button (press and hold it to chop); while building, tap the ground and drag the preview.
 
 ## Requirements
 
@@ -81,10 +93,13 @@ pwa/sw-template.js              Service worker; the build fills in the file list
   player/       Farmer model and controller
   camera/       Hybrid follow/orbit camera
   world/        Terrain, regions, gates, structures, vegetation, villagers, colliders, walkable zones
-  rendering/    WebGL renderer, quality profiles, geometry helpers
+  npc/          Villagers' walking grid, schedules, places, greetings, goats
+  rendering/    WebGL renderer, quality profiles, geometry helpers, place labels over the view (v1.8)
   assets/       Shared geometry/material cache
   persistence/  IndexedDB save manager, schema validation, migrations
   tutorial/     Tutorial steps and state machine
+  guide/        The farm's places, first-time tips, suggestions and the Guide's list (v1.8)
+  i18n/         Bahasa Indonesia and English (English text is the key; id.ts holds the translations)
 tests/unit, tests/integration   Vitest suites
 e2e/                            Playwright suites (desktop and phone landscape)
 docs/                           Architecture, design, roadmap, decisions, testing, credits

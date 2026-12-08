@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { REGION_AREAS, distanceToSegment, type RegionArea } from '../config/worldMap';
 import { smoothstep } from '../core/math';
 import { createRng } from '../core/rng';
-import { FACILITY_SITES, FENCE, POND, distanceToPath } from './layout';
+import { FACILITY_SITES, FENCE, POND, distanceToPath, insideSawah, sawahGround } from './layout';
 
 export const TERRAIN_SIZE = 340;
 const OUTER = REGION_AREAS.filter((r) => r.id !== 'tropical-lowland');
@@ -52,7 +52,18 @@ export function terrainHeight(x: number, z: number): number {
   h += smoothstep(140, 168, radius) * 16;
   const pondDist = Math.hypot(x - POND.x, z - POND.z);
   h -= (1 - smoothstep(POND.radius - 3, POND.radius + 1.5, pondDist)) * 1.5;
+  // The paddy terraces (v1.4) are raised and level, stepping down towards the embung.
+  const sawah = sawahGround(x, z);
+  if (sawah.weight > 0) h += (sawah.level - h) * sawah.weight;
   return h;
+}
+
+/**
+ * The terrain mesh sits a little lower under the paddies: its triangles are a few metres
+ * across, so the terraces' own earth blocks (world/sawah.ts) draw the crisp steps on top.
+ */
+function meshHeight(x: number, z: number): number {
+  return terrainHeight(x, z) - (insideSawah(x, z, -0.1) ? 0.4 : 0);
 }
 
 /** Which outer region (if any) dominates a point, for colouring. */
@@ -86,7 +97,7 @@ export function buildTerrain(): THREE.Mesh {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) + (rng() - 0.5) * 0.8;
     const z = pos.getZ(i) + (rng() - 0.5) * 0.8;
-    pos.setXYZ(i, x, terrainHeight(x, z), z);
+    pos.setXYZ(i, x, meshHeight(x, z), z);
   }
   const geo = plane.toNonIndexed();
   plane.dispose();

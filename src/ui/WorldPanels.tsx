@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 import type { PanelView, QuestView } from '../app/uiStore';
 import { formatDuration } from '../farming/growth';
+import { useT } from './useT';
 
 function Progress({ q }: { q: QuestView }): ReactElement {
+  const t = useT();
   return (
-    <div className="qprogress" aria-label={`${q.current} of ${q.target}`}>
+    <div className="qprogress" aria-label={t('{current} of {target}', { current: q.current, target: q.target })}>
       <span className="qprogress__text">
         {q.objective} <strong>{q.current}/{q.target}</strong>
       </span>
@@ -23,6 +25,7 @@ function Progress({ q }: { q: QuestView }): ReactElement {
  */
 function ClaimControl({ q, onClaim }: { q: QuestView; onClaim: () => void }): ReactElement {
   const sent = useRef(false);
+  const t = useT();
   // A new state for this quest (claimed, or no longer claimable) re-arms the button.
   useEffect(() => {
     sent.current = false;
@@ -30,33 +33,34 @@ function ClaimControl({ q, onClaim }: { q: QuestView; onClaim: () => void }): Re
   if (q.claimed) {
     return (
       <span className="claimed-badge" role="status">
-        ✓ Claimed
+        ✓ {t('Claimed')}
       </span>
     );
   }
   if (!q.claimable) {
     return (
-      <button className="btn btn--small btn--locked" disabled aria-label={`Claim ${q.title}: not finished yet, ${q.current} of ${q.target}`} title="Finish the task to claim">
-        Claim
+      <button className="btn btn--small btn--locked" disabled aria-label={t('Claim {title}: not finished yet, {current} of {target}', { title: q.title, current: q.current, target: q.target })} title={t('Finish the task to claim')}>
+        {t('Claim')}
       </button>
     );
   }
   return (
     <button
       className="btn btn--primary btn--small"
-      aria-label={`Claim ${q.title}`}
+      aria-label={t('Claim {title}', { title: q.title })}
       onClick={() => {
         if (sent.current) return;
         sent.current = true;
         onClaim();
       }}
     >
-      Claim
+      {t('Claim')}
     </button>
   );
 }
 
 function QuestCard({ q, onClaim, extra }: { q: QuestView; onClaim?: () => void; extra?: ReactElement }): ReactElement {
+  const t = useT();
   return (
     <article className={`quest${q.claimable ? ' is-ready' : ''}${q.claimed ? ' is-claimed' : ''}`} aria-label={q.title}>
       <div className="quest__head">
@@ -66,7 +70,7 @@ function QuestCard({ q, onClaim, extra }: { q: QuestView; onClaim?: () => void; 
       <p className="quest__desc">{q.description}</p>
       <Progress q={q} />
       <div className="quest__foot">
-        <span className="quest__reward">Reward: {q.reward}</span>
+        <span className="quest__reward">{t('Reward: {reward}', { reward: q.reward })}</span>
         {onClaim || q.claimed ? <ClaimControl q={q} onClaim={onClaim ?? (() => undefined)} /> : null}
       </div>
       {extra}
@@ -76,16 +80,17 @@ function QuestCard({ q, onClaim, extra }: { q: QuestView; onClaim?: () => void; 
 
 export function JournalPanel({ view }: { view: Extract<PanelView, { kind: 'journal' }> }): ReactElement {
   const { commands } = useGame();
+  const t = useT();
   const [tab, setTab] = useState<'main' | 'side' | 'daily' | 'places'>('main');
   const tabs: Array<[typeof tab, string]> = [
-    ['main', 'Main'],
-    ['side', `Side (${view.side.length})`],
-    ['daily', 'Daily'],
-    ['places', 'Places'],
+    ['main', t('Main')],
+    ['side', t('Side ({n})', { n: view.side.length })],
+    ['daily', t('Daily')],
+    ['places', t('Places')],
   ];
   return (
     <div className="journal">
-      <div className="segmented segmented--four" role="tablist" aria-label="Journal">
+      <div className="segmented segmented--four" role="tablist" aria-label={t('Journal')}>
         {tabs.map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
             {label}
@@ -94,17 +99,17 @@ export function JournalPanel({ view }: { view: Extract<PanelView, { kind: 'journ
       </div>
       {tab === 'main' && (
         <div className="stack">
-          {view.main ? <QuestCard q={view.main} onClaim={() => commands.claimMainQuest(view.main!.id)} /> : <p className="hint">{view.mainFinished ? 'You’ve finished every main quest for now. Well done!' : 'No main quest.'}</p>}
+          {view.main ? <QuestCard q={view.main} onClaim={() => commands.claimMainQuest(view.main!.id)} /> : <p className="hint">{view.mainFinished ? t('You’ve finished every main quest for now. Well done!') : t('No main quest.')}</p>}
           {view.nextUnlock && (
             <p className="unlock-note">
-              Level {view.nextUnlock.level} unlocks {view.nextUnlock.items.join(', ')}.
+              {t('Level {level} unlocks {items}.', { level: view.nextUnlock.level, items: view.nextUnlock.items.join(', ') })}
             </p>
           )}
         </div>
       )}
       {tab === 'side' && (
         <div className="stack">
-          {view.side.length === 0 && <p className="hint">No side quests yet. Villagers marked on the map have jobs for you; talk to them.</p>}
+          {view.side.length === 0 && <p className="hint">{t('No side quests yet. Villagers marked on the map have jobs for you; talk to them.')}</p>}
           {view.side.map((q) => (
             <QuestCard
               key={q.id}
@@ -112,7 +117,7 @@ export function JournalPanel({ view }: { view: Extract<PanelView, { kind: 'journ
               onClaim={() => commands.claimSideQuest(q.id)}
               extra={
                 <button className="link-button" onClick={() => commands.abandonSideQuest(q.id)}>
-                  Drop this quest
+                  {t('Drop this quest')}
                 </button>
               }
             />
@@ -124,7 +129,7 @@ export function JournalPanel({ view }: { view: Extract<PanelView, { kind: 'journ
           {view.daily.map((q) => (
             <QuestCard key={q.id} q={q} onClaim={() => commands.claimDailyQuest(q.id)} />
           ))}
-          <p className="hint">New tasks in {formatDuration(view.dailyResetInMs)}. Skipping a day costs nothing.</p>
+          <p className="hint">{t('New tasks in {time}. Skipping a day costs nothing.', { time: formatDuration(view.dailyResetInMs) })}</p>
         </div>
       )}
       {tab === 'places' && (
@@ -144,37 +149,42 @@ export function JournalPanel({ view }: { view: Extract<PanelView, { kind: 'journ
 
 export function GatePanel({ view }: { view: Extract<PanelView, { kind: 'gate' }> }): ReactElement {
   const { commands } = useGame();
+  const t = useT();
   return (
     <div className="gate">
       <p>{view.description}</p>
       {view.unlocked ? (
-        <p className="unlock-note">The gate is open. Walk on through.</p>
+        <p className="unlock-note">{t('The gate is open. Walk on through.')}</p>
       ) : (
         <>
-          <ul className="reqs" aria-label="Requirements">
-            <li className={view.levelMet ? 'is-met' : ''}>Level {view.level}</li>
-            <li className={view.coinsMet ? 'is-met' : ''}>{view.coins.toLocaleString('en-US')} coins</li>
+          <ul className="reqs" aria-label={t('Requirements')}>
+            <li className={view.levelMet ? 'is-met' : ''}>{t('Level {level}', { level: view.level })}</li>
+            <li className={view.coinsMet ? 'is-met' : ''}>{t('{n} coins', { n: view.coins.toLocaleString('en-US') })}</li>
           </ul>
           <button className="btn btn--primary" disabled={!view.levelMet || !view.coinsMet} onClick={() => commands.unlockRegion(view.regionId)}>
-            Open the gate
+            {t('Open the gate')}
           </button>
         </>
       )}
-      <p className="hint">Grows here: {view.crops.join(', ')}.</p>
-      {view.resources.length > 0 && <p className="hint">To gather: {view.resources.join(', ')}.</p>}
+      <p className="hint">{t('Grows here: {crops}.', { crops: view.crops.join(', ') })}</p>
+      {view.resources.length > 0 && <p className="hint">{t('To gather: {resources}.', { resources: view.resources.join(', ') })}</p>}
     </div>
   );
 }
 
 export function NpcPanel({ view }: { view: Extract<PanelView, { kind: 'npc' }> }): ReactElement {
   const { commands } = useGame();
+  const t = useT();
   return (
     <div className="npc">
-      <p className="npc__role">{view.role}</p>
+      <p className="npc__role">
+        {view.role}
+        {view.doing && <span className="npc__doing"> · {view.doing}</span>}
+      </p>
       <blockquote className="npc__line">“{view.greeting}”</blockquote>
       {view.opens && (
         <button className="btn btn--secondary btn--small" onClick={() => commands.openPanel(view.opens!)}>
-          {view.opens === 'market' ? 'Trade at the market' : 'Use the corn mill'}
+          {view.opens === 'market' ? t('Trade at the market') : t('Use the mill')}
         </button>
       )}
       {view.main && <QuestCard q={view.main} onClaim={() => commands.claimMainQuest(view.main!.id)} />}
@@ -182,46 +192,47 @@ export function NpcPanel({ view }: { view: Extract<PanelView, { kind: 'npc' }> }
         <QuestCard key={q.id} q={q} onClaim={() => commands.claimSideQuest(q.id)} />
       ))}
       {view.offers.map((q) => (
-        <article key={q.id} className="quest quest--offer" aria-label={`Offer: ${q.title}`}>
+        <article key={q.id} className="quest quest--offer" aria-label={t('Offer: {title}', { title: q.title })}>
           <div className="quest__head">
             <h3>{q.title}</h3>
           </div>
           <p className="quest__desc">{q.description}</p>
           <div className="quest__foot">
-            <span className="quest__reward">Reward: {q.reward}</span>
+            <span className="quest__reward">{t('Reward: {reward}', { reward: q.reward })}</span>
             <button className="btn btn--primary btn--small" onClick={() => commands.acceptSideQuest(q.id)}>
-              Accept
+              {t('Accept')}
             </button>
           </div>
         </article>
       ))}
-      {!view.main && view.active.length === 0 && view.offers.length === 0 && !view.opens && <p className="hint">Nothing to ask of you today.</p>}
+      {!view.main && view.active.length === 0 && view.offers.length === 0 && !view.opens && <p className="hint">{t('Nothing to ask of you today.')}</p>}
     </div>
   );
 }
 
 export function WorkersPanel({ view }: { view: Extract<PanelView, { kind: 'workers' }> }): ReactElement {
   const { commands } = useGame();
+  const t = useT();
   return (
     <div className="workers">
       <p className="fsection__aside">
-        {view.max === 0 ? 'Hiring opens at level 3.' : `${view.used} of ${view.max} places filled.`}
-        {view.nextSlotLevel ? ` Another place opens at level ${view.nextSlotLevel}.` : ''}
+        {view.max === 0 ? t('Hiring opens at level 3.') : t('{used} of {max} places filled.', { used: view.used, max: view.max })}
+        {view.nextSlotLevel ? ` ${t('Another place opens at level {level}.', { level: view.nextSlotLevel })}` : ''}
       </p>
       {view.workers.map((w) => (
         <article key={w.id} className="worker" aria-label={w.name}>
           <div className="quest__head">
             <h3>{w.name}</h3>
             <span className="quest__giver">
-              {w.kindTitle}, level {w.level}
+              {t('{kind}, level {level}', { kind: w.kindTitle, level: w.level })}
             </span>
           </div>
           <p className="worker__status">{w.status}</p>
           <div className="worker__controls">
             <label>
-              <span>Job</span>
-              <select value={w.assignment ?? ''} onChange={(e) => commands.assignWorker(w.id, e.target.value || null)} aria-label={`Job for ${w.name}`}>
-                <option value="">Rest at the hut</option>
+              <span>{t('Job')}</span>
+              <select value={w.assignment ?? ''} onChange={(e) => commands.assignWorker(w.id, e.target.value || null)} aria-label={t('Job for {name}', { name: w.name })}>
+                <option value="">{t('Rest at the hut')}</option>
                 {w.assignmentOptions.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -232,14 +243,14 @@ export function WorkersPanel({ view }: { view: Extract<PanelView, { kind: 'worke
             {w.kind === 'field' && (
               <label className="toggle">
                 <input type="checkbox" checked={w.replant} onChange={(e) => commands.setWorkerOptions(w.id, { replant: e.target.checked })} />
-                <span>Replant with barn seeds</span>
+                <span>{t('Replant with barn seeds')}</span>
               </label>
             )}
             {w.kind === 'production' && w.assignment && (
               <label>
-                <span>Keep making</span>
-                <select value={w.recipeId ?? ''} onChange={(e) => commands.setWorkerOptions(w.id, { recipeId: e.target.value || null })} aria-label={`Recipe for ${w.name}`}>
-                  <option value="">Nothing (collect only)</option>
+                <span>{t('Keep making')}</span>
+                <select value={w.recipeId ?? ''} onChange={(e) => commands.setWorkerOptions(w.id, { recipeId: e.target.value || null })} aria-label={t('Recipe for {name}', { name: w.name })}>
+                  <option value="">{t('Nothing (collect only)')}</option>
                   {w.recipeOptions.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -250,11 +261,11 @@ export function WorkersPanel({ view }: { view: Extract<PanelView, { kind: 'worke
             )}
             {w.kind === 'warehouse' && (
               <label>
-                <span>Keep at least</span>
-                <select value={w.keep} onChange={(e) => commands.setWorkerOptions(w.id, { keep: Number(e.target.value) })} aria-label={`Amount ${w.name} keeps`}>
+                <span>{t('Keep at least')}</span>
+                <select value={w.keep} onChange={(e) => commands.setWorkerOptions(w.id, { keep: Number(e.target.value) })} aria-label={t('Amount {name} keeps', { name: w.name })}>
                   {w.keepOptions.map((k) => (
                     <option key={k} value={k}>
-                      {k} of each
+                      {t('{n} of each', { n: k })}
                     </option>
                   ))}
                 </select>
@@ -263,14 +274,14 @@ export function WorkersPanel({ view }: { view: Extract<PanelView, { kind: 'worke
           </div>
           <div className="upgrade">
             <span className="hint">
-              Works every {w.roundSec}s, {w.capacity} tasks a round
+              {t('Works every {sec}s, {n} tasks a round', { sec: w.roundSec, n: w.capacity })}
             </span>
             {w.upgradeCost !== null ? (
               <button className="btn btn--secondary btn--small" onClick={() => commands.upgradeWorker(w.id)}>
-                Train for {w.upgradeCost} coins
+                {t('Train for {n} coins', { n: w.upgradeCost })}
               </button>
             ) : (
-              <span className="hint">Master</span>
+              <span className="hint">{t('Master')}</span>
             )}
           </div>
         </article>
@@ -278,7 +289,7 @@ export function WorkersPanel({ view }: { view: Extract<PanelView, { kind: 'worke
       {view.max > 0 && view.used < view.max && (
         <section className="fsection">
           <div className="fsection__head">
-            <h3>Hire</h3>
+            <h3>{t('Hire')}</h3>
           </div>
           <ul className="rows">
             {view.hireOptions.map((h) => (
@@ -288,8 +299,8 @@ export function WorkersPanel({ view }: { view: Extract<PanelView, { kind: 'worke
                   <span className="row__local">{h.description}</span>
                 </span>
                 <span className="row__actions">
-                  <button className="chip-button chip-button--strong" disabled={!h.canHire} onClick={() => commands.hireWorker(h.kind)} aria-label={`Hire a ${h.title.toLowerCase()}`}>
-                    Hire {h.cost}
+                  <button className="chip-button chip-button--strong" disabled={!h.canHire} onClick={() => commands.hireWorker(h.kind)} aria-label={t('Hire a {kind}', { kind: h.title.toLowerCase() })}>
+                    {t('Hire {cost}', { cost: h.cost })}
                   </button>
                 </span>
               </li>
@@ -297,7 +308,7 @@ export function WorkersPanel({ view }: { view: Extract<PanelView, { kind: 'worke
           </ul>
         </section>
       )}
-      <p className="hint">Workers are paid once when hired. They use only what is in the barn, never your backpack, and pause when the barn is full.</p>
+      <p className="hint">{t('Workers are paid once when hired. They use only what is in the barn, never your backpack, and pause when the barn is full.')}</p>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { plantedInSeason } from '../src/environment/environment';
 import { advanceGameTime, enableDiagnostics, moveToDryWeather, openMenuOnLowQuality, startNewGame, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop-only flow');
@@ -39,28 +40,32 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   await expect(prompt).toContainText('Till soil');
   await page.keyboard.press('KeyE');
   await expect(prompt).toContainText('Plant corn');
+  // Corn planted in the dry season gives one more (v1.4), so what the harvest gives depends
+  // on the season on the farm clock when it is planted.
+  const plantedAt = await page.evaluate(() => (window as unknown as { __kebunDebug: { now(): number } }).__kebunDebug.now());
   await page.keyboard.press('KeyE');
+  const corn = 3 + (plantedInSeason('corn', plantedAt) ? 1 : 0);
   await expect(prompt).toContainText('Water');
   await page.keyboard.press('KeyE');
   await expect(prompt).toContainText('Add compost');
   await expect(page.getByLabel('Plot details')).toContainText('Watered');
   await expect(page.getByRole('button', { name: 'Seeds: Corn' })).toContainText('5');
 
-  // Corn needs 90 seconds. Move the farm’s time two minutes ahead through the game’s own
+  // Corn needs a minute (v1.8). Move the farm’s time two minutes ahead through the game’s own
   // time advancement (the routine sleeping uses), as if the player had waited.
   await advanceGameTime(page, 120_000);
   await expect(prompt).toContainText('Harvest corn');
   await page.keyboard.press('KeyE');
-  await expect(page.locator('.toast')).toContainText('Good harvest! +3 corn, +1 seed');
+  await expect(page.locator('.toast')).toContainText(`Good harvest! +${corn} corn, +1 seed`);
   await expect(prompt).toContainText('Plant corn');
 
   await page.keyboard.press('KeyB');
   const backpack = page.getByRole('complementary', { name: 'Backpack' });
-  await expect(backpack.locator('.item', { hasText: /^Corn\s*3$/ })).toBeVisible();
+  await expect(backpack.locator('.item', { hasText: new RegExp(`^Corn\\s*${corn}$`) })).toBeVisible();
   await expect(backpack.locator('.item', { hasText: 'Corn seeds' })).toContainText('6');
 
   // Confirm the harvest reached IndexedDB before reloading.
-  await expect.poll(() => page.evaluate(readSavedCorn)).toBe(3);
+  await expect.poll(() => page.evaluate(readSavedCorn)).toBe(corn);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -68,7 +73,7 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   // exercised above); this checks the harvest survived the reload.
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
   await page.getByRole('button', { name: /^Backpack/ }).click();
-  await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: /^Corn\s*3$/ })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: new RegExp(`^Corn\\s*${corn}$`) })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -76,8 +81,11 @@ test('movement, camera and tutorial: WASD walking and mouse-drag looking advance
   const errors = watchErrors(page);
   await startNewGame(page);
   const tutorial = page.getByLabel('Tutorial');
-  await expect(tutorial).toContainText('Take a walk');
+  await expect(tutorial).toContainText('Welcome to Kebun Nusantara!');
+  // Walking before pressing Start is remembered: Start then goes straight to the camera step.
   await page.keyboard.down('KeyS');
+  await page.waitForTimeout(1500);
+  await tutorial.getByRole('button', { name: 'Start' }).click();
   await expect(tutorial).toContainText('Look around', { timeout: 40_000 });
   await page.keyboard.up('KeyS');
 
@@ -86,10 +94,14 @@ test('movement, camera and tutorial: WASD walking and mouse-drag looking advance
   await page.mouse.down();
   await page.mouse.move(940, 300, { steps: 12 });
   await page.mouse.up();
-  await expect(tutorial).toContainText('Prepare the soil', { timeout: 40_000 });
+  await expect(tutorial).toContainText('Till the soil', { timeout: 40_000 });
 
+  // v1.8: skipping asks whether tips should still show the way.
   await page.getByRole('button', { name: 'Skip tutorial' }).click();
+  await expect(tutorial).toContainText('Skip the tutorial?');
+  await page.getByRole('button', { name: 'Skip, keep tips' }).click();
   await expect(tutorial).toHaveCount(0);
+  await expect(page.locator('.toast').filter({ hasText: 'Tips will show the way' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

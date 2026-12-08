@@ -130,6 +130,24 @@ export const JournalIcon = (p: IconProps): ReactElement => (
   </Svg>
 );
 
+/** The Guide (v1.8): a question mark in a circle. */
+export const GuideIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6" />
+    <path d="M12 16.9v.1" />
+  </Svg>
+);
+
+/** A tip (v1.8): a small lamp. */
+export const TipIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M9 17.5h6" />
+    <path d="M10 20.5h4" />
+    <path d="M12 3.5a5.5 5.5 0 0 0-3.3 9.9c.6.5 1 1.2 1 2v.1h4.6v-.1c0-.8.4-1.5 1-2A5.5 5.5 0 0 0 12 3.5z" />
+  </Svg>
+);
+
 export const HammerIcon = (p: IconProps): ReactElement => (
   <Svg {...p}>
     <path d="M14.5 6.5l3 3-9.5 9.5a2.1 2.1 0 0 1-3-3z" />
@@ -160,6 +178,24 @@ export const RainIcon = (p: IconProps): ReactElement => (
   <Svg {...p}>
     <path d="M7 15h10a3.6 3.6 0 0 0 .5-7.2 5.4 5.4 0 0 0-10.3 1.4A3 3 0 0 0 7 15z" />
     <path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5" />
+  </Svg>
+);
+
+/** The rainy season (v1.4): an umbrella in the rain. */
+export const RainySeasonIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M3.5 12a8.5 8.5 0 0 1 17 0z" />
+    <path d="M12 12v6.5a2 2 0 0 1-4 0" />
+    <path d="M6 3.5l-.8 1.8M18.8 3.5l-.8 1.8" />
+  </Svg>
+);
+
+/** The dry season (v1.4): a low sun over cracked ground. */
+export const DrySeasonIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M7.5 13a4.5 4.5 0 0 1 9 0" />
+    <path d="M12 4.5v2M5 7.5l1.4 1.4M19 7.5l-1.4 1.4" />
+    <path d="M3 16.5h18M7 16.5l1.5 2.5-1 2M14 16.5l-1 2 1.8 2.5" />
   </Svg>
 );
 

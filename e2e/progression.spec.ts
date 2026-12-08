@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { STAND, continueFromPreparedSave, readSaved, readSavedJson, watchErrors } from './helpers';
+import { STAND, calmWeather, continueFromPreparedSave, enableDiagnostics, readSaved, readSavedJson, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop progression flows');
 
@@ -109,7 +109,11 @@ test('workers: hire, assign, and they harvest while the game is closed', async (
 
 test('villager side quest: accept from Mbok Ijah and hand over the tomatoes once', async ({ page }) => {
   const errors = watchErrors(page);
-  await continueFromPreparedSave(page, { ...STAND.mbokIjah, coins: 60, items: [{ itemId: 'tomato', quantity: 8 }] });
+  // v1.6: Mbok Ijah keeps her warung from early morning until the evening; on a dry morning
+  // nobody is sheltering on her bench in front of the farmer.
+  await enableDiagnostics(page);
+  await continueFromPreparedSave(page, { ...STAND.mbokIjah, coins: 60, items: [{ itemId: 'tomato', quantity: 8 }], hour: 9 });
+  await calmWeather(page);
   await expect(page.locator('.prompt')).toContainText('Talk to Mbok Ijah');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Mbok Ijah' });
