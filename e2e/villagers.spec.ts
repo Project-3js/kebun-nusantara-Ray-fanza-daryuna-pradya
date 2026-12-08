@@ -84,7 +84,10 @@ test('a shower sends those outdoors under the awning or onto the bench; Bu Sari 
 });
 
 test('workers leave the hut for work in the morning and come back to rest in the evening', async ({ page }) => {
-  test.setTimeout(200_000);
+  // Long: the walk from the hut to the mill (about 25 m) runs in play time, which on a slow
+  // machine runs behind the clock (a frame counts for 0.1 s at most); on a CI runner it took
+  // over a minute (v1.8).
+  test.setTimeout(360_000);
   const errors = watchErrors(page);
   const now = Date.now();
   const worker = (id: string, kind: string, assignment: string | null) => ({ id, kind, name: id, level: 1, assignment, replant: false, recipeId: null, keep: 10, lastRoundAt: now, rounds: 0 });
@@ -97,7 +100,7 @@ test('workers leave the hut for work in the morning and come back to rest in the
   // Morning: up and out of the hut's door, walking on the farm (no longer "in" the hut)...
   await expect.poll(async () => { const w = await npc(page, 'worker:w1'); return !w.lying && w.inside === null; }, { timeout: 40_000, intervals: [500] }).toBe(true);
   // ...and in through the mill's and the barn's doors.
-  await expect.poll(async () => (await npc(page, 'worker:w1')).inside, { timeout: 60_000, intervals: [1000] }).toBe('corn-mill');
+  await expect.poll(async () => (await npc(page, 'worker:w1')).inside, { timeout: 150_000, intervals: [1000] }).toBe('corn-mill');
   await expect.poll(async () => (await npc(page, 'worker:w2')).inside, { timeout: 30_000, intervals: [1000] }).toBe('barn');
   // Evening: back on their place in the hut.
   await skipTo(page, 19);

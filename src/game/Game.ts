@@ -1539,6 +1539,8 @@ export class Game implements GameCommands {
         this.lastSuggestAt = -Infinity;
         this.hintClosedAt = -Infinity;
       },
+      /** The weather play started with, and the time it was worked out for (the farm's, not the device's). */
+      startWeather: () => this.startEnv,
       /** The morning card alone, for looking at it (no night passes). */
       wakeCard: (lines: string[] = []) => this.store.patch({ wake: { time: '06:00', lines } }),
       /** The walk-in buildings (v1.5): whether each is open (roof faded) and its furniture drawn. */
@@ -1867,6 +1869,9 @@ export class Game implements GameCommands {
   private envRaining = false;
   /** Whether it rains on the lowland farm, where the villagers are (v1.6). */
   private lowlandRain = false;
+  /** The time the light and weather were last worked out for, and what play started with (diagnostics). */
+  private envAt = 0;
+  private startEnv: { rain: boolean; at: number } | null = null;
   /** Rain forced on or off from the debug hooks (tests and screenshots); null follows the weather. */
   private debugRain: boolean | null = null;
   /** Time spent on villagers per frame, smoothed (diagnostics). */
@@ -1933,6 +1938,7 @@ export class Game implements GameCommands {
     this.night = Math.max(0, 1 - light * 2.5);
     this.envRaining = weather === 'rain';
     this.lowlandRain = forced ?? weatherAt('tropical-lowland', now) === 'rain';
+    this.envAt = now;
     this.renderer.setEnvironment({ phase, daylight: light, cloud: weather === 'sunny' ? 0 : weather === 'cloudy' ? 0.55 : 0.85, rain: weather === 'rain' });
     this.audio?.update(ambienceMix(phase, weather));
     // In the farmhouse: the lamp after dark, the stove at mealtimes, the calendar (v1.5).
@@ -2632,6 +2638,12 @@ export class Game implements GameCommands {
     this.player.place(state.player.x, state.player.z, state.player.facing, this.world.heightAt(state.player.x, state.player.z));
     this.camera.snapBehind(this.player.position, state.player.facing);
     this.interaction.cancelAutoMove(true);
+    // Daylight and weather at this farm's own time from the first frame. The title screen shows
+    // the device's time; until the next half-second update the farm kept that weather, so in a
+    // farm that had slept into a dry morning, rain on the device clock scared birds off and
+    // flashed rain and dusk on the screen for a moment (found by the bird test on a CI runner).
+    this.updateEnvironment(this.clock.now(), 0);
+    this.envTimer = 0.5;
     // The sawah's passing state (v1.7) belongs to the farm that was open: start afresh.
     this.birds = createBirdState();
     this.pumpLeft = 0;
@@ -2660,6 +2672,7 @@ export class Game implements GameCommands {
     this.lastSaveAttempt = this.clock.now();
     this.store.patch({ screen: 'playing', backpackOpen: false });
     this.publishHud(this.clock.now());
+    this.startEnv = { rain: this.lowlandRain, at: this.envAt };
   }
 
   async newGame(): Promise<void> {

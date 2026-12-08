@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { plotLayout } from '../src/config/gameConfig';
 import { DAY_MS } from '../src/config/environment';
+import { weatherAt } from '../src/environment/environment';
 import { STAND, advanceGameTime, calmWeather, continueFromPreparedSave, enableDiagnostics, readSavedJson, startNewGame, watchErrors } from './helpers';
 
 /**
@@ -18,6 +19,7 @@ type Debug = {
   wakeCard(lines?: string[]): void;
   camera(): { yaw: number };
   advanceTime(ms: number): number;
+  startWeather(): { rain: boolean; at: number } | null;
 };
 const debug = <T>(page: Page, fn: (d: Debug) => T): Promise<T> => page.evaluate(`(${fn.toString()})(window.__kebunDebug)`) as Promise<T>;
 
@@ -173,6 +175,32 @@ test('meeting a tree for the first time says how to chop it', async ({ page, isM
   await expect(tip(page)).toContainText('Trees give wood for building.');
   await expect(tip(page)).toContainText(isMobile ? 'Pick the axe and hold the action button to chop' : 'Pick the axe (6) and hold E to chop');
   await expect.poll(async () => (await readSettings(page)).hintsSeen).toContain('thing:tree');
+  expect(errors).toEqual([]);
+});
+
+test('a farm on its own clock has its own weather from the first moment, not the device’s', async ({ page }) => {
+  // Found on a CI runner: the title screen shows the device's time, and for up to half a second
+  // after Continue the farm kept that weather. With rain on the device clock, a flock forced
+  // onto a farm that had slept into a dry morning flew off at once "because of the rain".
+  const errors = watchErrors(page);
+  await enableDiagnostics(page);
+  // A time on the farm's clock, days from now, with the other weather than the device has now,
+  // and keeping it for a few minutes either side.
+  const now = Date.now();
+  const deviceRain = weatherAt('tropical-lowland', now) === 'rain';
+  let at = 0;
+  for (let t = now + 2 * DAY_MS; t < now + 60 * DAY_MS && at === 0; t += 60_000) {
+    let other = true;
+    for (let m = -2; m <= 5 && other; m++) other = (weatherAt('tropical-lowland', t + m * 60_000) === 'rain') !== deviceRain;
+    if (other) at = t;
+  }
+  expect(at).toBeGreaterThan(0);
+  await continueFromPreparedSave(page, { ...STAND.barn, data: { clockOffsetMs: at - now, lastSeenAt: at } });
+  const start = (await debug(page, (d) => d.startWeather()))!;
+  // Worked out for the farm's time (not the device's, days away), with the farm's weather.
+  expect(start.at).toBeGreaterThanOrEqual(at);
+  expect(start.at).toBeLessThan(at + 5 * 60_000);
+  expect(start.rain).toBe(!deviceRain);
   expect(errors).toEqual([]);
 });
 

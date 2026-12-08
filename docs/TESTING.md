@@ -184,6 +184,8 @@ Wait for a panel’s opening animation to finish before tapping inside it. If a 
 
 ## Latest results (2026-12-08, v1.8.0 on `feature/v1.8-panduan`)
 
+**Follow-up after the owner's CI run (2026-12-08).** The owner's CI results (a run of the v1.7 code: no Guide button, v1.7's tutorial test) had two failures, both also possible on v1.8. (1) The bird test on the phone project: the forced flock left at once. The runner's device clock was in a shower; the title screen had that weather, and after Continue the farm (on its own clock, a dry morning) kept it until the next half-second update, so the birds left "because of the rain". A real fault, fixed: play starts with the farm's own weather and light. A new test picks a farm time with the other weather than the device's and checks what play started with; built without the fix it fails, with it it passes. (2) The worker test on the computer project: the worker was still walking, near the mill, when its minute was up (play time behind the clock on the runner); it now waits up to 150 s. After the fix: unit + integration 621 passed; the full end-to-end run 116 passed, 0 failed, 60 skipped (51.8 minutes); the bird, weather and worker tests also passed on both projects with the browser's CPU slowed four times.
+
 | Check | Result |
 | --- | --- |
 | Type check (`tsc -b`) | Pass |

@@ -26,6 +26,8 @@ The owner asked for players who skip the tutorial to still understand the game a
 
 ### Fixed (found by the tests for this update)
 - After skipping at the first step and replaying the tutorial, the card asked straight away whether to skip again. The question is forgotten once answered.
+- **The farm's own weather from the first moment.** The title screen shows the device's time; after Continue, a farm whose clock runs elsewhere (after sleeping) kept the device's weather and light for up to half a second. With rain on the device clock, birds on a farm in a dry morning flew off at once "because of the rain", and rain and dusk could flash on the screen. Play now starts with the farm's own weather and light. Found by the bird test on the owner's CI runner (a v1.7 run, the same code); a new test reproduces it deterministically (it fails without the fix).
+- The worker test (hut to mill and back) waits longer for the walk: on the CI runner, where play time runs behind the clock, the worker was still on its way, close to the mill, when the minute was up.
 
 ### Tests
 - New unit tests: care and growth (`careSpeedup`: the 15% per care, readiness at 70%, late watering, never backwards, rain counts, the new times against v1.7's, XP follows the time); places, tips, suggestions, the Guide's list and the labels' layout (`guide`); the three tests whose crops no longer fit their scenarios use crops that do (`sleep`, `workers`); settings sanitised (new fields, bounded list).
