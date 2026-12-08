@@ -21,7 +21,7 @@ Oil palm is excluded from the game entirely.
 
 ### Casual rules (Built)
 - Crops never die or wilt, however long the player is away.
-- Watering and compost are optional bonuses: each adds 1 produce. Neither stacks: one watering and one compost per crop.
+- Watering and compost are optional bonuses: each adds 1 produce and, since v1.8, makes the crop grow 15% faster (both: 30%), for its whole growth. Neither stacks: one watering and one compost per crop. Rain and the paddies' water count as watering.
 - The watering can holds 10 waterings (v1.2), shown on the Water tool as a number and a water line (red at 0). Each watering by hand uses one; rain and hired workers don't. An empty can refuses to water and says where the well is; the well by the farmhouse fills it to the brim (the bucket goes down and comes up full while the farmer holds out the can). A new farm, and every farm updated from v1.1 or earlier, starts with a full can.
 - Harvest quality: normal (no care), good (one kind of care), premium (both). Quality is announced at harvest and its reward is the extra produce. Items are not split into quality grades, which keeps storage simple; that can be revisited during Phase 5 balancing.
 - A full backpack blocks a harvest but the crop stays ready in the field. Nothing is ever deleted silently.
@@ -174,7 +174,7 @@ Wood (kayu) and fiber (serat) are materials: they appear under Materials in the 
 ### Sleeping
 The farmhouse (a rumah panggung on stilts) can be entered: up the steps, across the veranda and through the door into one room with a bed, a chest, a low table with an oil lamp and a woven mat. While the farmer is up on the house, the roof and the upper half of the walls fade so the room can be seen; walking back down the steps restores them. The house is solid from the ground (no walking under it) and its walls hold.
 
-In the room, from 18:00 to 06:00, the bed offers “Sleep in bed” (only from inside the house; by day it says when bedtime starts). A confirmation shows the time now, the wake time and how long you’ll sleep, with Stay up and Sleep. On Sleep the farmer walks to the bed’s side, puts the caping on the chest, lies down on the mattress under the batik blanket, and night falls over the screen. The farm’s time moves to 06:00 and everything time-based catches up once: crops grow, rain still waters them, workers work, animals and buildings finish their jobs, the order board and daily tasks refresh. The farm is saved. A see-through dawn screen sums up what finished while the farmer is still in bed; tap it (or wait) and the farmer gets up beside the bed and play continues. Controls are paused throughout. Sleep is optional, there is no energy system, nothing is lost or harmed, and one sleep skips at most 12 game hours.
+In the room, from 18:00 to 06:00, the bed offers “Sleep in bed” (only from inside the house; by day it says when bedtime starts). A confirmation shows the time now, the wake time and how long you’ll sleep, with Stay up and Sleep. On Sleep the farmer walks to the bed’s side, puts the caping on the chest, lies down on the mattress under the batik blanket, and night falls over the screen. The farm’s time moves to 06:00 and everything time-based catches up once: crops grow, rain still waters them, workers work, animals and buildings finish their jobs, the order board and daily tasks refresh. The farm is saved. A see-through dawn screen sums up what finished while the farmer is still in bed; tap it (or wait) and the farmer gets up beside the bed and play continues. Since v1.8 it says so on a pulsing line ("Tap anywhere to start the day"; with a keyboard "Click or press Enter to start the day"; Enter, Space and E work), and a bar under it runs down the 8 seconds until the farmer gets up by themself. Controls are paused throughout. Sleep is optional, there is no energy system, nothing is lost or harmed, and one sleep skips at most 12 game hours.
 
 XP: 1 per chop, 6 per tree felled, 2 per weed patch cleared.
 
@@ -268,7 +268,7 @@ A harvest is cheapest in the middle of its own season (panen raya, “Panen raya
 | Plantation crops | Coffee, Tea, Cacao, Vanilla |
 | Indonesian spices | Ginger, Turmeric, Lemongrass, Pepper, Cloves, Nutmeg |
 
-Growth times range from 90 seconds (corn) to 90 minutes (durian). Rare varieties: Honey Pineapple (Nanas madu), Gayo Coffee (Kopi Gayo), Red Ginger (Jahe merah).
+Growth times range from 1 minute (corn) to 30 minutes (durian); since v1.8 short crops take about half their earlier time and long ones about a third (corn 1, chili 2, tomato 3, rice 4, pineapple 10, mango 15, durian 30 minutes), and watering and compost each take 15% off. Harvest XP is the growing minutes (2 to 40); prices did not change. Rare varieties: Honey Pineapple (Nanas madu), Gayo Coffee (Kopi Gayo), Red Ginger (Jahe merah).
 
 ## World
 
@@ -321,6 +321,18 @@ Eighteen steps (sixteen in v1.3; v1.4 adds the paddies), each about one thing a 
 | 18 | Pause and settings | the pause button | Finish (or pausing) |
 
 A place in the farm that is off the screen gets an arrow on the screen's edge instead; tapping it turns the camera there. The 3D arrow over the plot, barn, market or well is kept. Instructions match the device. Activities done early are remembered, so the player is never stuck on an old step. The card keeps clear of the ring, of other controls where it can and of the middle of the view (where the farmer is), and hides while a panel is open. Skippable at every step, saved, replayable from the pause menu.
+
+## Finding the way (v1.8)
+
+For players who skip the tutorial, or forget it:
+
+- **Names over places.** The house, lumbung, market stall, order board, mill, sambal kitchen, worker hut, well, seed crate, compost bin, Mbok Ijah's warung, the field, the tree plots, the sawah, the water pump, the tali kaleng, the region gates and the player's animal houses carry their names within about 15 m (the nearest seven, fading out by 18 m). A place not built or not open yet is greyed. Off in Settings → Help.
+- **A first word.** The first time near a place, a tip says what it is for; the first time next to a tree it says how to chop it (axe, hold E or the action button), and likewise for weeds, villagers, wild food and the bed. Once per device.
+- **Suggestions.** After about 35 seconds with nothing done, a tip suggests what to do, from what needs doing now (harvest, a full backpack, bedtime, dry paddies, an empty can, thirsty crops, empty plots, starting out) to what can be done while crops grow (chop trees, the order board, villagers, compost). At most one every 90 seconds.
+- **Show it.** Tips about a place, and every place in the Guide, have a button that turns the camera there and lights the place's name for a few seconds, with its distance; off the screen, the name waits on the screen's edge with an arrow.
+- **The Guide** (? at the top): the places with what each is for, and what there is to do with how, ticked once done on this farm.
+- **Skipping the tutorial** asks whether to keep the tips ("Skip, keep tips") or skip everything (tips off); both can be changed in Settings, where "Show every tip again" also lives.
+- Tips are one at a time and never during the tutorial or over a panel.
 
 ## Languages (v1.3)
 

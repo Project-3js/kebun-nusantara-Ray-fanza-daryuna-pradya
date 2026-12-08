@@ -1,8 +1,38 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-07.
+Last updated: 2026-12-08.
 
-## Current: v1.7 — The sawah reworked (branch `feature/v1.7-sawah`, on top of v1.6.1; not deployed)
+## Current: v1.8 — Finding the way without the tutorial; faster crops (branch `feature/v1.8-panduan`, on top of v1.7; not deployed)
+
+Asked for by the owner: players who skip the tutorial should still understand the game and its places (the house, the lumbung…), the morning card should show it is to be tapped, players should learn that trees can be chopped, and crops grow too slowly (his mentor's view). Approved: a tiered cut in growing times with care that speeds growth, XP following the time and prices unchanged.
+
+### Implemented
+1. Faster crops: short ones about half the time, long ones about a third; watering and compost each 15% faster; harvest XP follows the time; prices unchanged (TD-74).
+2. Names over the farm's places, drawn as HTML over the view (TD-75).
+3. Tips: a first word on each place and on trees, weeds, villagers, wild food and the bed; suggestions of what to do next after a while with nothing done; Show turns the camera and lights the place (TD-77).
+4. The Guide (?): every place with Show, and what there is to do, ticked as done.
+5. Skipping the tutorial asks whether to keep tips; Settings → Help (names, tips, show every tip again); all of it device settings, the save schema unchanged (TD-76).
+6. The morning card says how to start the day, takes Enter, Space and E, and shows when it will go on by itself (8 s).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| A player who skipped the tutorial learns the places | Unit- and browser-tested, visually checked | `tests/unit/guide.test.ts`; `e2e/v18.spec.ts` (first visit, names, the Guide, Show); screenshots on the computer and in phone emulation |
+| The morning card shows it is to be tapped | Browser-tested, visually checked | `e2e/sleep.spec.ts` (its words, Enter, a tap), `e2e/v18.spec.ts` (E, Enter, Space); screenshots (computer and phone emulation) |
+| Players learn that trees can be chopped | Unit- and browser-tested, visually checked | The first tree's tip (`e2e/v18.spec.ts`); the Guide's "Chop trees"; a suggestion while crops grow |
+| Crops grow faster as approved | Unit-tested | `tests/unit/careSpeedup.test.ts` (times against v1.7's, care, never backwards); `docs/BALANCE.md` regenerated |
+| Save schema unchanged; old settings load | Unit- and integration-tested | `tests/unit/schema.test.ts`, `tests/integration/saveManager.test.ts` (schema still 10, settings from before v1.8) |
+| Not slower | Measured | Against v1.7 at five places (TESTING.md): the same draw calls and triangles, script time within the noise; not on a real phone |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox.
+- Place names show through buildings in front of them (no occlusion test).
+- Tips seen are remembered per device (settings), not per farm.
+- Growing crops in an existing farm follow the new, shorter times at once.
+
+## v1.7 — The sawah reworked (done; branch `feature/v1.7-sawah`, on top of v1.6.1; not deployed)
 
 Agreed with the owner as the second update after v1.5 (v1.6 was the villagers): check the paddies' water properly, a new look for the sawah, bird pests (birds may eat gabah: save schema 10, approved), a way past the wait in the tutorial's harvest step, and a check of the villagers for odd movements.
 

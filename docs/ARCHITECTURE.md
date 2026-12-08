@@ -76,6 +76,10 @@ The game is one cohesive application with strictly separated layers. React draws
 | `camera/CameraRig.ts` | Follow / orbit / zoom camera with occlusion pull-in and menu orbit. Below level pitch the camera stays at shoulder height, comes closer and tilts its aim up to the sky (v1.2). |
 | `farming/PlotRenderer.ts`, `cropModels.ts` | Field visuals derived from plot state: soil, crop stage meshes, ready sparkles, focus ring, tutorial arrow. Paddies by season (v1.7: flooded, drying clods, puddles); rice sways through a vertex-shader material. |
 | `farming/birds.ts` | Birds at the sawah (v1.7): pure rules for flocks (when they come, chasing them off, eating) stepped with the frame time; `peckPlot` adds to a paddy's `pecked`. |
+| `farming/farming.ts` (`growthSeconds`, `plotProgress`, `plotStage`, `plotRemainingMs`, `isReady`) | v1.8: a crop's growing time with its care (watering, rain or the paddies' water, and compost each take `CARE_SPEEDUP` = 15% off the whole growth). Everything that asks how far a crop has grown goes through these (plot visuals, birds, the plot card, workers, offline catch-up, the tutorial's skip), so they always agree (TD-74). |
+| `guide/places.ts`, `guide/advice.ts` | v1.8, finding the way: the farm's places as they are now (`guidePlaces`: name, what it is for, where, how high its label, its first-visit radius, open / locked / not built), which labels show from where (`visibleLabels`), which place is due its first word (`dueFirstVisit`); the first word on things (`thingHint`: tree, weeds, villager, wild food, bed); suggestions of what to do next (`suggestion`, first that applies, skipping those said recently); the Guide's list with what has been done (`guideActivities`). Pure; `Game` decides when (TD-75–TD-77). |
+| `rendering/PlaceLabels.ts` | v1.8: the names over places, as plain HTML elements over the canvas, positioned every frame by writing each element's transform (only when it changed); nearest first, a label that would cover a nearer one moves above it or stays hidden (`layoutLabels`); a lit place off the screen sits on the screen's edge with an arrow (`clampToScreen`). Not in the 3D scene, so no draw calls (TD-75). |
+| `ui/GuidePanel.tsx`, `HintChip` in `ui/Hud.tsx` | v1.8: the Guide panel (places with Show, what to do with ticks) and the tip (with Show it and Got it). |
 | `rendering/*` | WebGL renderer, quality profiles, sky and lights, geometry helpers. Sun, its glow and the moon are unlit discs in a group that follows the camera, placed from `skyBodies(phase)` along with the light direction (v1.2). Canvas-texture signs (`signText.ts`) and a shared glow texture. |
 | `assets/AssetCache.ts` | Every geometry and material is requested by a stable key and built once. Procedural placeholders today; GLB models later under the same keys. |
 | `config/*` | Data: plant catalog, items and prices, production buildings and recipes, regions, economy and field tuning. |
@@ -88,9 +92,9 @@ Each `requestAnimationFrame`:
 1. Compute `dt` (clamped to 0.1 s) and read the monotonic game clock.
 2. Consume one `InputFrame`.
 3. Villagers and workers (also behind the title screen): plans follow the hour and the lowland's weather; their targets follow them, are hidden while they're gone home and count for a little less while they walk (v1.6).
-4. If playing: camera, movement or auto-walk, collisions, tap handling, focus, interaction (including one queued press), tutorial arrow.
+4. If playing: camera, movement or auto-walk, collisions, tap handling, focus, interaction (including one queued press), tutorial arrow; every 0.4 s the tips (v1.8: a first word on what the farmer is next to or near, else a suggestion after a while with nothing done).
 5. Every 0.25 s re-derive plot visuals from timestamps; every 0.5 s advance production and refill the order board from timestamps; animate sparkles, the mill wheel, kitchen steam and vegetation.
-6. Render.
+6. Render; then the place labels are positioned for this frame's camera (v1.8; the places themselves are refreshed once a second).
 7. Every 0.125 s publish the HUD snapshot; run the periodic autosave if anything moved.
 
 ## Time and offline progression
@@ -122,7 +126,7 @@ Three slots. Empty slots hold a refill time; when it passes, an order is generat
 - Records carry `schemaVersion`, `appVersion`, `savedAt` and an FNV-1a checksum of the payload.
 - Loading verifies the checksum, migrates older schema versions step by step, then validates and rebuilds a clean state. A damaged `main` falls back to `backup`; if both are unreadable the menu explains that the save can’t be continued, without deleting anything.
 - Item and plot changes save immediately; writes coalesce so at most one is in flight and one more follows. Movement is saved every 10 s, on pause, on leaving the page and when returning to the title.
-- Settings live in their own store and are sanitized on read.
+- Settings live in their own store and are sanitized on read. Since v1.8 they include place names on/off, tips on/off and the tips already given (`hintsSeen`, at most 200 ids); none of it is in the save, so the save schema stays 10.
 
 ## Workers and time
 

@@ -2,6 +2,40 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.8.0] — 2026-12-08 — Finding the way without the tutorial; faster crops (branch `feature/v1.8-panduan`, on top of v1.7.0; not yet deployed)
+
+The owner asked for players who skip the tutorial to still understand the game and its places (the house, the lumbung and so on), for the morning card to show that it is to be tapped, for players to learn that trees can be chopped, and, after his mentor found crops slow to grow, for shorter growing times. Approved: "tiered cut" (short crops about half, long ones about a third; watering and compost each make a crop grow about 15% faster) and "XP follows the time, prices stay".
+
+### Changed: crops grow faster
+- **New growing times.** Corn 1 minute (was 1.5), chili 2 (4), tomato 3 (6), rice 4 (7), sweet potato 5 (10), cassava 7 (15), pineapple 10 (25); banana 9 (20), mango 15 (40), coconut 16 (45), cacao 18 (50); strawberry 6 (12), tea 10 (25), coffee 15 (40); lemongrass 5 (10), ginger and turmeric 7 (15), pepper 12 (30), vanilla 16 (45), cloves 20 (60), nutmeg 24 (70); salak 12 (30), rambutan 18 (50), mangosteen 20 (60), durian 30 (90); Nanas Madu 12 (30), Kopi Gayo 16 (45), Jahe Merah 9 (20). The order of the crops by time is unchanged.
+- **Watering and compost each make a crop grow 15% faster** (both: 30%), on top of the bigger harvest they already gave. It counts for the whole growth, so watering a crop late brings its harvest nearer at once; rain and the paddies' water count as watering. A crop only ever gains care, so its growth never goes backwards. The plot card says "Grows 30% faster with its care", or that watering or compost would speed it up.
+- **Prices are unchanged; harvest XP follows the time** (it was always the growing minutes, from 2 to 40), so a quick crop gives less XP per harvest and more harvests. The balance model (docs/BALANCE.md) shows the same pace of levelling as v1.7 for an engaged player: one person can only tend so many plots a minute. Crops already growing in a saved farm follow the new times at once (they are ready sooner).
+- The tutorial says corn takes about a minute.
+
+### Added: finding the way without the tutorial
+- **Names over the farm's places.** The house, lumbung, market stall, order board, mill, sambal kitchen ("not built yet" until it is), worker hut, well, seed crate, compost bin, Mbok Ijah's warung, the field, the tree plots, the sawah, the water pump, the tali kaleng, the region gates (open or not) and the animal houses the player built carry their names when the farmer is within about 15 m: the nearest seven, fading with distance, never on top of each other, nor under the top bar or the toolbar. Drawn as page text over the 3D view, so nothing is added to the scene (no extra draw calls). Hidden inside buildings, in bed, while building and with a panel open. Can be turned off in Settings.
+- **A word the first time.** The first time the farmer comes near a place, a tip says what it is for ("Barn: Store your harvest here so your backpack never fills up."); the first time next to a tree, it says how to chop it ("Pick the axe (6) and hold E to chop; the tree grows back"; on a phone, the action button); the same for weeds, villagers, wild food and the bed. Each is said once per device. The tip sits under the top bar on a computer, and over the quest card on a phone (out of the way of the farmer, the joystick and the action button). "Show it" turns the camera to the place and lights its name, with the distance; a place off the screen gets its name on the screen's edge with an arrow.
+- **What to do next.** After about 35 seconds with nothing done, a tip suggests what to do: harvest what is ready, store or sell a full backpack, go to bed at night, start the pump for dry paddies, fill an empty can, water thirsty crops, plant tilled plots, start farming on a new farm, sell a pile of harvest, claim a reward; while crops grow, chop trees, look at the order board, talk to villagers or make compost. At most one every 90 seconds, and the same one not again for four minutes.
+- **The Guide** (the new ? button at the top): every place with what it is for, its distance and a "Show it" button; and what there is to do (grow crops, water and compost, sell, store, chop trees, clear weeds, grow rice, orders, goods, villagers, build, sleep, explore, quests, new regions), each with how, ticked once done on this farm.
+- **Skipping the tutorial asks** "Skip, keep tips" or "Skip everything" (tips off; place names stay; both can be changed in Settings), or go back to the tutorial. Keeping tips, the first suggestion comes soon after.
+- **Settings → Help:** place names on or off, tips on or off, and "Show every tip again".
+- Tips never show during the tutorial, and one at a time.
+
+### Changed: the morning card
+- **It says it is to be tapped.** A pulsing green button-like line: "Tap anywhere to start the day" on a touch screen, "Click or press Enter to start the day" with a keyboard; Enter, Space or E get up, as do a click or tap anywhere. A bar under it runs down to when the farmer gets up by themself, now after 8 seconds (was 4, with no sign of it).
+
+### Fixed (found by the tests for this update)
+- After skipping at the first step and replaying the tutorial, the card asked straight away whether to skip again. The question is forgotten once answered.
+
+### Tests
+- New unit tests: care and growth (`careSpeedup`: the 15% per care, readiness at 70%, late watering, never backwards, rain counts, the new times against v1.7's, XP follows the time); places, tips, suggestions, the Guide's list and the labels' layout (`guide`); the three tests whose crops no longer fit their scenarios use crops that do (`sleep`, `workers`); settings sanitised (new fields, bounded list).
+- New integration test: settings saved before v1.8 keep everything and get place names and tips on; save schema unchanged (10).
+- New end-to-end tests (computer and phone emulation): a place explains itself once and is remembered across a reload; Show lights its name; names over nearby places and the setting that turns them off; skipping the tutorial both ways (with going back); the first tip and a suggestion; the Guide with Show and the ticked list; the first tree; the morning card's keys (computer) and its words (both, in the sleep tests); the plot card's speed line.
+
+### Compatibility
+- **Save schema unchanged (10).** Place names, tips and the tips already seen are device settings, kept apart from the save like the language; settings saved before load with them on.
+- Saves of every earlier version load as before; growing crops follow the new times.
+
 ## [1.7.0] — 2026-12-07 — The sawah reworked: water that makes sense, birds, a new look (branch `feature/v1.7-sawah`, on top of v1.6.1; not yet deployed)
 
 Agreed after v1.6 as the second of two updates. The owner asked for the paddies' water to be checked properly, new sawah visuals and bird pests (approved: birds can eat gabah, save schema 10), a way past the wait in the tutorial's harvest step, and a check of the villagers for odd movements.
