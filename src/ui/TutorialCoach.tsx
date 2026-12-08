@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactElement } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 import { useUi } from '../app/uiStore';
 import { useT } from './useT';
@@ -121,6 +121,8 @@ export function TutorialCoach(): ReactElement | null {
   const tutorial = useUi(store, (s) => s.tutorial);
   const busy = useUi(store, (s) => s.panel !== null || s.backpackOpen || s.placing !== null || s.sleeping !== 'none' || s.screen !== 'playing');
   const t = useT();
+  /** v1.8: Skip asks first, whether to keep tips; remembered for the step it was asked on. */
+  const [askingOn, setAskingOn] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const edge = useRef<HTMLButtonElement>(null);
@@ -237,6 +239,36 @@ export function TutorialCoach(): ReactElement | null {
             {tutorial.skip.kind === 'ripen' ? t('Ready in {time}.', { time: clockTime(tutorial.skip.seconds) }) : t('Nothing quick is growing in the field yet.')}
           </p>
         )}
+        {askingOn === tutorial.id ? (
+          // Not a named group: its name would contain "tutorial" and read as a second tutorial card.
+          <div className="coach__skip-choice">
+            <p className="coach__skip-q">{t('Skip the tutorial? Tips can still show you around as you play.')}</p>
+            <div className="coach__actions">
+              {/* The question is answered: forgotten, so a replayed tutorial starts without it. */}
+              <button
+                className="btn btn--primary btn--small"
+                onClick={() => {
+                  setAskingOn(null);
+                  commands.skipTutorial(true);
+                }}
+              >
+                {t('Skip, keep tips')}
+              </button>
+              <button
+                className="btn btn--secondary btn--small"
+                onClick={() => {
+                  setAskingOn(null);
+                  commands.skipTutorial(false);
+                }}
+              >
+                {t('Skip everything')}
+              </button>
+              <button className="link-button" onClick={() => setAskingOn(null)}>
+                {t('Back to the tutorial')}
+              </button>
+            </div>
+          </div>
+        ) : (
         <div className="coach__actions">
           {tutorial.skip && (
             <button
@@ -261,11 +293,12 @@ export function TutorialCoach(): ReactElement | null {
             </button>
           )}
           {!last && (
-            <button className="link-button" onClick={() => commands.skipTutorial()}>
+            <button className="link-button" onClick={() => setAskingOn(tutorial.id)}>
               {t('Skip tutorial')}
             </button>
           )}
         </div>
+        )}
       </section>
     </div>
   );

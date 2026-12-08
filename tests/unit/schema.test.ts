@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../../src/game/state';
 import { plotLayout } from '../../src/config/gameConfig';
-import { SCHEMA_VERSION, checksum, checksumOf, migrate, sanitizeSettings, validateGameState } from '../../src/persistence/schema';
+import { SCHEMA_VERSION, checksum, checksumOf, migrate, sanitizeSettings, validateGameState, MAX_HINTS_SEEN } from '../../src/persistence/schema';
 import { TUTORIAL_STEPS, V12_STEP_TO_V13, V13_STEP_TO_V14, currentTutorialStep } from '../../src/tutorial/tutorial';
 import { countItem, createContainer } from '../../src/inventory/inventory';
 
@@ -205,12 +205,17 @@ describe('checksums and settings', () => {
   });
 
   it('sanitizes settings and falls back to defaults', () => {
-    const audio = { masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false, language: 'id' };
+    // v1.8: place names and tips are on unless turned off; no tip seen yet.
+    const audio = { masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false, language: 'id', placeLabels: true, hints: true, hintsSeen: [] };
     expect(sanitizeSettings(null)).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 1, invertCameraY: false, ...audio });
     expect(sanitizeSettings({ graphicsQuality: 'ultra', cameraSensitivity: 99, invertCameraY: 'yes', masterVolume: 7, muted: 'no' })).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 2, invertCameraY: false, ...audio, masterVolume: 1 });
-    expect(sanitizeSettings({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en' })).toEqual({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en' });
+    expect(sanitizeSettings({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en' })).toEqual({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en', placeLabels: true, hints: true, hintsSeen: [] });
     // Settings saved before v1.3 (no language) or with an unknown one get Bahasa Indonesia.
     expect(sanitizeSettings({ language: 'fr' }).language).toBe('id');
+    // v1.8 fields: kept when valid, defaults otherwise; the list of tips seen is cleaned and bounded.
+    expect(sanitizeSettings({ placeLabels: false, hints: false, hintsSeen: ['place:barn'] })).toMatchObject({ placeLabels: false, hints: false, hintsSeen: ['place:barn'] });
+    expect(sanitizeSettings({ placeLabels: 1, hints: 'off', hintsSeen: 'place:barn' })).toMatchObject({ placeLabels: true, hints: true, hintsSeen: [] });
+    expect(sanitizeSettings({ hintsSeen: Array.from({ length: 500 }, (_, i) => `tip:${i}`) }).hintsSeen).toHaveLength(MAX_HINTS_SEEN);
   });
 });
 

@@ -1,7 +1,6 @@
 import { getCrop } from '../config/crops';
 import { slotFor } from '../config/gameConfig';
-import { growthProgress } from './growth';
-import { MAX_PECKED, isReady, type Plot } from './farming';
+import { MAX_PECKED, isReady, plotProgress, type Plot } from './farming';
 
 /**
  * Birds at the sawah (v1.7). Flocks of bondol (munias) come down on rice that is ripening,
@@ -90,7 +89,7 @@ export function birdTargets(plots: readonly Plot[], now: number): string[] {
     if (s.kind !== 'planted' || slotFor(p.id)?.type !== 'paddy') continue;
     const crop = getCrop(s.cropId);
     if (!crop || (s.pecked ?? 0) >= MAX_PECKED) continue;
-    if (isReady(p, now) || growthProgress(s.plantedAt, crop.growthDurationSec, now) >= BIRDS.ripeFrom) out.push(p.id);
+    if (isReady(p, now) || plotProgress(p, now) >= BIRDS.ripeFrom) out.push(p.id);
   }
   return out;
 }

@@ -262,6 +262,12 @@ export type PanelView =
       canStore: boolean;
     }
   | {
+      /** The Guide (v1.8): the farm's places, and everything there is to do. */
+      kind: 'guide';
+      places: Array<{ id: string; name: string; what: string; status: 'open' | 'locked' | 'unbuilt'; distance: number }>;
+      activities: Array<{ id: string; title: string; how: string; done: boolean | null }>;
+    }
+  | {
       kind: 'workers';
       used: number;
       max: number;
@@ -348,6 +354,11 @@ export interface UiSnapshot {
   stats: { fps: number; calls: number; triangles: number; scale: number } | null;
   /** The wake-up screen after sleeping. */
   wake: { time: string; lines: string[] } | null;
+  /**
+   * A tip (v1.8): what a place or thing is, the first time the farmer meets it, or what to do
+   * next. `placeId`: the Show button turns the camera there.
+   */
+  hint: { id: string; text: string; placeId: string | null; kind: 'first' | 'suggest' } | null;
   /** Set only while a chop swing is under way; cleared when it lands or stops. */
   chopSwing: ChopSwingView | null;
   /** Going to bed or getting up ('settling': controls inert) or asleep (night falls). */
@@ -392,6 +403,7 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   pwa: { offlineReady: false, updateReady: false, canInstall: false },
   stats: null,
   wake: null,
+  hint: null,
   chopSwing: null,
   sleeping: 'none',
   panel: null,

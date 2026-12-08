@@ -8,6 +8,15 @@ import { t } from '../i18n/i18n';
  * player wakes precisely at the wake hour.
  */
 
+/**
+ * How long the morning card stays before the farmer gets up by themself (v1.8: 8 s, was 4 s,
+ * now with a bar that shows it). A tap, a click, Enter, Space or E gets up at once.
+ */
+export const WAKE_CARD_MS = 8000;
+
+/** Keys that get the farmer up from the morning card (v1.8). */
+export const WAKE_KEYS: readonly string[] = ['Enter', 'NumpadEnter', 'Space', 'KeyE'];
+
 /** One game minute in real milliseconds (a game day is DAY_MS). */
 const GAME_MINUTE_MS = DAY_MS / (24 * 60);
 

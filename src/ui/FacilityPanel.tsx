@@ -8,6 +8,7 @@ import { ItemIcon } from './ItemIcon';
 import { GatePanel, JournalPanel, NpcPanel, WorkersPanel } from './WorldPanels';
 import { BuildPanel, StructurePanel } from './BuildPanels';
 import { SleepPanel } from './SleepPanel';
+import { GuidePanel } from './GuidePanel';
 import { useLanguage, useT } from './useT';
 import { mark } from '../i18n/i18n';
 
@@ -372,7 +373,7 @@ function BuildingPanel({ view }: { view: Extract<PanelView, { kind: 'building' }
   );
 }
 
-const TITLES: Record<PanelView['kind'], string> = { barn: mark('Barn'), market: mark('Market stall'), orders: mark('Order board'), building: '', journal: mark('Journal'), gate: '', npc: '', workers: mark('Worker hut'), build: mark('Build'), structure: '', sleep: mark('Sleep until morning?') };
+const TITLES: Record<PanelView['kind'], string> = { barn: mark('Barn'), market: mark('Market stall'), orders: mark('Order board'), building: '', journal: mark('Journal'), gate: '', npc: '', workers: mark('Worker hut'), build: mark('Build'), structure: '', sleep: mark('Sleep until morning?'), guide: mark('Guide') };
 
 export function FacilityPanel(): ReactElement | null {
   const { store, commands } = useGame();
@@ -394,6 +395,7 @@ export function FacilityPanel(): ReactElement | null {
       {view.kind === 'build' && <BuildPanel view={view} />}
       {view.kind === 'structure' && <StructurePanel view={view} />}
       {view.kind === 'sleep' && <SleepPanel view={view} />}
+      {view.kind === 'guide' && <GuidePanel view={view} />}
     </Dialog>
   );
 }

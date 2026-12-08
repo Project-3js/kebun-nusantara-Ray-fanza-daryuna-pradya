@@ -10,8 +10,8 @@ import { validateGameState } from '../../src/persistence/schema';
 
 const T0 = 1_700_000_000_000;
 const ROUND = WORKER_LEVELS[0]!.intervalMs;
-/** Tomatoes take 6 minutes, several work rounds, so watering and harvesting are separate steps. */
-const GROW_MS = getCrop('tomato')!.growthDurationSec * 1000;
+/** Cassava takes 7 minutes (v1.8; tomatoes now take 3, which let a second harvest in), several work rounds, so watering and harvesting are separate steps. */
+const GROW_MS = getCrop('cassava')!.growthDurationSec * 1000;
 
 function ok(r: { ok: true; state: GameState } | { ok: false; message: string }): GameState {
   if (!r.ok) throw new Error(r.message);
@@ -26,7 +26,7 @@ function barn(items: Record<string, number>): Container {
   return r.container;
 }
 
-/** A level-3 farm with coins and tomatoes planted in four lowland plots. */
+/** A level-3 farm with coins and cassava planted in four lowland plots. */
 function farm(): GameState {
   const s = createNewGameState(T0);
   return {
@@ -34,7 +34,7 @@ function farm(): GameState {
     coins: 1000,
     xp: xpForLevel(3),
     levelRewardsClaimed: 3,
-    plots: s.plots.map((p, i) => (i < 4 ? { id: p.id, state: { kind: 'planted' as const, cropId: 'tomato', plantedAt: T0, wateredAt: null, fertilized: false } } : p)),
+    plots: s.plots.map((p, i) => (i < 4 ? { id: p.id, state: { kind: 'planted' as const, cropId: 'cassava', plantedAt: T0, wateredAt: null, fertilized: false } } : p)),
   };
 }
 
@@ -73,15 +73,15 @@ describe('hiring', () => {
 describe('work rounds', () => {
   it('field workers water, harvest into the barn and replant from barn seeds', () => {
     let s = hire(farm(), 'field', 'tropical-lowland');
-    s = { ...s, warehouse: { level: 1, storage: barn({ 'seed-tomato': 4 }) } };
+    s = { ...s, warehouse: { level: 1, storage: barn({ 'seed-cassava': 4 }) } };
     const watered = runWorkers(s, T0 + ROUND);
     expect(watered.report.watered).toBe(2);
     const later = runWorkers(watered.state, T0 + GROW_MS + 3 * ROUND);
     expect(later.report.harvested).toBe(4);
-    expect(countItem(later.state.warehouse.storage, 'tomato')).toBeGreaterThan(0);
+    expect(countItem(later.state.warehouse.storage, 'cassava')).toBeGreaterThan(0);
     expect(later.report.planted).toBe(4);
-    expect(countItem(later.state.warehouse.storage, 'seed-tomato')).toBe(4);
-    expect(countItem(later.state.backpack, 'tomato')).toBe(0);
+    expect(countItem(later.state.warehouse.storage, 'seed-cassava')).toBe(4);
+    expect(countItem(later.state.backpack, 'cassava')).toBe(0);
   });
 
   it('only work on their assignment, and idle workers do nothing', () => {

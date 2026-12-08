@@ -130,6 +130,24 @@ export const JournalIcon = (p: IconProps): ReactElement => (
   </Svg>
 );
 
+/** The Guide (v1.8): a question mark in a circle. */
+export const GuideIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6" />
+    <path d="M12 16.9v.1" />
+  </Svg>
+);
+
+/** A tip (v1.8): a small lamp. */
+export const TipIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M9 17.5h6" />
+    <path d="M10 20.5h4" />
+    <path d="M12 3.5a5.5 5.5 0 0 0-3.3 9.9c.6.5 1 1.2 1 2v.1h4.6v-.1c0-.8.4-1.5 1-2A5.5 5.5 0 0 0 12 3.5z" />
+  </Svg>
+);
+
 export const HammerIcon = (p: IconProps): ReactElement => (
   <Svg {...p}>
     <path d="M14.5 6.5l3 3-9.5 9.5a2.1 2.1 0 0 1-3-3z" />

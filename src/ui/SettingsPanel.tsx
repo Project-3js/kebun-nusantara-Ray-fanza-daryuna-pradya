@@ -158,6 +158,23 @@ export function SettingsPanel({ allowImport = false }: { allowImport?: boolean }
         </span>
         <input type="range" min={0} max={1} step={0.05} value={settings.ambienceVolume} disabled={settings.muted} onChange={(e) => void commands.updateSettings({ ambienceVolume: Number(e.target.value) })} />
       </label>
+      {/* v1.8: help for finding the way, for anyone who skipped the tutorial. */}
+      <fieldset className="field">
+        <legend>{t('Help')}</legend>
+        <label className="toggle">
+          <input type="checkbox" checked={settings.placeLabels} onChange={(e) => void commands.updateSettings({ placeLabels: e.target.checked })} />
+          <span>{t('Place names over the farm')}</span>
+        </label>
+        <label className="toggle">
+          <input type="checkbox" checked={settings.hints} onChange={(e) => void commands.updateSettings({ hints: e.target.checked })} />
+          <span>{t('Tips while playing')}</span>
+        </label>
+        {settings.hintsSeen.length > 0 && (
+          <button className="btn btn--secondary btn--small" onClick={() => void commands.resetHints()}>
+            {t('Show every tip again')}
+          </button>
+        )}
+      </fieldset>
       <label className="toggle">
         <input type="checkbox" checked={settings.showStats} onChange={(e) => void commands.updateSettings({ showStats: e.target.checked })} />
         <span>{t('Show performance stats')}</span>

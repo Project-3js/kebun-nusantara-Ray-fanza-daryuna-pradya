@@ -51,7 +51,7 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   await expect(page.getByLabel('Plot details')).toContainText('Watered');
   await expect(page.getByRole('button', { name: 'Seeds: Corn' })).toContainText('5');
 
-  // Corn needs 90 seconds. Move the farm’s time two minutes ahead through the game’s own
+  // Corn needs a minute (v1.8). Move the farm’s time two minutes ahead through the game’s own
   // time advancement (the routine sleeping uses), as if the player had waited.
   await advanceGameTime(page, 120_000);
   await expect(prompt).toContainText('Harvest corn');
@@ -96,8 +96,12 @@ test('movement, camera and tutorial: WASD walking and mouse-drag looking advance
   await page.mouse.up();
   await expect(tutorial).toContainText('Till the soil', { timeout: 40_000 });
 
+  // v1.8: skipping asks whether tips should still show the way.
   await page.getByRole('button', { name: 'Skip tutorial' }).click();
+  await expect(tutorial).toContainText('Skip the tutorial?');
+  await page.getByRole('button', { name: 'Skip, keep tips' }).click();
   await expect(tutorial).toHaveCount(0);
+  await expect(page.locator('.toast').filter({ hasText: 'Tips will show the way' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

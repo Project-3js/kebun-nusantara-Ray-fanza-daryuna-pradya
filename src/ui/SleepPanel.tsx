@@ -1,6 +1,7 @@
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 import { useUi, type PanelView } from '../app/uiStore';
+import { WAKE_CARD_MS, WAKE_KEYS } from '../sleep/sleep';
 import { useT } from './useT';
 
 /** Confirmation before sleeping. Nothing happens until the player chooses Sleep. */
@@ -40,15 +41,31 @@ export function SleepVeil(): ReactElement {
 
 /**
  * A soft dawn after sleeping, with what changed overnight, see-through enough to show the
- * farmer still in bed. Tap (or wait) to get up.
+ * farmer still in bed. Tap (or wait) to get up. Since v1.8 the card says so on a pulsing
+ * pill (tap on a touch screen; click, Enter or E with a keyboard), and a bar under it runs
+ * down to when the farmer gets up by themself.
  */
 export function WakeOverlay(): ReactElement | null {
   const { store, commands } = useGame();
   const wake = useUi(store, (s) => s.wake);
+  const touch = useUi(store, (s) => s.inputDevice === 'touch');
   const t = useT();
+  const button = useRef<HTMLButtonElement>(null);
+  const shown = wake !== null;
+  useEffect(() => {
+    if (!shown) return;
+    button.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.repeat || !WAKE_KEYS.includes(e.code)) return;
+      e.preventDefault();
+      commands.dismissWake();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [shown, commands]);
   if (!wake) return null;
   return (
-    <button className="wake" onClick={() => commands.dismissWake()} aria-label={t('Good morning. Tap to continue.')}>
+    <button ref={button} className="wake" onClick={() => commands.dismissWake()} aria-label={t('Good morning. Tap to continue.')}>
       <span className="wake__card">
         <span className="wake__time">{wake.time}</span>
         <span className="wake__title">{t('Good morning!')}</span>
@@ -57,6 +74,15 @@ export function WakeOverlay(): ReactElement | null {
             {l}
           </span>
         ))}
+        <span className="wake__cue">
+          <span className="wake__go" aria-hidden="true">
+            ▶
+          </span>
+          {touch ? t('Tap anywhere to start the day') : t('Click or press Enter to start the day')}
+        </span>
+        <span className="wake__timer" aria-hidden="true">
+          <span className="wake__timer-fill" style={{ animationDuration: `${WAKE_CARD_MS}ms` }} />
+        </span>
       </span>
     </button>
   );

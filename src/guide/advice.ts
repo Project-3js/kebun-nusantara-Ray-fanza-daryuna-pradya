@@ -1,0 +1,147 @@
+import { BEDTIME_HOUR } from '../config/environment';
+import { getItem } from '../config/items';
+import { slotFor } from '../config/gameConfig';
+import { canSleep } from '../sleep/sleep';
+import { CARE_SPEEDUP, isPaddy, isReady, isWatered, paddyNeedsWater } from '../farming/farming';
+import { totalSeeds } from '../farming/farmProps';
+import type { GameState } from '../game/state';
+import { claimableCount } from '../game/worldView';
+import { mark, t } from '../i18n/i18n';
+import { summarize, usedSlots } from '../inventory/inventory';
+import type { GuidePlace } from './places';
+
+/**
+ * What the game tells a player who skipped the tutorial, or forgot it (v1.8): a short word
+ * the first time they meet something, a suggestion when they seem unsure what to do next,
+ * and the Guide's list of everything there is to do. Nothing here changes the farm.
+ */
+
+export interface Advice {
+  /** Stable id: what was said, so it isn't said again too soon (or ever, for first meetings). */
+  id: string;
+  text: string;
+  /** A place the Show button turns the camera to. */
+  placeId: string | null;
+}
+
+const BEDTIME = `${String(BEDTIME_HOUR).padStart(2, '0')}:00`;
+
+/** Things met one by one rather than at a place: what to say the first time. */
+const THING_HINTS: Readonly<Record<string, { desktop: string; touch: string }>> = {
+  tree: { desktop: mark('Trees give wood for building. Pick the axe (6) and hold E to chop; the tree grows back.'), touch: mark('Trees give wood for building. Pick the axe and hold the action button to chop; the tree grows back.') },
+  weed: { desktop: mark('Weeds: clear them with the sickle (7) to get fiber.'), touch: mark('Weeds: clear them with the sickle to get fiber.') },
+  npc: { desktop: mark('A villager. Press E to talk: they have news, and some have jobs for you.'), touch: mark('A villager. Tap the action button to talk: they have news, and some have jobs for you.') },
+  bed: { desktop: mark('Your bed. From {time}, sleep here to skip to morning. Crops keep growing while you sleep.'), touch: mark('Your bed. From {time}, sleep here to skip to morning. Crops keep growing while you sleep.') },
+  forage: { desktop: mark('Wild food: press E to pick it for free. It grows back.'), touch: mark('Wild food: tap the action button to pick it for free. It grows back.') },
+};
+
+/** The first-meeting word for something the farmer is next to (an interaction target's kind). */
+export function thingHint(kind: string, touch: boolean): Advice | null {
+  const h = THING_HINTS[kind];
+  if (!h) return null;
+  return { id: `thing:${kind}`, text: t(touch ? h.touch : h.desktop, { time: BEDTIME }), placeId: null };
+}
+
+/** More to say on a first visit than the place's one line, by its kind. */
+const PLACE_EXTRA: Readonly<Record<string, { desktop: string; touch: string }>> = {
+  field: { desktop: mark('With the Auto tool (1), E always does the right step.'), touch: mark('With the Auto tool, the action button always does the right step.') },
+  farmhouse: { desktop: mark('Walk in through the door.'), touch: mark('Walk in through the door.') },
+};
+
+/** What a place says the first time the farmer comes near. */
+export function placeHint(place: GuidePlace, touch: boolean): Advice {
+  const extra = PLACE_EXTRA[place.hintId];
+  const text = extra ? `${place.name}: ${place.what} ${t(touch ? extra.touch : extra.desktop)}` : `${place.name}: ${place.what}`;
+  return { id: `place:${place.hintId}`, text, placeId: place.id };
+}
+
+/** Which of the farm's groups of plots a plot belongs to, as a Guide place id. */
+function placeOfPlot(plotId: string): string {
+  if (isPaddy(plotId)) return 'sawah';
+  const slot = slotFor(plotId);
+  const region = slot?.region ?? 'tropical-lowland';
+  return `${slot?.type === 'orchard' ? 'trees' : 'field'}:${region}`;
+}
+
+const lowlandField = (id: string): boolean => /^plot-/.test(id);
+
+/**
+ * What to do next, when the player seems to be waiting (v1.8): the first that applies, from
+ * what needs doing now to what can be done while crops grow. `skip` holds ids said recently.
+ */
+export function suggestion(state: GameState, now: number, skip: ReadonlySet<string>): Advice | null {
+  const out: Advice[] = [];
+  const add = (id: string, text: string, placeId: string | null): void => {
+    if (!skip.has(id)) out.push({ id, text, placeId });
+  };
+  const plots = state.plots;
+
+  const ready = plots.filter((p) => isReady(p, now));
+  if (ready.length > 0) add('ready', ready.length === 1 ? t('A crop is ready: harvest it.') : t('{n} crops are ready: harvest them.', { n: ready.length }), placeOfPlot(ready[0]!.id));
+
+  if (usedSlots(state.backpack) >= state.backpack.capacity - 1) add('backpack-full', t('Your backpack is nearly full. Store the harvest in the barn, or sell it at the market.'), 'barn');
+
+  if (canSleep(now).ok) add('night', t('It’s night. Sleep in your bed to skip to morning; crops keep growing.'), 'farmhouse');
+
+  if (plots.some((p) => paddyNeedsWater(p, now))) add('pump', t('The paddies are dry. Start the water pump by the embung.'), 'pump');
+
+  const thirsty = plots.filter((p) => p.state.kind === 'planted' && !isPaddy(p.id) && !isWatered(p, now) && !isReady(p, now));
+  if (thirsty.length > 0 && state.wateringCan.water === 0) add('can-empty', t('Your watering can is empty. Fill it at the well.'), 'well');
+  if (thirsty.length > 0) {
+    const n = thirsty.length;
+    const pct = Math.round(CARE_SPEEDUP * 100);
+    add('thirsty', n === 1 ? t('A crop is thirsty. Water it to make it grow {pct}% faster.', { pct }) : t('{n} crops are thirsty. Water them to make them grow {pct}% faster.', { n, pct }), placeOfPlot(thirsty[0]!.id));
+  }
+
+  const field = plots.filter((p) => lowlandField(p.id));
+  const seeds = totalSeeds(state.backpack);
+  const growing = plots.some((p) => p.state.kind === 'planted');
+  if (seeds === 0 && field.some((p) => p.state.kind !== 'planted')) add('no-seeds', t('You’re out of seeds. Buy them at the market, or take free ones from the seed crate.'), 'seed-crate');
+  if (!growing && field.every((p) => p.state.kind === 'wild')) add('start', t('Start farming: till a plot in the field with the hoe, then plant seeds in it.'), 'field:tropical-lowland');
+  if (seeds > 0 && field.some((p) => p.state.kind === 'tilled')) add('empty-plots', t('Tilled plots are waiting. Plant seeds in them.'), 'field:tropical-lowland');
+
+  const produce = summarize(state.backpack).filter((s) => getItem(s.itemId)?.kind === 'produce');
+  if (produce.reduce((n, s) => n + s.quantity, 0) >= 6) add('sell', t('Sell some of your harvest at the market for coins.'), 'market');
+  if (claimableCount(state) > 0) add('reward', t('A reward is waiting in your Journal.'), null);
+
+  // While crops grow, there is plenty else to do.
+  if (growing) {
+    add('wait-chop', t('While crops grow: chop trees for wood with the axe. Wood is for building.'), null);
+    add('wait-orders', t('While crops grow: see what villagers want at the order board.'), 'order-board');
+    add('wait-talk', t('While crops grow: talk to the villagers. Some have jobs for you.'), 'warung');
+    if (produce.some((s) => s.quantity >= 4)) add('wait-compost', t('While crops grow: make compost from 4 of any crop at the compost bin.'), 'compost-bin');
+  }
+  return out[0] ?? null;
+}
+
+export interface GuideActivity {
+  id: string;
+  title: string;
+  how: string;
+  /** Done at least once on this farm (null: nothing records it). */
+  done: boolean | null;
+}
+
+/** Everything there is to do, with how, for the Guide (v1.8). */
+export function guideActivities(state: GameState, touch: boolean): GuideActivity[] {
+  const s = state.stats;
+  const pick = (desktop: string, mobile: string): string => (touch ? mobile : desktop);
+  const pct = Math.round(CARE_SPEEDUP * 100);
+  return [
+    { id: 'farm', title: t('Grow crops'), how: pick(t('Till a plot with the hoe, plant seeds, water them, then harvest. With the Auto tool (1), E always does the right step.'), t('Till a plot with the hoe, plant seeds, water them, then harvest. With the Auto tool, the action button always does the right step.')), done: s.harvested > 0 },
+    { id: 'care', title: t('Water and compost'), how: t('Watering and compost each make a crop grow {pct}% faster and give more. Fill the can at the well; make compost at the compost bin.', { pct }), done: s.watered > 0 && s.fertilized > 0 },
+    { id: 'sell', title: t('Sell and buy'), how: t('Sell your harvest at the market stall. Seeds and saplings are sold there too.'), done: s.sold > 0 },
+    { id: 'store', title: t('Store your harvest'), how: t('The barn keeps what your backpack can’t carry.'), done: state.warehouse.storage.stacks.length > 0 },
+    { id: 'wood', title: t('Chop trees'), how: pick(t('Pick the axe (6) and hold E by a tree. Wood is for building, and the tree grows back.'), t('Pick the axe and hold the action button by a tree. Wood is for building, and the tree grows back.')), done: Object.keys(state.nature.trees).length > 0 },
+    { id: 'weeds', title: t('Clear weeds'), how: pick(t('Pick the sickle (7) and press E by a weed patch. Weeds give fiber.'), t('Pick the sickle and tap the action button by a weed patch. Weeds give fiber.')), done: Object.keys(state.nature.weeds).length > 0 },
+    { id: 'rice', title: t('Grow rice'), how: t('Plant rice in the sawah. In the dry season, start the water pump first. When birds come for the rice, pull the tali kaleng.'), done: null },
+    { id: 'orders', title: t('Fill orders'), how: t('The order board lists what villagers want. Deliver it for coins and XP.'), done: s.ordersDelivered > 0 },
+    { id: 'goods', title: t('Make goods'), how: t('The mill and the sambal kitchen turn your harvest into goods worth more.'), done: s.produced > 0 },
+    { id: 'villagers', title: t('Talk to villagers'), how: t('Villagers go about their day around the village. Talk to them for news and jobs.'), done: state.quests.side.length > 0 || state.quests.sideDone.length > 0 },
+    { id: 'build', title: t('Build'), how: t('The hammer at the top builds coops, pens, torches and paths.'), done: state.structures.length > 0 },
+    { id: 'sleep', title: t('Sleep'), how: t('From {time}, sleep in your bed upstairs in the farmhouse to skip to morning.', { time: BEDTIME }), done: null },
+    { id: 'explore', title: t('Explore'), how: t('Look around the village for hidden spots, and wild food to forage.'), done: s.discovered > 0 || s.foraged > 0 },
+    { id: 'quests', title: t('Quests'), how: t('The Journal shows your main quest. Finish it for a reward and the next step.'), done: s.questsClaimed > 0 },
+    { id: 'regions', title: t('New regions'), how: t('Gates lead to new regions with new crops. Open them as you level up.'), done: state.regions.length > 1 },
+  ];
+}

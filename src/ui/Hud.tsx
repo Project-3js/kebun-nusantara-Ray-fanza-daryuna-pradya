@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
-import { useUi, type UiStore } from '../app/uiStore';
+import { useUi, type UiSnapshot, type UiStore } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
-import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, HammerIcon, JournalIcon, MoonIcon, PauseIcon, RainIcon, RotateArrowIcon, SunIcon, ToolIcon, AutoIcon, RainySeasonIcon, DrySeasonIcon } from './icons';
+import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, GuideIcon, HammerIcon, JournalIcon, MoonIcon, PauseIcon, RainIcon, RotateArrowIcon, SunIcon, TipIcon, ToolIcon, AutoIcon, RainySeasonIcon, DrySeasonIcon } from './icons';
 import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
 import { TutorialCoach } from './TutorialCoach';
@@ -46,6 +46,10 @@ function TopBar(): ReactElement {
         <EnvChip />
       </div>
       <div className="topbar__actions">
+        {/* v1.8: every place on the farm and everything there is to do, for players who skipped the tutorial. */}
+        <button className="hud-button" data-tour="guide" onClick={() => commands.openGuide()} aria-label={t('Guide')} title={t('Guide')}>
+          <GuideIcon size={22} />
+        </button>
         <button className="hud-button" data-tour="build" onClick={() => commands.openBuildMenu()} aria-label={t('Build')}>
           <HammerIcon size={22} />
         </button>
@@ -464,18 +468,56 @@ function Toasts(): ReactElement {
   );
 }
 
+/** Anything else holding the player's attention keeps tips out of the way. */
+const tipHidden = (s: UiSnapshot): boolean => s.panel !== null || s.backpackOpen || s.placing !== null || s.sleeping !== 'none' || s.tutorial !== null;
+
+/**
+ * A tip (v1.8): what something is the first time the farmer meets it, or what to do next, with
+ * a button that shows where. Under the quest card on a computer, in its place on a touch screen,
+ * clear of the middle of the view where the farmer is. Hidden while anything else holds the
+ * player's attention.
+ */
+function HintChip(): ReactElement | null {
+  const { store, commands } = useGame();
+  const hint = useUi(store, (s) => s.hint);
+  const busy = useUi(store, tipHidden);
+  const t = useT();
+  if (!hint || busy) return null;
+  return (
+    <aside key={hint.id} className={`hint-chip hint-chip--${hint.kind}`} aria-label={t('Tip')} aria-live="polite">
+      <span className="hint-chip__icon" aria-hidden="true">
+        <TipIcon size={20} />
+      </span>
+      <p className="hint-chip__text">{hint.text}</p>
+      <span className="hint-chip__actions">
+        {hint.placeId && (
+          <button className="btn btn--primary btn--small" onClick={(e) => { e.currentTarget.blur(); commands.showPlace(hint.placeId!); }}>
+            {t('Show it')}
+          </button>
+        )}
+        <button className="btn btn--secondary btn--small" onClick={(e) => { e.currentTarget.blur(); commands.dismissHint(); }}>
+          {t('Got it')}
+        </button>
+      </span>
+    </aside>
+  );
+}
+
 export function Hud(): ReactElement {
   const { store } = useGame();
   const device = useUi(store, (s) => s.inputDevice);
   const placing = useUi(store, (s) => s.placing);
   const sleeping = useUi(store, (s) => s.sleeping);
+  // On a touch screen a tip sits where the quest card is; the card steps aside meanwhile.
+  const tip = useUi(store, (s) => s.hint !== null && !tipHidden(s));
   return (
-    <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}`}>
+    <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}${tip ? ' hud--tip' : ''}`}>
       {/* Also while placing: the joystick walks the farmer, a finger elsewhere moves the building. */}
       {device === 'touch' && <Joystick />}
       <TopBar />
       <div className="hud__left">
         <QuestTracker />
+        <HintChip />
       </div>
       <div className="hud__right">
         <PlotCard />

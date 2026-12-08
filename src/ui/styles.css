@@ -2958,10 +2958,77 @@ input[type='range'] {
   display: grid;
   justify-items: center;
   gap: 6px;
-  padding: 18px 28px 20px;
+  padding: 18px 28px 16px;
   border-radius: 22px;
   background: rgba(253, 246, 230, 0.92);
   box-shadow: var(--shadow);
+}
+
+/* v1.8: says plainly that the card is to be tapped, and pulses gently so the eye finds it. */
+.wake__cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: #2f6b2a;
+  color: #fff8e6;
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #1f4a1c, 0 6px 14px rgba(31, 74, 28, 0.28);
+  animation: wake-cue 1.6s ease-in-out infinite;
+}
+
+.wake__go {
+  font-size: 12px;
+}
+
+.wake:focus-visible {
+  outline: none;
+}
+
+.wake:focus-visible .wake__cue {
+  outline: 3px solid #f2c230;
+  outline-offset: 3px;
+}
+
+/* Runs down to when the farmer gets up by themself. */
+.wake__timer {
+  width: min(220px, 70%);
+  height: 4px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(58, 42, 18, 0.14);
+}
+
+.wake__timer-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #c9862a;
+  transform-origin: left center;
+  animation: wake-timer linear forwards;
+}
+
+@keyframes wake-cue {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes wake-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
 }
 
 /* Night falls over everything while the farmer sleeps. */
@@ -3012,7 +3079,298 @@ input[type='range'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wake {
+  .wake,
+  .wake__cue {
     animation: none;
   }
+}
+
+/* ------------------------------------------------------------------ v1.8: place names, tips, the Guide */
+
+/* Names over the farm's places, drawn over the canvas and under the HUD (see rendering/PlaceLabels.ts). */
+.place-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.place-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 10px 4px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 247, 227, 0.88);
+  color: #2b2118;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(43, 33, 24, 0.22);
+  will-change: transform;
+}
+
+/* A small point under the name, towards the place. */
+.place-label::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: inherit;
+  transform: rotate(45deg);
+  border-radius: 0 0 2px 0;
+}
+
+.place-label.is-muted {
+  background: rgba(236, 228, 210, 0.8);
+  color: #6b5a48;
+  font-weight: 700;
+}
+
+.place-label__far {
+  font-weight: 700;
+}
+
+/* Lit by Show: stands out and says how far it is. */
+.place-label.is-highlight {
+  background: var(--kunyit);
+  color: #2b2118;
+  font-size: 15px;
+  padding: 5px 13px 6px;
+  box-shadow: 0 0 0 3px rgba(255, 247, 227, 0.9), 0 4px 14px rgba(43, 33, 24, 0.35);
+  animation: place-glow 1.2s ease-in-out infinite;
+}
+
+@keyframes place-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(255, 247, 227, 0.9), 0 4px 14px rgba(43, 33, 24, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(242, 181, 49, 0.45), 0 4px 14px rgba(43, 33, 24, 0.35);
+  }
+}
+
+/*
+ * A tip: under the quest card on a computer; on a touch screen in its place (the card steps
+ * aside meanwhile), clear of the farmer in the middle, the joystick and the action button.
+ */
+.hint-chip {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 4px 10px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-line);
+  border-left: 5px solid var(--kunyit);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  animation: hint-in 260ms ease-out;
+}
+
+.hud--touch.hud--tip .hud__left > :not(.hint-chip) {
+  display: none;
+}
+
+.hud--touch .hint-chip {
+  margin-top: 0;
+  width: min(360px, 46vw);
+}
+
+.hint-chip--suggest {
+  border-left-color: var(--daun);
+}
+
+.hint-chip__icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--santan-2);
+  color: var(--kunyit-deep);
+}
+
+.hint-chip--suggest .hint-chip__icon {
+  color: var(--daun);
+}
+
+.hint-chip__text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.hint-chip__actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.hint-chip__actions .btn {
+  min-height: 34px;
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-height: 460px) {
+  .hint-chip__text {
+    font-size: 13px;
+  }
+  .hint-chip {
+    padding: 8px 10px;
+  }
+}
+
+/* The Guide panel. */
+.guide {
+  display: grid;
+  gap: 12px;
+}
+
+.guide__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-place,
+.guide-todo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+  background: var(--panel-raise);
+  border: 1px solid var(--panel-line);
+}
+
+.guide-place h3,
+.guide-todo h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.guide-place p,
+.guide-todo p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+
+.guide-place__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.guide-place__tag {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--santan-2);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: 2px;
+}
+
+.guide-place__show {
+  flex: none;
+  display: inline-grid;
+  justify-items: center;
+  gap: 0;
+  line-height: 1.15;
+}
+
+.guide-place__far {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.guide__count {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.guide-todo {
+  align-items: flex-start;
+}
+
+.guide-todo__check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 2px solid var(--panel-line);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.guide-todo.is-done .guide-todo__check {
+  border-color: var(--daun);
+  background: var(--daun);
+}
+
+/* Skipping the tutorial asks whether to keep tips. */
+.coach__skip-choice {
+  display: grid;
+  gap: 8px;
+}
+
+.coach__skip-q {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .place-label.is-highlight,
+  .hint-chip {
+    animation: none;
+  }
+}
+
+.place-label__arrow:not(:empty) {
+  margin-right: 5px;
+  font-weight: 900;
+}
+
+.guide__tabs {
+  max-width: 400px;
 }

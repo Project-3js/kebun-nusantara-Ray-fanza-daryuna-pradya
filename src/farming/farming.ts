@@ -1,8 +1,8 @@
-import { CROPS, getCrop, type CropDefinition } from '../config/crops';
+import { CROPS, getCrop, type CropDefinition, type GrowthStage } from '../config/crops';
 import { slotFor } from '../config/gameConfig';
 import { FERTILIZER_ITEM_ID } from '../config/items';
 import { applyDeltas, countItem, type Container } from '../inventory/inventory';
-import { growthProgress, harvestOutcome, type HarvestOutcome } from './growth';
+import { growthProgress, harvestOutcome, remainingMs, stageForProgress, type HarvestOutcome } from './growth';
 import { plantedInSeason, rainedOn, seasonAt } from '../environment/environment';
 import { CAN_EMPTY_MESSAGE } from './wateringCan';
 import { t } from '../i18n/i18n';
@@ -144,14 +144,47 @@ export function wateredByRain(plot: Plot, now: number): boolean {
   return plot.state.kind === 'planted' && plot.state.wateredAt === null && isWatered(plot, now);
 }
 
-export function isReady(plot: Plot, now: number): boolean {
-  if (plot.state.kind !== 'planted') return false;
-  const crop = getCrop(plot.state.cropId);
-  return crop !== undefined && growthProgress(plot.state.plantedAt, crop.growthDurationSec, now) >= 1;
+/**
+ * Watering, and compost, each make a crop grow this much faster (v1.8). It counts for the whole
+ * growth, so watering a crop late brings its harvest nearer at once. A crop only ever gains
+ * care (rain or watering stays, compost stays), so its growth never goes backwards.
+ */
+export const CARE_SPEEDUP = 0.15;
+
+/** How long a planted crop takes to grow, with the care it has had so far (v1.8). */
+export function growthSeconds(plot: Plot, now: number): number {
+  const s = plot.state;
+  if (s.kind !== 'planted') return 0;
+  const crop = getCrop(s.cropId);
+  if (!crop) return 0;
+  const care = (isWatered(plot, now) ? 1 : 0) + (s.fertilized ? 1 : 0);
+  return crop.growthDurationSec * (1 - CARE_SPEEDUP * care);
 }
 
-/** The tutorial's "skip the wait" (v1.7) ripens only quick crops: the starter ones, six minutes at most. */
-export const TUTORIAL_RIPEN_MAX_SEC = 6 * 60;
+/** How far a planted crop has grown, 0–1 (0 for anything else). */
+export function plotProgress(plot: Plot, now: number): number {
+  if (plot.state.kind !== 'planted' || !getCrop(plot.state.cropId)) return 0;
+  return growthProgress(plot.state.plantedAt, growthSeconds(plot, now), now);
+}
+
+/** A planted crop's growth stage, with its care (null for anything else). */
+export function plotStage(plot: Plot, now: number): GrowthStage | null {
+  const crop = plot.state.kind === 'planted' ? getCrop(plot.state.cropId) : undefined;
+  return crop ? stageForProgress(plotProgress(plot, now), crop.stageThresholds) : null;
+}
+
+/** Milliseconds until a planted crop is ready, with its care. */
+export function plotRemainingMs(plot: Plot, now: number): number {
+  if (plot.state.kind !== 'planted') return 0;
+  return remainingMs(plot.state.plantedAt, growthSeconds(plot, now), now);
+}
+
+export function isReady(plot: Plot, now: number): boolean {
+  return plot.state.kind === 'planted' && getCrop(plot.state.cropId) !== undefined && plotProgress(plot, now) >= 1;
+}
+
+/** The tutorial's "skip the wait" (v1.7) ripens only quick crops: the starter ones, three minutes at most (v1.8 times). */
+export const TUTORIAL_RIPEN_MAX_SEC = 3 * 60;
 
 /**
  * The growing crop the tutorial's harvest step may ripen at once (v1.7): in a field plot, one
@@ -164,7 +197,7 @@ export function tutorialRipenCandidate(plots: readonly Plot[], now: number): { p
     if (s.kind !== 'planted' || slotFor(p.id)?.type !== 'field') continue;
     const crop = getCrop(s.cropId);
     if (!crop || crop.growthDurationSec > TUTORIAL_RIPEN_MAX_SEC) continue;
-    const remainingMs = s.plantedAt + crop.growthDurationSec * 1000 - now;
+    const remainingMs = plotRemainingMs(p, now);
     if (remainingMs <= 0) continue;
     if (!best || remainingMs < best.remainingMs) best = { plotId: p.id, remainingMs };
   }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AssetCache } from '../assets/AssetCache';
-import type { UiStore, UiSnapshot, ToastMessage, PromptView, PlotCardView, TutorialView } from '../app/uiStore';
+import type { UiStore, UiSnapshot, ToastMessage, PromptView, PlotCardView, TutorialView, PanelView } from '../app/uiStore';
 import { CameraRig } from '../camera/CameraRig';
 import { STAGE_LABELS, getCrop } from '../config/crops';
 import { AUTOSAVE_INTERVAL_MS, INTERACTION, PLAYER, SAWAH_CENTRE, plotLayout, slotFor } from '../config/gameConfig';
@@ -27,7 +27,7 @@ import {
 import { claimSeedCrate, compostCandidate, makeCompost, seedCrateAvailable } from '../farming/farmProps';
 import { createBirdState, peckPlot, stepBirds, type BirdEvent } from '../farming/birds';
 import { workerPhaseAt } from '../npc/schedule';
-import { cropStage, formatDuration, growthProgress, remainingMs } from '../farming/growth';
+import { formatDuration } from '../farming/growth';
 import { PlotRenderer } from '../farming/PlotRenderer';
 import { InputManager, type InputFrame } from '../input/InputManager';
 import { InteractionSystem, type InteractionTarget } from '../interaction/InteractionSystem';
@@ -86,11 +86,11 @@ import { LIGHT_BUDGET } from '../world/torchLights';
 import { mark, rememberedLanguage, setLanguage, t } from '../i18n/i18n';
 import { buildMenuView, structureView } from './buildView';
 import { upgradeBackpack } from '../economy/warehouse';
-import { isWatered, paddyIrrigated, wateredByRain } from '../farming/farming';
+import { CARE_SPEEDUP, growthSeconds, isWatered, paddyIrrigated, plotProgress, plotRemainingMs, plotStage, wateredByRain } from '../farming/farming';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES, getNatureTree, getWeedPatch } from '../config/nature';
 import { clearWeed, weedObstacles, weedStatus } from '../nature/weeds';
 import { advanceSimulation } from './simulation';
-import { canSleep, sleepPlan } from '../sleep/sleep';
+import { WAKE_CARD_MS, canSleep, sleepPlan } from '../sleep/sleep';
 import { bedCentre, bedLyingPose, bedSideSpot, farmhouseFloorAt, isOnFarmhouse } from '../world/farmhouse';
 import { barnStock, kitchenShelf, millStock } from '../world/buildings/stock';
 import { overlaps } from '../world/colliders';
@@ -100,6 +100,20 @@ import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/tree
 import { IMPACT_SECONDS, startHold, stepHold, type ChopHold } from '../nature/chopHold';
 import { NatureRenderer } from '../world/NatureRenderer';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
+import { dueFirstVisit, guidePlaces, visibleLabels, type GuidePlace } from '../guide/places';
+import { guideActivities, placeHint, suggestion, thingHint, type Advice } from '../guide/advice';
+import { PlaceLabels } from '../rendering/PlaceLabels';
+
+/** Seconds without doing anything before the game suggests what to do next (v1.8). */
+export const IDLE_SUGGEST_S = 35;
+/** At least this long between two suggestions, and before one is repeated. */
+export const SUGGEST_GAP_S = 90;
+export const SUGGEST_REPEAT_S = 240;
+/** How long a tip stays up: what something is, and a suggestion. */
+const FIRST_HINT_S = 12;
+const SUGGEST_HINT_S = 15;
+/** How long Show keeps a place's label lit. */
+const HIGHLIGHT_S = 12;
 
 /** Commands the React UI may send. The UI never mutates game state directly. */
 export interface GameCommands {
@@ -113,8 +127,15 @@ export interface GameCommands {
   interact(): void;
   setStick(x: number, y: number): void;
   toggleBackpack(open?: boolean): void;
-  skipTutorial(): void;
+  /** Skips the tutorial; `keepHints` false also turns tips off (v1.8). */
+  skipTutorial(keepHints?: boolean): void;
   replayTutorial(): void;
+  /** Tips (v1.8): close the one showing; turn the camera to a place and light its label. */
+  dismissHint(): void;
+  showPlace(placeId: string): void;
+  openGuide(): void;
+  /** Every tip will be given once more. */
+  resetHints(): Promise<void>;
   nextTutorialStep(): void;
   skipTutorialWait(): void;
   showTutorialPlace(): void;
@@ -198,6 +219,21 @@ export class Game implements GameCommands {
   private paddyWatered = new Map<string, number | null>();
   /** The place in the farm the tutorial's glowing ring points at, if any ('farmer': follow him). */
   private tutorialPoint: THREE.Vector3 | 'farmer' | null = null;
+  /** Names over the farm's places, and the places as they are now (v1.8). */
+  private labels: PlaceLabels | null = null;
+  private places: GuidePlace[] = [];
+  private placesTimer = 0;
+  private viewW = 1;
+  private viewH = 1;
+  /** The place Show lit up, until when (elapsed seconds). */
+  private highlight: { id: string; until: number } | null = null;
+  /** The tip showing, until when; and when the player last did something, for suggestions. */
+  private hint: (Advice & { kind: 'first' | 'suggest'; until: number }) | null = null;
+  private hintTimer = 0;
+  private hintClosedAt = -Infinity;
+  private lastActivityAt = 0;
+  private lastSuggestAt = -Infinity;
+  private readonly suggested = new Map<string, number>();
   private world!: World;
   private player!: Player;
   private camera!: CameraRig;
@@ -325,6 +361,7 @@ export class Game implements GameCommands {
 
     this.world = new World(this.cache, quality.foliageDensity);
     this.renderer.scene.add(this.world.root);
+    this.labels = new PlaceLabels(this.container);
 
     this.player = new Player(this.cache);
     this.renderer.scene.add(this.player.object);
@@ -406,6 +443,8 @@ export class Game implements GameCommands {
       const h = Math.max(1, this.container.clientHeight);
       this.renderer.resize(w, h);
       this.camera.setAspect(w / h);
+      this.viewW = w;
+      this.viewH = h;
     };
     resize();
     const observer = new ResizeObserver(resize);
@@ -441,6 +480,7 @@ export class Game implements GameCommands {
     for (const t of this.toastTimers.values()) clearTimeout(t);
     for (const fn of this.cleanup) fn();
     this.input?.dispose();
+    this.labels?.dispose();
     this.audio?.dispose();
     this.renderer?.dispose();
     this.cache.dispose();
@@ -519,6 +559,7 @@ export class Game implements GameCommands {
       cam.updateMatrixWorld();
     }
     this.renderer.render(this.camera.camera);
+    this.updateLabels(dt);
 
     if (this.mode === 'playing' || this.mode === 'paused') {
       this.hudTimer -= dt;
@@ -618,12 +659,14 @@ export class Game implements GameCommands {
     }
     this.updateChop(dt, input.interactHeld, manual);
     this.updateTutorialGuide(now);
+    this.updateHints(dt, now, focus?.kind ?? null);
   }
 
   // ---------------------------------------------------------------- gameplay
 
   interact(): void {
     if (this.mode !== 'playing' || !this.state) return;
+    this.lastActivityAt = this.elapsed;
     if (this.player.isBusy) {
       this.queuedInteract = true;
       return;
@@ -706,7 +749,7 @@ export class Game implements GameCommands {
     if (!plan.action) {
       if (plot.state.kind === 'planted') {
         const crop = getCrop(plot.state.cropId);
-        if (crop) this.toast(t('{crop} is growing. Ready in {time}.', { crop: t(crop.displayName), time: formatDuration(remainingMs(plot.state.plantedAt, crop.growthDurationSec, now)) }), 'info');
+        if (crop) this.toast(t('{crop} is growing. Ready in {time}.', { crop: t(crop.displayName), time: formatDuration(plotRemainingMs(plot, now)) }), 'info');
       }
       return;
     }
@@ -970,6 +1013,121 @@ export class Game implements GameCommands {
     this.camera.turnToward(this.player.position, p.x, p.z);
   }
 
+  // ---------------------------------------------------------------- the farm's places and tips (v1.8)
+
+  /** The places as they are now (a building built, a gate opened, the language changed). */
+  private refreshPlaces(): void {
+    if (!this.state) return;
+    this.places = guidePlaces(this.state);
+    this.labels?.setPlaces(this.places.map((p) => ({ id: p.id, name: p.name, x: p.x, y: this.world.heightAt(p.x, p.z) + p.lift, z: p.z, muted: p.status !== 'open' })));
+  }
+
+  /** Names over the places near the farmer, on the ground and with nothing else going on. */
+  private updateLabels(dt: number): void {
+    if (!this.labels) return;
+    if (this.state) {
+      this.placesTimer -= dt;
+      if (this.placesTimer <= 0) {
+        this.placesTimer = 1;
+        this.refreshPlaces();
+      }
+    }
+    if (this.highlight && this.elapsed > this.highlight.until) this.highlight = null;
+    const lit = this.highlight?.id ?? null;
+    const on = this.mode === 'playing' && this.state !== null && !this.sleepSeq && !this.placing && this.panel === null && this.interaction.level === 'ground' && this.debugView === null && (this.settings.placeLabels || lit !== null);
+    if (!on) {
+      this.labels.hide();
+      return;
+    }
+    const show = visibleLabels(this.places, this.player.position, lit);
+    this.labels.update(this.camera.camera, this.viewW, this.viewH, this.settings.placeLabels ? show : show.filter((s) => s.id === lit), lit);
+  }
+
+  /**
+   * Tips (v1.8), one at a time and never during the tutorial: what a thing or place is the first
+   * time the farmer meets it, and, after a while with nothing done, what to do next.
+   */
+  private updateHints(dt: number, now: number, focusKind: string | null): void {
+    this.hintTimer -= dt;
+    if (this.hintTimer > 0) return;
+    this.hintTimer = 0.4;
+    const s = this.state!;
+    if (this.hint && this.elapsed > this.hint.until) this.dismissHint();
+    if (!this.settings.hints || s.tutorial.status === 'active') {
+      this.dismissHint();
+      return;
+    }
+    if (this.hint || this.panel !== null || this.backpackOpen || this.placing || this.elapsed - this.hintClosedAt < 3) return;
+    const seen = this.settings.hintsSeen;
+    const touch = this.input.device === 'touch';
+    const thing = focusKind ? thingHint(focusKind, touch) : null;
+    if (thing && !seen.includes(thing.id)) {
+      this.showHint(thing, 'first');
+      return;
+    }
+    if (this.interaction.level === 'ground') {
+      const place = dueFirstVisit(this.places, this.player.position, seen);
+      if (place) {
+        this.showHint(placeHint(place, touch), 'first');
+        return;
+      }
+    }
+    if (this.elapsed - this.lastActivityAt < IDLE_SUGGEST_S || this.elapsed - this.lastSuggestAt < SUGGEST_GAP_S) return;
+    const recent = new Set([...this.suggested].filter(([, at]) => this.elapsed - at < SUGGEST_REPEAT_S).map(([id]) => id));
+    const next = suggestion(s, now, recent);
+    if (next) this.showHint(next, 'suggest');
+  }
+
+  private showHint(advice: Advice, kind: 'first' | 'suggest'): void {
+    this.hint = { ...advice, kind, until: this.elapsed + (kind === 'first' ? FIRST_HINT_S : SUGGEST_HINT_S) };
+    if (kind === 'first') void this.updateSettings({ hintsSeen: [...this.settings.hintsSeen, advice.id] });
+    else {
+      this.suggested.set(advice.id, this.elapsed);
+      this.lastSuggestAt = this.elapsed;
+    }
+    this.store.patch({ hint: { id: advice.id, text: advice.text, placeId: advice.placeId, kind } });
+  }
+
+  dismissHint(): void {
+    if (!this.hint) return;
+    this.hint = null;
+    this.hintClosedAt = this.elapsed;
+    this.store.patch({ hint: null });
+  }
+
+  /** Turns the camera to a place and lights its label for a while (from a tip or the Guide). */
+  showPlace(placeId: string): void {
+    if (!this.state) return;
+    this.refreshPlaces();
+    const p = this.places.find((x) => x.id === placeId);
+    if (!p) return;
+    if (this.panel !== null) this.closePanel();
+    this.camera.turnToward(this.player.position, p.x, p.z);
+    this.highlight = { id: p.id, until: this.elapsed + HIGHLIGHT_S };
+    this.dismissHint();
+  }
+
+  openGuide(): void {
+    if (!this.state) return;
+    this.syncTime();
+    this.refreshPlaces();
+    this.openPanel('guide');
+  }
+
+  async resetHints(): Promise<void> {
+    this.suggested.clear();
+    await this.updateSettings({ hintsSeen: [], hints: true });
+    this.toast(t('Tips will be shown again.'), 'info');
+  }
+
+  private guideView(s: GameState): Extract<PanelView, { kind: 'guide' }> {
+    const at = this.player.position;
+    const places = this.places
+      .filter((p) => p.status !== 'locked' || p.id.startsWith('gate:'))
+      .map((p) => ({ id: p.id, name: p.name, what: p.what, status: p.status, distance: Math.round(Math.hypot(p.x - at.x, p.z - at.z)) }));
+    return { kind: 'guide', places, activities: guideActivities(s, this.input.device === 'touch') };
+  }
+
   /** The Next button of an info step in the tutorial. */
   nextTutorialStep(): void {
     const s = this.state;
@@ -1154,6 +1312,7 @@ export class Game implements GameCommands {
 
   openPanel(id: string): void {
     if (!this.state || this.mode !== 'playing') return;
+    this.lastActivityAt = this.elapsed;
     this.tickEconomy(this.clock.now(), false);
     this.panel = id;
     this.backpackOpen = false;
@@ -1372,6 +1531,16 @@ export class Game implements GameCommands {
       },
       player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, facing: this.player.facing, pose: this.player.visualPose() }),
       house: () => ({ open: this.world.farmhouse.isOpen, level: this.interaction.level }),
+      /** v1.8: the place labels on screen, the tip showing, and a way to skip the wait for a suggestion. */
+      labels: () => this.labels?.shownIds() ?? [],
+      hint: () => this.hint && { id: this.hint.id, kind: this.hint.kind, text: this.hint.text, placeId: this.hint.placeId },
+      idle: () => {
+        this.lastActivityAt = -Infinity;
+        this.lastSuggestAt = -Infinity;
+        this.hintClosedAt = -Infinity;
+      },
+      /** The morning card alone, for looking at it (no night passes). */
+      wakeCard: (lines: string[] = []) => this.store.patch({ wake: { time: '06:00', lines } }),
       /** The walk-in buildings (v1.5): whether each is open (roof faded) and its furniture drawn. */
       buildings: () => this.world.buildings.map((b) => ({ id: b.id, open: b.isOpen, detail: b.detail.visible, enabled: b.enabled })),
       /** Whether anything solid stands between the camera and the farmer's head. */
@@ -1646,7 +1815,7 @@ export class Game implements GameCommands {
     this.sleepSeq.t = 0;
     this.store.patch({ wake: { time: check.ok ? plan.wakeLabel : plan.nowLabel, lines }, sleeping: 'settling' });
     if (this.wakeTimer) clearTimeout(this.wakeTimer);
-    this.wakeTimer = setTimeout(() => this.dismissWake(), 4000);
+    this.wakeTimer = setTimeout(() => this.dismissWake(), WAKE_CARD_MS);
   }
 
   dismissWake(): void {
@@ -2335,6 +2504,7 @@ export class Game implements GameCommands {
     if (panel === 'build') return buildMenuView(s);
     if (panel.startsWith('structure:')) return structureView(s, panel.slice('structure:'.length), now);
     if (panel === 'journal') return journalView(s, now);
+    if (panel === 'guide') return this.guideView(s);
     if (panel.startsWith('gate:')) return gateView(s, panel.slice(5) as RegionId);
     if (panel.startsWith('npc:')) {
       const id = panel.slice(4);
@@ -2358,7 +2528,7 @@ export class Game implements GameCommands {
     }
     const crop = getCrop(st.cropId);
     if (!crop) return { title: t('Unknown crop'), detail: '', progress: null, watered: null, fertilized: null, ready: false };
-    const stage = cropStage(crop, st.plantedAt, now);
+    const stage = plotStage(plot, now) ?? 'seed';
     const ready = stage === 'ready';
     const irrigated = paddy && paddyIrrigated(st.plantedAt);
     const lines: NonNullable<PlotCardView['lines']> = [];
@@ -2367,10 +2537,14 @@ export class Game implements GameCommands {
     // v1.7: a dry paddy waits for the pump; what birds ate shows before the harvest.
     if (paddy && paddyNeedsWater(plot, now)) lines.push({ text: t('Needs water: start the pump by the embung'), tone: 'missing' });
     if ((st.pecked ?? 0) > 0) lines.push({ text: t('Birds ate from it: {n} less at harvest', { n: st.pecked ?? 0 }), tone: 'missing' });
+    // v1.8: care makes it grow faster; say so, or what it would take.
+    const speed = Math.round((1 - growthSeconds(plot, now) / crop.growthDurationSec) * 100);
+    if (!ready && speed > 0) lines.push({ text: t('Grows {n}% faster with its care', { n: speed }), tone: 'ok', extra: true });
+    else if (!ready && !paddy) lines.push({ text: t('Water it or add compost: each makes it grow {n}% faster', { n: Math.round(CARE_SPEEDUP * 100) }), tone: 'missing', extra: true });
     return {
       title: t(crop.displayName),
-      detail: ready ? t('Ready to harvest') : t('{stage}, ready in {time}', { stage: t(STAGE_LABELS[stage]), time: formatDuration(remainingMs(st.plantedAt, crop.growthDurationSec, now)) }),
-      progress: growthProgress(st.plantedAt, crop.growthDurationSec, now),
+      detail: ready ? t('Ready to harvest') : t('{stage}, ready in {time}', { stage: t(STAGE_LABELS[stage]), time: formatDuration(plotRemainingMs(plot, now)) }),
+      progress: plotProgress(plot, now),
       watered: st.wateredAt !== null || irrigated || wateredByRain(plot, now),
       rain: !irrigated && wateredByRain(plot, now),
       fertilized: st.fertilized,
@@ -2471,6 +2645,15 @@ export class Game implements GameCommands {
     this.backpackOpen = false;
     this.movedDistance = 0;
     this.lookAmount = 0;
+    // Tips start afresh with each farm opened (what was seen stays seen).
+    this.hint = null;
+    this.highlight = null;
+    this.hintClosedAt = -Infinity;
+    this.lastActivityAt = this.elapsed;
+    this.lastSuggestAt = -Infinity;
+    this.suggested.clear();
+    this.store.patch({ hint: null });
+    this.refreshPlaces();
     this.input.reset();
     this.input.enabled = true;
     this.mode = 'playing';
@@ -2566,7 +2749,10 @@ export class Game implements GameCommands {
     this.mode = 'menu';
     this.plots.setFocus(null);
     this.plots.setGuide(null);
-    this.store.patch({ screen: 'menu', hasSave: this.loadedState !== null, backpackOpen: false, prompt: null, plotCard: null, tutorial: null, panel: null });
+    this.hint = null;
+    this.highlight = null;
+    this.labels?.hide();
+    this.store.patch({ screen: 'menu', hasSave: this.loadedState !== null, backpackOpen: false, prompt: null, plotCard: null, tutorial: null, panel: null, hint: null });
   }
 
   /** The player picks a tool (toolbar or number keys). */
@@ -2605,11 +2791,20 @@ export class Game implements GameCommands {
     this.publishHud(this.clock.now());
   }
 
-  skipTutorial(): void {
+  skipTutorial(keepHints = true): void {
     if (!this.state) return;
     this.state.tutorial = skipTutorial(this.state.tutorial);
     this.plots.setGuide(null);
-    this.toast(t('Tutorial hidden. You can replay it from the pause menu.'), 'info');
+    if (keepHints) {
+      if (!this.settings.hints) void this.updateSettings({ hints: true });
+      // The first suggestion comes soon after, not after the usual wait.
+      this.lastActivityAt = this.elapsed - IDLE_SUGGEST_S + 8;
+      this.lastSuggestAt = -Infinity;
+      this.toast(t('Tutorial hidden. Tips will show the way; the Guide (?) at the top lists every place.'), 'info');
+    } else {
+      void this.updateSettings({ hints: false });
+      this.toast(t('Tutorial and tips off. The Guide (?) at the top lists every place; tips can be turned on in Settings.'), 'info');
+    }
     this.markDirty(true);
     this.publishHud(this.clock.now());
   }
@@ -2630,6 +2825,7 @@ export class Game implements GameCommands {
     this.applySettings();
     if (this.settings.language !== before) {
       setLanguage(this.settings.language);
+      this.refreshPlaces();
       // Everything the game shows is rebuilt in the new language at once.
       if (this.state) this.publishHud(this.clock.now());
     }

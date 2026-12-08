@@ -117,8 +117,10 @@ test.describe('desktop: the farmhouse and its bed', () => {
     // Exactly the spot (v1.6.1: the farmer used to stop up to 8 cm short of it).
     expect(await readSavedJson(page, 'player.x')).toBeCloseTo(BESIDE_BED.x, 2);
 
-    // Waking: up beside the bed, clear of it, and control returns.
-    await wake.click();
+    // Waking: up beside the bed, clear of it, and control returns. v1.8: the card says how,
+    // and Enter does it.
+    await expect(wake.locator('.wake__cue')).toHaveText(/Click or press Enter to start the day/);
+    await page.keyboard.press('Enter');
     await expect(wake).toHaveCount(0);
     await expect.poll(async () => (await player(page)).pose.pitch, { timeout: 10_000 }).toBe(0);
     await expect(page.locator('.hud--asleep')).toHaveCount(0);
@@ -167,6 +169,7 @@ test.describe('phone: sleeping by touch', () => {
     await expect.poll(async () => (await player(page)).pose.lying, { timeout: 15_000 }).toBe(true);
     const wake = page.getByRole('button', { name: /Good morning/ });
     await expect(wake).toContainText('06:00', { timeout: 20_000 });
+    await expect(wake.locator('.wake__cue')).toHaveText(/Tap anywhere to start the day/);
     await wake.tap();
     await expect(wake).toHaveCount(0);
     await expect.poll(async () => (await player(page)).pose.pitch, { timeout: 10_000 }).toBe(0);

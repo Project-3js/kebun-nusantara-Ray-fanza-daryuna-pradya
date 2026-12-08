@@ -46,12 +46,12 @@ test('the tutorial’s harvest step: skip the wait, the corn ripens at once, har
   await act(page, isMobile);
   await expect.poll(() => readSavedJson(page, `plots.${FIELD_INDEX}.state.kind`)).toBe('planted');
 
-  // On the harvest step the corn still has more than a minute to go: the card says how long,
-  // and offers to skip the wait.
+  // On the harvest step the corn still has most of its minute to go (v1.8: corn takes a
+  // minute): the card says how long, and offers to skip the wait.
   await debug(page, (d) => d.tutorial('harvest'));
   const card = page.getByLabel('Tutorial');
   await expect(card).toContainText('Harvest');
-  await expect(card.locator('.coach__wait')).toContainText(/Ready in 1:[0-2]\d\./);
+  await expect(card.locator('.coach__wait')).toContainText(/Ready in 0:[0-5]\d\./);
   const skip = card.getByRole('button', { name: 'Skip the wait' });
   await press(isMobile, skip);
 

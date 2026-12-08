@@ -160,8 +160,9 @@ test.describe('phone: the guided tutorial', () => {
     await page.getByRole('button', { name: 'Close' }).tap();
     await expect(card).toContainText('Water it');
 
-    // Skip works at any step.
+    // Skip works at any step (v1.8: it asks whether to keep tips).
     await card.getByRole('button', { name: 'Skip tutorial' }).tap();
+    await card.getByRole('button', { name: 'Skip, keep tips' }).tap();
     await expect(card).toHaveCount(0);
     expect(errors).toEqual([]);
   });

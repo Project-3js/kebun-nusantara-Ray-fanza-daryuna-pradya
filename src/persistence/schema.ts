@@ -655,5 +655,14 @@ export function sanitizeSettings(input: unknown): GameSettings {
     showStats: typeof input.showStats === 'boolean' ? input.showStats : DEFAULT_SETTINGS.showStats,
     // Settings saved before v1.3 have no language: they get the default, Bahasa Indonesia.
     language: isLanguage(input.language) ? input.language : DEFAULT_SETTINGS.language,
+    // v1.8: settings saved before have none of these, so labels and tips start on.
+    placeLabels: typeof input.placeLabels === 'boolean' ? input.placeLabels : DEFAULT_SETTINGS.placeLabels,
+    hints: typeof input.hints === 'boolean' ? input.hints : DEFAULT_SETTINGS.hints,
+    hintsSeen: Array.isArray(input.hintsSeen)
+      ? [...new Set(input.hintsSeen.filter((h): h is string => typeof h === 'string' && h.length > 0 && h.length <= 64))].slice(0, MAX_HINTS_SEEN)
+      : [],
   };
 }
+
+/** More than every tip there is; a bound so a bad settings record stays small. */
+export const MAX_HINTS_SEEN = 200;

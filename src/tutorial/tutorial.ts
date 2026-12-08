@@ -170,8 +170,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     kind: 'action',
     target: both('plot'),
     title: 'Harvest',
-    desktop: 'Corn takes about a minute and a half. When it sparkles, stand next to it and press E to harvest.',
-    touch: 'Corn takes about a minute and a half. When it sparkles, stand next to it and tap the action button to harvest.',
+    desktop: 'Corn takes about a minute, less with water and compost. When it sparkles, stand next to it and press E to harvest.',
+    touch: 'Corn takes about a minute, less with water and compost. When it sparkles, stand next to it and tap the action button to harvest.',
   },
   {
     id: 'backpack',

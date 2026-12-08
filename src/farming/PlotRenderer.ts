@@ -6,8 +6,7 @@ import { createRng } from '../core/rng';
 import { mergeParts, paint } from '../rendering/geometry';
 import { sparkleGeometry, sparkleMaterial } from '../rendering/markers';
 import { buildCropGeometry } from './cropModels';
-import { isWatered, ploughedPaddyFlooded, type Plot } from './farming';
-import { cropStage } from './growth';
+import { isWatered, ploughedPaddyFlooded, plotStage, type Plot } from './farming';
 
 const SIZE = FIELD.plotSize;
 
@@ -226,7 +225,8 @@ export class PlotRenderer {
     if (s.kind !== 'planted') return { key: slot.type === 'paddy' ? `${s.kind}:${ploughedPaddyFlooded(now, this.pumpedAt) ? 'wet' : 'dry'}` : s.kind, stage: null };
     const crop = getCrop(s.cropId);
     if (!crop) return { key: 'tilled', stage: null };
-    const stage = cropStage(crop, s.plantedAt, now);
+    // With care it grows faster (v1.8).
+    const stage = plotStage(plot, now) ?? 'seed';
     return { key: `${s.cropId}:${stage}:${isWatered(plot, now) ? 'wet' : 'dry'}`, stage };
   }
 
