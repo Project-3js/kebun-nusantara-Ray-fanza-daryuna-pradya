@@ -274,10 +274,10 @@ Growth times range from 1 minute (corn) to 30 minutes (durian); since v1.8 short
 
 | Region | Status | Unlock (configurable) |
 | --- | --- | --- |
-| Tropical Lowland | Built (starting farm with barn, market, order board, mill, sambal kitchen, embung and sawah) | Start |
-| Highland Plantation | Built | Level 5, 500 coins |
-| Spice Garden | Built | Level 7, 1,000 coins |
-| Fruit Orchard | Built | Level 9, 1,600 coins |
+| Tropical Lowland | Built (starting farm with barn, market, order board, mill, sambal kitchen, embung, sawah and the kali) | Start |
+| Highland Plantation | Built (tea house, Pak Made, waterfall) | Level 5, 500 coins |
+| Spice Garden | Built (spice drying shed, Pak Wayan) | Level 7, 1,000 coins |
+| Fruit Orchard | Built (fruit kitchen, Ci Mei) | Level 9, 1,600 coins |
 
 ## Controls (Built)
 
@@ -333,6 +333,20 @@ For players who skip the tutorial, or forget it:
 - **The Guide** (? at the top): the places with what each is for, and what there is to do with how, ticked once done on this farm.
 - **Skipping the tutorial** asks whether to keep the tips ("Skip, keep tips") or skip everything (tips off); both can be changed in Settings, where "Show every tip again" also lives.
 - Tips are one at a time and never during the tutorial or over a panel.
+
+## The regions filled, the kali (v1.9)
+
+### Workshops
+Each outer region has a workshop beside its field, built from a pegged-out site once the region is open: the **tea house** (highlands, 300 coins: dried tea, strawberry jam, ground coffee, ground Kopi Gayo), the **spice drying shed** (spice garden, 450: turmeric jamu, spice mix, cured vanilla) and the **fruit kitchen** (orchard, 600: candied salak, es buah, durian dodol). They work like the mill: three levels, a queue, storage, production workers. Their goods are worth about one and a half times what goes in, and come into the market's daily prices and the order board once their crops can be grown. Three main quests after "King of fruits" ask for each to be built.
+
+### Region villagers
+Pak Made, Pak Wayan and Ci Mei tend their field from 6:00 to 9:00 and 13:00 to 16:00, work at the workshop from 9:00 to 12:00 and 16:00 to 18:00, and rest at home otherwise. Their panel opens the workshop (or shows its site). Each offers three new jobs for the workshop's goods, once it is built.
+
+### The kali
+A spring at the foot of the east hills feeds a stream into the embung; in the rainy season the full embung spills into a stream that runs south and out through the hills (its bed dry in the dry season). Stepping stones cross the spring stream and an arched footbridge the spill; nothing may be built on the water, its banks or the ways onto the crossings. The south-east meadow with the chest by the pond lies across the water.
+
+### Phones first
+The game is made for phones (TD-78). The season pill explains itself on a tap; the Guide states the goal ("Your goal") and the controls; the touch controls appear once after skipping the tutorial; a place's name never covers the farmer.
 
 ## Languages (v1.3)
 

@@ -1,8 +1,36 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-08.
+Last updated: 2026-12-09.
 
-## Current: v1.8 — Finding the way without the tutorial; faster crops (branch `feature/v1.8-panduan`, on top of v1.7; not deployed)
+## Current: v1.9 — Phones first; a workshop and a villager's day in each region; the kali (branch `feature/v1.9-wilayah`, on top of v1.8; not deployed)
+
+After the v1.8 review (a newcomer's view, "a river must start and end somewhere", the other regions checked for bugs) the owner asked for every finding to be fixed, and set the game as phones only (Android and iPhone): new work for phones, the computer left working as it is. Approved: a workshop and a villager in each region; the kali from the east hill into the embung; phones first.
+
+### Implemented
+1. Fixes from the review: the waterfall's water (it stood inside the rock) and the pine through its rock; a place's name over the farmer; the top bar cut off on small phones (TD-78).
+2. The season pill says "day 6/10" and explains itself on a tap; the Guide states the goal and shows the controls; the touch controls once after skipping the tutorial (TD-84).
+3. A workshop in each region with ten new goods (TD-80); the region villagers' days, their panel opening the workshop, nine side quests and three main quests (TD-82).
+4. The kali: a spring stream into the embung, the spill out of it through the hills, stepping stones and a footbridge, dry in the dry season (TD-83).
+5. Save schema 11 with an explicit migration that clears the way (TD-81); scenery cleared without moving the rest (TD-79).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| The review's bugs fixed | Unit-tested, visually checked | Screenshots of the waterfall, the field's name above the farmer, the top bar at five phone sizes; `tests/unit/guide.test.ts` (labels keep off the farmer) |
+| A newcomer on a phone learns the goal and the controls | Browser-tested, visually checked | `e2e/v19.spec.ts` (season note, controls once after skipping, the Guide's goal and controls); screenshots in phone emulation |
+| Each region has a workshop and a villager with a day and jobs | Unit- and browser-tested, visually checked | `tests/unit/workshops.test.ts`, `tests/unit/regionVillagers.test.ts`, `e2e/v19.spec.ts` (building the tea house, making jam); screenshots |
+| The kali starts and ends somewhere, and runs downhill | Unit- and browser-tested, visually checked | `tests/unit/kali.test.ts` (levels, channel, colliders, crossings, villagers' paths), `e2e/v19.spec.ts` (crossing the bridge, stopped beside it); screenshots in both seasons |
+| Old saves load (schema 11, explicit migration) | Unit-, integration- and browser-tested | `tests/unit/workshops.test.ts`, `tests/integration/v19Migration.test.ts` (a real v1.8 save), every older fixture, `e2e/v19.spec.ts` |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (phone sizes in Chromium emulation only).
+- A player's paths, fences or decorations standing where the new things are, are put away rather than moved (placed again for free); a fully built-up region could leave an occupied animal house with nowhere to go (TD-81).
+- The region villagers do not take shelter from rain or chat with each other.
+- The workshops have no interiors.
+
+## v1.8 — Finding the way without the tutorial; faster crops (done; branch `feature/v1.8-panduan`, on top of v1.7; not deployed)
 
 Asked for by the owner: players who skip the tutorial should still understand the game and its places (the house, the lumbung…), the morning card should show it is to be tapped, players should learn that trees can be chopped, and crops grow too slowly (his mentor's view). Approved: a tiered cut in growing times with care that speeds growth, XP following the time and prices unchanged.
 

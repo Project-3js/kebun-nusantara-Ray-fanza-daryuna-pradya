@@ -2,6 +2,51 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.9.0] — 2026-12-09 — Phones first; a workshop and a villager's day in each region; the kali (branch `feature/v1.9-wilayah`, on top of v1.8.0; not yet deployed)
+
+After the v1.8 review ("would someone who skipped the tutorial understand the game?", "a river must start and end somewhere", "check the other regions for bugs"), the owner asked for every finding to be fixed, and said the game is for Android and iPhone only: new work is designed and checked for phones, the computer keeps working as before. Approved: "a workshop and a villager in each region", "east hill → embung" for the kali, "phones first, computer left as it is".
+
+### Fixed
+- **The waterfall in the highlands now has water.** Its sheet of water stood inside the rock, so only a rock and a puddle showed, and a pine grew through the rock. Now water pours over a stone lip, down the cliff between two boulders into a pool, with white water where it lands; the streaks slide down. It faces into the region. Scenery no longer grows through it.
+- **A place's name no longer covers the farmer.** Standing in the field, "Field" sat on top of him; any name that would cover the farmer now moves up above him.
+- **Place names no longer hide half under the cards and buttons.** On an iPhone 13-sized screen "Field" sat half under the quest card. A name that would sit under the quest card, a tip, the tutorial's card, the plot card, the joystick, the action button or the bars is now left out; one the Guide lights steps below the card instead.
+- **The top bar fits small phones.** On phones narrower than about 720 px (e.g. Galaxy S9+, small iPhones in landscape) the backpack and Pause buttons were cut off at the right edge. Below 820 px the pills and buttons tighten and the level's progress becomes a ring round its number; below 620 px the weather icon goes (the clock stays). Checked in emulation down to 568 px wide.
+
+### Changed
+- **The season says what it is.** The pill shows "day 6/10" beside the season's icon (on wider screens after the season's name), and a tap opens a short note: the season and its day, what it means for the farm (rain waters the crops, or water them and start the pump; which crops give one more when planted now), when the next season comes, and the time and weather. It closes by itself.
+- **The Guide says what the game is for** ("Your goal": grow, sell or process, level up to open the three regions, each with its own workshop and villager; the main quest shows the next step; areas open so far) and has a **Controls** tab: on a touch screen a little map of the screen with its controls numbered (joystick, dragging and pinching the view, tapping things, the big button, the tools, the top buttons); with a keyboard, the keys.
+- **Skipping the tutorial on a touch screen shows the controls once** (they were what the tutorial taught first), instead of the note about tips; "Got it, let's play" closes them. With a keyboard nothing changes.
+
+### Added: a workshop in each region
+- **Tea house (Rumah teh & kopi)** in the Highland Plantation: dried tea, strawberry jam, ground coffee and ground Kopi Gayo. 300 coins.
+- **Spice drying shed (Jemuran rempah)** in the Spice Garden: turmeric jamu, spice mix and cured vanilla. 450 coins.
+- **Fruit kitchen (Dapur buah)** in the Fruit Orchard: candied salak, es buah and durian dodol. 600 coins.
+- Each stands beside its region's field on a pegged-out site with a sign until built, works like the mill (three levels, a queue, storage, production workers can be assigned to it: they walk out along the region's road), and is drawn in its region's style. Ten new goods, each worth about one and a half times what goes into it, with their own pictures; they come into the market's prices and the order board once their crops can be grown.
+
+### Added: the region villagers' days and jobs
+- **Pak Made, Pak Wayan and Ci Mei** now tend their field in the morning and afternoon, work at their region's workshop before and after lunch, and rest at home in between and at night, walking between the three along ways kept clear (nothing grows or may be built on them). They say what they are doing, ask for their workshop until it is built, and their panel opens it ("See where the tea house can be built" / "Use the tea house").
+- **Nine new side quests**, three each, for the workshops' goods (jam for the market in town, jamu for the pickers, dodol for a wedding…), and **three main quests** after "King of fruits": build each workshop (one already built counts at once).
+
+### Added: the kali
+- **Where the embung's water comes from and goes.** A spring at the foot of the east hills feeds a stream that winds west along the meadow's natural low into the embung; in the rainy season the full embung spills over its south rim into a second stream that runs south and leaves the basin through a gorge in the southern hills. Its water only ever runs downhill (levels worked out from the ground and checked by tests). In the dry season the spring still runs (with a little fall into the low embung), and the southern stream's bed lies dry.
+- **Stepping stones** over the spring stream and an arched **wooden footbridge** over the spill; the farmer cannot walk into the water elsewhere, and villagers find their way over the bridge. The bridge, the stones and the spring carry names and explain themselves the first time.
+- Reeds and stones along the banks; four draw calls in all. The stream is hidden in the regions, and its edge colliders are cheap to test: collisions in the lowland cost less than in v1.8 (measured: 159 → 97 ms per 10 000 checks).
+
+### Save (schema 10 → 11)
+- **Explicit migration, tested.** Farms saved before get the three workshops, not built. Anything a player built where v1.9 now needs the ground (a workshop's site, the kali and its banks, a region villager's way) could otherwise not be loaded, so it is moved: **an animal house to the nearest free spot in the same region, with its animals, level and goods; anything else (a path, fence, bench…) is put away and can be placed again for free from the build menu.** Everything else in the save is untouched. Checked with a real save written by the v1.8 build (a coop with hens on the tea house's site, a fence across the kali).
+- A farmer saved standing where the kali now runs is put on its nearer bank when the farm opens (the save's position itself is not migrated).
+- A save from v1.9 cannot be opened by v1.8 (as with every schema change).
+
+### Tests
+- New unit tests: the workshops (sites clear of everything, scenery unchanged, recipes from their own region and worth more, built from their site, the Guide, the order board), the migration (`workshops`); the region villagers' days, clear ways, getting where their day has them while seen, greetings and their panel (`regionVillagers`); the kali (always downhill, a channel with banks, clear of the farm, the farmer kept out of the water but crossing on the stones and the bridge, villagers' paths, nothing built or grown on it) (`kali`); labels keeping off the farmer and from under the HUD's cards (`guide`); a farmer saved in a stream put on its bank (`kali`); the sambal kitchen's and the workshops' colliders (`interiorContents`).
+- New integration test: a real v1.8 save loads into v1.9 (`v19Migration`).
+- New end-to-end tests (computer and phone emulation): the season note; the controls after skipping on a touch screen, once; the Guide's goal and controls; building the tea house and making jam; crossing the footbridge (and being stopped by the water beside it); a v1.8 save loading with its coop moved.
+- End-to-end tests made sturdier: a season can change during a long test and show its own message, so tests look for their message among the messages shown rather than expecting only one; tests that set up a farm's buildings include the three workshops. The v1.8 test of the place names now expects, on a phone, the well's name to be left out where the plot card covers it, and checks that no name shown overlaps a card or button.
+
+### Compatibility
+- **Save schema 11** (see above). Settings unchanged.
+- The computer keeps working as before; new work was designed for and checked in phone emulation (Pixel 7, Galaxy S9+, Moto G4, iPhone SE, iPhone 13 sizes in Chromium), not on physical phones.
+
 ## [1.8.0] — 2026-12-08 — Finding the way without the tutorial; faster crops (branch `feature/v1.8-panduan`, on top of v1.7.0; not yet deployed)
 
 The owner asked for players who skip the tutorial to still understand the game and its places (the house, the lumbung and so on), for the morning card to show that it is to be tapped, for players to learn that trees can be chopped, and, after his mentor found crops slow to grow, for shorter growing times. Approved: "tiered cut" (short crops about half, long ones about a third; watering and compost each make a crop grow about 15% faster) and "XP follows the time, prices stay".
