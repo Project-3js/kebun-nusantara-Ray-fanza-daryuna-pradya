@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { STAND, continueFromPreparedSave, enableDiagnostics, readSavedJson, watchErrors } from './helpers';
+import { STAND, WORKSHOP_STATES, continueFromPreparedSave, enableDiagnostics, readSavedJson, watchErrors } from './helpers';
 
 /**
  * v1.5: the barn, the mill, the sambal kitchen and the worker hut can be walked into. From the
@@ -24,6 +24,7 @@ const STOCKED_BUILDINGS = (now: number) => {
   return [
     { id: 'corn-mill', owned: true, level: 1, queue: [], storage: { capacity: 10, maxItems: 6, stacks: [{ itemId: 'rice-grain', quantity: 3 }] } },
     { id: 'sambal-kitchen', owned: true, level: 1, queue: [], storage: { capacity: 10, maxItems: 6, stacks: [{ itemId: 'sambal', quantity: 2 }] } },
+    ...WORKSHOP_STATES,
   ];
 };
 

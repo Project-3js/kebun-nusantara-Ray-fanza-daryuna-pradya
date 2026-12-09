@@ -11,7 +11,9 @@ import { getItem } from '../config/items';
 import type { GameState, PlacedStructure } from '../game/state';
 import { playerLevel } from '../progression/progression';
 import { COMPOST_BIN_POS, FACILITY_SITES, FENCE, HOUSE, POND, SAWAH, SEED_CRATE_POS, WELL } from '../world/layout';
-import { terrainHeight } from '../world/terrain';
+import { naturalHeight, terrainHeight } from '../world/terrain';
+import { kaliKeepOut } from '../world/kali';
+import { REGION_DAYS, regionWays } from '../npc/regionDay';
 import { constrainToWorld } from '../world/walkable';
 import { t } from '../i18n/i18n';
 
@@ -77,6 +79,18 @@ function fixedBlockers(): { rects: Rect[]; circles: Array<{ x: number; z: number
     ...DISCOVERIES.map((d) => ({ x: d.x, z: d.z, r: 2.5 })),
     ...FORAGE_SPOTS.map((f) => ({ x: f.x, z: f.z, r: 1.8 })),
   ];
+  // v1.9: the kali, its banks and the ways onto its crossings.
+  const kali = kaliKeepOut(naturalHeight);
+  for (const c of kali.band) circles.push({ x: c.x, z: c.z, r: c.bank + 1.0 });
+  for (const a of kali.approach) circles.push({ x: a.x, z: a.z, r: 1.6 });
+  // v1.9: the region villagers' ways between home, field and workshop stay open.
+  for (const id of Object.keys(REGION_DAYS)) {
+    for (const w of regionWays(id)) {
+      const len = Math.hypot(w.bx - w.ax, w.bz - w.az);
+      const n = Math.max(1, Math.ceil(len / 0.7));
+      for (let i = 0; i <= n; i++) circles.push({ x: w.ax + ((w.bx - w.ax) * i) / n, z: w.az + ((w.bz - w.az) * i) / n, r: 1.1 });
+    }
+  }
   return { rects, circles };
 }
 

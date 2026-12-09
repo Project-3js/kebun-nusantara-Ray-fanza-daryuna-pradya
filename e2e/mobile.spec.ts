@@ -240,7 +240,7 @@ test('touch layout: tap the ground to put a building there, drag it with a finge
   expect(await placing()).toMatchObject({ gx: 26, gz: -10 });
 
   await bar.getByRole('button', { name: 'Place' }).tap();
-  await expect(page.locator('.toast')).toContainText('Bamboo torch placed.');
+  await expect(page.locator('.toast').filter({ hasText: 'Bamboo torch placed.' })).toBeVisible();
   await expect.poll(() => readSavedJson(page, 'structures.0.gx')).toBe(26);
   expect(await readSavedJson(page, 'structures.0.gz')).toBe(-10);
   await cdp.detach();

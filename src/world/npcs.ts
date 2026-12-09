@@ -16,7 +16,13 @@ import { ACTIVITY_LABELS, SCHEDULES, blockAt, isCovered, movesUnderCover, worker
 import type { CarryVisual, ToolVisual } from '../player/characterModel';
 import { Player, type ActionAnimation, type SeatPose } from '../player/Player';
 import type { Collider, Point2 } from './colliders';
-import { FACILITY_SITES, facilityFront } from './layout';
+import { FACILITY_SITES, facilityFront, isWorkshop } from './layout';
+import { REGION_ACTIVITY_LABELS, REGION_DAYS, regionActivityAt, type RegionActivity, type RegionDay } from '../npc/regionDay';
+
+/** Region villagers this far from the farmer, and out of view, are simply placed (v1.9). */
+const REGION_UNSEEN = 20;
+/** How briskly they walk (a fraction of the farmer's walking speed). */
+const REGION_PACE = 0.42;
 import { REST_SPOTS, WALK_IN_BUILDINGS, WORK_SPOTS, groundFrame } from './buildings';
 import type { BuildingId } from './walkIn';
 
@@ -52,7 +58,7 @@ type Step =
   | { t: 'gear'; tool?: ToolVisual; carry?: CarryVisual }
   | { t: 'sweep'; to: Point2 }
   | { t: 'vanish' }
-  | { t: 'remote'; stops: readonly Point2[] }
+  | { t: 'remote'; stops: readonly Point2[]; anim?: ActionAnimation; face?: number }
   | { t: 'loop'; to: number };
 
 interface Actor {
@@ -99,6 +105,9 @@ interface Actor {
   shelter: number | null;
   /** Seconds left squeezing past a farmer who stands in the way (v1.7). */
   squeeze: number;
+  /** A region villager's part of the day (v1.9), and whether they are walking to it. */
+  regionAct: RegionActivity | null;
+  regionWalking: boolean;
 }
 
 const WORKER_LOOKS: readonly NpcLook[] = [
@@ -141,6 +150,21 @@ for (const slot of plotLayout()) {
   WORK_PLOTS.set(slot.region, list);
 }
 for (const [region, list] of WORK_PLOTS) WORK_PLOTS.set(region, list.filter((_, i) => i % 3 === 0));
+
+/** The far region a worker's job is in, if any: a region's fields, or a region's workshop (v1.9). */
+function farRegion(assignment: string | null | undefined): RegionId | null {
+  if (!assignment) return null;
+  if (isWorkshop(assignment)) return FACILITY_SITES[assignment].region ?? null;
+  return REGION_ROADS[assignment as RegionId] ? (assignment as RegionId) : null;
+}
+
+/** Where a worker stands at a region workshop (v1.9): two spots at its open front. */
+function workshopStops(id: string): Point2[] {
+  const site = FACILITY_SITES[id as keyof typeof FACILITY_SITES];
+  const front = facilityFront(site, 0.55);
+  const side = { x: Math.cos(site.rotY), z: -Math.sin(site.rotY) };
+  return [-0.8, 0.8].map((k) => ({ x: front.x + side.x * k, z: front.z + side.z * k }));
+}
 
 /** The way into a walk-in building: in front, outside the door, just inside. */
 function doorway(id: BuildingId): { stand: Point2; out: Point2; in: Point2 } {
@@ -219,6 +243,8 @@ export class NpcManager {
       rng: createRng(seed),
       shelter: null,
       squeeze: 0,
+      regionAct: null,
+      regionWalking: false,
     };
     this.actors.set(id, actor);
     return actor;
@@ -292,11 +318,14 @@ export class NpcManager {
   /** Walking somewhere (their interaction target is easier to miss then). */
   isWalking(id: string): boolean {
     const a = this.actors.get(id);
+    if (a?.regionAct) return a.regionWalking;
     return a !== undefined && a.steps[a.si]?.t === 'go' && !a.greeting && !a.chat;
   }
 
   /** What the villager is doing, as a label key for the panel. */
   activityOf(id: string): string | null {
+    const a = this.actors.get(id);
+    if (a?.regionAct) return REGION_ACTIVITY_LABELS[a.regionAct];
     const kind = this.activityKind(id);
     return kind ? ACTIVITY_LABELS[kind as keyof typeof ACTIVITY_LABELS] : null;
   }
@@ -304,6 +333,7 @@ export class NpcManager {
   /** The current activity's kind (greetings, tests); null for villagers without a schedule. */
   activityKind(id: string): string | null {
     const a = this.actors.get(id);
+    if (a?.regionAct) return a.regionAct;
     if (!a || (a.kind === 'villager' && !SCHEDULES[a.def!.id])) return null;
     return a.chat ? 'chat' : a.label;
   }
@@ -553,6 +583,14 @@ export class NpcManager {
       steps.push({ t: 'loop', to: first });
       return steps;
     }
+    // v1.9: at a region workshop, out along that region's road and on to its front.
+    if (w.kind === 'production' && isWorkshop(assignment)) {
+      const r = ROADS_HOME[REGION_ROADS[FACILITY_SITES[assignment].region!]!];
+      const steps: Step[] = [reset];
+      if (!a.remote) steps.push({ t: 'go', to: r.edge, leave: this.leaving(a), exits: true, who: 'worker' }, { t: 'go', to: r.away, who: 'worker' });
+      steps.push({ t: 'remote', stops: workshopStops(assignment), anim: 'use', face: FACILITY_SITES[assignment].rotY + Math.PI });
+      return steps;
+    }
     // In the barn, the mill or the sambal kitchen: in through the door to the spots inside.
     const id = (w.kind === 'warehouse' ? 'barn' : assignment) as BuildingId;
     const spots = (WORK_SPOTS[id] ?? []).map((s) => ({ ...groundFrame(id).toWorld(s.x, s.z), face: groundFrame(id).yaw(s.yaw) }));
@@ -688,9 +726,9 @@ export class NpcManager {
     }
   }
 
-  private remoteLoop(stops: readonly Point2[]): Step[] {
+  private remoteLoop(stops: readonly Point2[], anim: ActionAnimation = 'harvest', face?: number): Step[] {
     const steps: Step[] = [];
-    for (const p of stops) steps.push({ t: 'go', to: p, direct: true }, { t: 'wait', seconds: 9 + Math.random() * 5, anim: 'harvest', every: 2.6 });
+    for (const p of stops) steps.push({ t: 'go', to: p, direct: true }, { t: 'wait', seconds: 9 + Math.random() * 5, anim, every: anim === 'use' ? 3 : 2.6, ...(face !== undefined ? { face } : {}) });
     steps.push({ t: 'loop', to: 0 });
     return steps;
   }
@@ -759,7 +797,9 @@ export class NpcManager {
       else if (!c.a.onStage && c.a.kind === 'villager' && !c.home) this.arrive(c.a);
     }
     for (const a of this.actors.values()) {
-      if (a.kind === 'villager' && !SCHEDULES[a.def!.id]) this.updateStatic(a, dt, f);
+      const region = a.kind === 'villager' ? REGION_DAYS[a.def!.id] : undefined;
+      if (region) this.updateRegional(a, region, dt, f);
+      else if (a.kind === 'villager' && !SCHEDULES[a.def!.id]) this.updateStatic(a, dt, f);
       else this.step(a, dt, f, grid);
     }
     this.chatClock -= dt;
@@ -782,6 +822,57 @@ export class NpcManager {
     a.body.place(road.away.x, road.away.z, faceTowards(road.away, road.edge), this.heightAt(road.away.x, road.away.z));
     a.inside = null;
     this.setStage(a, true);
+  }
+
+  /**
+   * The villagers of the outer regions (v1.9) between home, their field and their workshop, along
+   * straight lines kept clear (regionDay.ts). Out of sight and far from the farmer they are simply
+   * where their day has them; near the farmer they stop and turn to him.
+   */
+  private updateRegional(a: Actor, d: RegionDay, dt: number, f: NpcFrame): void {
+    const act = regionActivityAt(this.hourNow);
+    if (act !== a.regionAct) {
+      a.regionAct = act;
+      a.best = Infinity;
+      a.stuck = 0;
+    }
+    const spot = d.spots[act];
+    const pos = a.body.position;
+    const farmerD = Math.hypot(f.player.x - pos.x, f.player.z - pos.z);
+    const dx = spot.x - pos.x;
+    const dz = spot.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.05 && farmerD > REGION_UNSEEN && !f.visible(pos) && !f.visible(spot)) {
+      a.body.place(spot.x, spot.z, spot.face, this.heightAt(spot.x, spot.z));
+      a.regionWalking = false;
+      return;
+    }
+    const near = farmerD < 3.2;
+    const farmerOnSpot = Math.hypot(spot.x - f.player.x, spot.z - f.player.z) < 0.8 && dist < 1.5;
+    if (dist > 0.12 && !near && !farmerOnSpot && a.stuck < 4) {
+      a.regionWalking = true;
+      const heading = Math.atan2(dx, dz);
+      if (Math.abs(Math.atan2(Math.sin(heading - a.body.facing), Math.cos(heading - a.body.facing))) > 1.6) {
+        a.body.faceTowards(spot.x, spot.z, dt, 9);
+        a.body.update(dt, { x: 0, z: 0 }, false, f.colliders, f.bounds, this.heightAt);
+        return;
+      }
+      a.body.update(dt, { x: (dx / dist) * REGION_PACE, z: (dz / dist) * REGION_PACE }, false, f.colliders, f.bounds, this.heightAt);
+      if (dist < a.best - 0.05) {
+        a.best = dist;
+        a.stuck = 0;
+      } else a.stuck += dt;
+      return;
+    }
+    a.regionWalking = false;
+    if (near) a.body.faceTowards(f.player.x, f.player.z, dt, 6);
+    else a.body.faceTowards(pos.x + Math.sin(spot.face), pos.z + Math.cos(spot.face), dt, 4);
+    a.animTimer -= dt;
+    if (!near && spot.anim && dist < 0.6 && a.animTimer <= 0) {
+      a.animTimer = (spot.anim === 'use' ? 4 : 6) + a.rng() * 5;
+      a.body.playAction(spot.anim);
+    }
+    a.body.update(dt, { x: 0, z: 0 }, false, f.colliders, f.bounds, this.heightAt);
   }
 
   /** Villagers far off in the other regions keep to their place, working now and then. */
@@ -898,13 +989,13 @@ export class NpcManager {
       a.inside = null;
       a.body.place(first.x, first.z, a.body.facing, this.heightAt(first.x, first.z));
       this.setStage(a, true);
-      a.steps = [...a.steps.slice(0, a.si + 1), ...this.remoteLoop(s.stops)];
+      a.steps = [...a.steps.slice(0, a.si + 1), ...this.remoteLoop(s.stops, s.anim, s.face)];
       a.si++;
       return;
     }
     // Coming back: from the far region to the road's end in the lowland, unseen.
     if (f.visible(a.body.position)) return;
-    const road = ROADS_HOME[REGION_ROADS[a.worker?.assignment as RegionId] ?? 'west'];
+    const road = ROADS_HOME[REGION_ROADS[farRegion(a.worker?.assignment) ?? 'spice-garden'] ?? 'west'];
     a.remote = false;
     a.body.place(road.away.x, road.away.z, faceTowards(road.away, road.edge), this.heightAt(road.away.x, road.away.z));
     a.si++;

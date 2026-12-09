@@ -2,7 +2,7 @@ import type { RegionId } from '../config/crops';
 import { DEFAULT_LANGUAGE, type Language } from '../i18n/i18n';
 import { STARTING_COINS, WAREHOUSE_LEVELS } from '../config/economy';
 import { BACKPACK_CAPACITY, PLAYER, STARTER_KIT, plotLayout } from '../config/gameConfig';
-import { BUILDINGS, type ItemAmount } from '../config/production';
+import { BUILDINGS, type BuildingDefinition, type ItemAmount } from '../config/production';
 import type { Plot, ToolId } from '../farming/farming';
 import { fullCan, type WateringCan } from '../farming/wateringCan';
 import { applyDeltas, createContainer, type Container } from '../inventory/inventory';
@@ -172,14 +172,18 @@ export interface GameState {
 /** Slot capacity of every production storage; the binding limit is `storageItems`. */
 export const PRODUCTION_STORAGE_SLOTS = 10;
 
-export function createBuildingStates(): BuildingState[] {
-  return BUILDINGS.map((b) => ({
+export function createBuildingState(b: BuildingDefinition): BuildingState {
+  return {
     id: b.id,
     owned: b.buildCost === 0,
     level: 1,
     queue: [],
     storage: createContainer(PRODUCTION_STORAGE_SLOTS, [], b.levels[0]!.storageItems),
-  }));
+  };
+}
+
+export function createBuildingStates(): BuildingState[] {
+  return BUILDINGS.map(createBuildingState);
 }
 
 export function emptyStats(): GameStats {

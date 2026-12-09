@@ -9,7 +9,7 @@ test('main quest: claim the reward once from the tracker, and it is saved', asyn
   const tracker = page.getByLabel('Current quest');
   await expect(tracker).toContainText('A first harvest');
   await tracker.getByRole('button', { name: 'Claim reward' }).click();
-  await expect(page.locator('.toast')).toContainText('Quest complete: A first harvest');
+  await expect(page.locator('.toast').filter({ hasText: 'Quest complete: A first harvest' })).toBeVisible();
   await expect(tracker).toContainText('Market day');
   await expect(tracker.getByRole('button', { name: 'Claim reward' })).toHaveCount(0);
   await expect.poll(() => readSavedJson(page, 'quests.mainIndex')).toBe(1);
@@ -39,7 +39,7 @@ test('region gate: opens at level 5 for 500 coins and stays open after reload', 
   const dialog = page.getByRole('dialog', { name: 'Highland Plantation' });
   await expect(dialog.locator('.reqs li.is-met')).toHaveCount(2);
   await dialog.getByRole('button', { name: 'Open the gate' }).click();
-  await expect(page.locator('.toast')).toContainText('The gate to the Highland Plantation is open!');
+  await expect(page.locator('.toast').filter({ hasText: 'The gate to the Highland Plantation is open!' })).toBeVisible();
   await expect.poll(() => readSavedJson(page, 'regions')).toEqual(['tropical-lowland', 'highland-plantation']);
   await expect.poll(() => readSaved(page, 'coins')).toBe(300);
   await page.reload();
@@ -91,7 +91,7 @@ test('workers: hire, assign, and they harvest while the game is closed', async (
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Worker hut' });
   await dialog.getByRole('button', { name: 'Hire a field worker' }).click();
-  await expect(page.locator('.toast')).toContainText('joined your farm');
+  await expect(page.locator('.toast').filter({ hasText: 'joined your farm' })).toBeVisible();
   await dialog.getByLabel('Job for Pak Joko').selectOption('tropical-lowland');
   await expect.poll(() => readSavedJson(page, 'workers.list.0.assignment')).toBe('tropical-lowland');
   await page.keyboard.press('Escape');
@@ -131,7 +131,7 @@ test('exploration: discover the old shrine once and find rare seeds', async ({ p
   await continueFromPreparedSave(page, { ...STAND.shrine, items: [] });
   await expect(page.locator('.prompt')).toContainText('Look around');
   await page.keyboard.press('KeyE');
-  await expect(page.locator('.toast')).toContainText('Discovered: Old banyan shrine');
+  await expect(page.locator('.toast').filter({ hasText: 'Discovered: Old banyan shrine' })).toBeVisible();
   await expect(page.locator('.prompt')).toContainText('Old banyan shrine');
   await page.keyboard.press('KeyB');
   await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: 'Honey Pineapple seeds' })).toContainText('4');

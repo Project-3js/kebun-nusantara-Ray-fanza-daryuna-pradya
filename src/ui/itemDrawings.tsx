@@ -613,6 +613,162 @@ const fiber: Draw = () => (
   </>
 );
 
+// ---------------------------------------------------------------- the region workshops' goods (v1.9)
+
+/** A kraft-paper pouch with a folded top and a round label, for tea and Gayo coffee. */
+function pouch(body: string, label: ReactNode): ReactElement {
+  return (
+    <g>
+      <path d="M8.4 9.4h15.2l1.4 17.4c.1 1.3-.9 2.4-2.2 2.4H9.2c-1.3 0-2.3-1.1-2.2-2.4z" fill={body} {...o} />
+      <path d="M8.4 9.4l1-4.6h13.2l1 4.6z" fill="#c9a36a" {...o} />
+      <path d="M9.6 6.8h12.8" stroke="#a8763e" strokeWidth={0.8} />
+      <circle cx={16} cy={19} r={5.2} fill="#fff7e3" {...o} strokeWidth={0.9} />
+      {label}
+      {shine('M10.4 12.4v11', 1.1)}
+    </g>
+  );
+}
+
+/** Teh kering: a pouch with a tea leaf on its label, dried leaves spilling in front. */
+const driedTea: Draw = () => (
+  <>
+    {pouch(
+      '#b08a5a',
+      <path d="M13 21.6c0-3.6 2.4-6 6-6.4-.2 3.8-2.6 6.2-6 6.4zM13 21.6l3.4-3.4" fill="#4f7a32" {...o} strokeWidth={0.8} />,
+    )}
+    {[[6.4, 27.4], [9.6, 28.6], [24.4, 28], [27, 26.6]].map(([x, y], i) => (
+      <ellipse key={i} cx={x} cy={y} rx={2} ry={0.9} transform={`rotate(${i * 40 - 20} ${x} ${y})`} fill="#5d6b2e" {...o} strokeWidth={0.7} />
+    ))}
+  </>
+);
+
+/** Selai stroberi: a jar of red jam under a checked cloth, a strawberry on the label. */
+const strawberryJam: Draw = () => (
+  <>
+    <path d="M8.6 11.4h14.8v15c0 1.6-1.3 2.8-2.8 2.8h-9.2c-1.5 0-2.8-1.2-2.8-2.8z" fill="#c8243a" {...o} />
+    <path d="M7 8.8c3-2.6 15-2.6 18 0l-1 3.2H8z" fill="#fff7e3" {...o} />
+    <path d="M10 7.6l1.2 3.6M14 6.8l.6 4.6M18 6.8l-.6 4.6M22 7.6l-1.2 3.6" stroke="#d2361f" strokeWidth={1.1} />
+    <path d="M11 16.6h10v7.4H11z" fill="#fff7e3" {...o} strokeWidth={0.8} />
+    <path d="M16 18.2c2 0 3 1.2 2.6 2.6-.4 1.4-1.4 2.4-2.6 2.4s-2.2-1-2.6-2.4c-.4-1.4.6-2.6 2.6-2.6z" fill="#e04a2c" {...o} strokeWidth={0.7} />
+    <path d="M14.8 18.2l1.2.8 1.2-.8" stroke="#3f8a3a" strokeWidth={0.9} fill="none" />
+    {shine('M10.4 13.6v10', 1.1)}
+  </>
+);
+
+/** Kopi bubuk: a bowl of dark ground coffee with roasted beans beside it. */
+const groundCoffee: Draw = () => (
+  <>
+    {bowl(
+      <>
+        <path d="M6.6 18.4c1.4-5.2 5-7.8 9.4-7.8s8 2.6 9.4 7.8z" fill="#4a2e1c" {...o} />
+        <path d="M10.6 14.6c1.6-1.4 3.4-2 5.4-2" fill="none" stroke="#6e4a2c" strokeWidth={1.2} strokeLinecap="round" />
+      </>,
+    )}
+    {([[25.6, 9.4], [21.8, 6.6]] as const).map(([x, y], i) => (
+      <g key={i}>
+        <ellipse cx={x} cy={y} rx={2.6} ry={1.9} transform={`rotate(${30 + i * 50} ${x} ${y})`} fill="#5a3420" {...o} strokeWidth={0.9} />
+        <path d={`M${x - 1.6} ${y - 0.6}c1 .2 2.2 1 3.2 1.2`} stroke="#2a1a10" strokeWidth={0.7} fill="none" />
+      </g>
+    ))}
+  </>
+);
+
+/** Bubuk kopi Gayo: a dark pouch with a ripe red coffee cherry on its label. */
+const gayoGround: Draw = () => (
+  <>
+    {pouch(
+      '#5a3a26',
+      <>
+        <circle cx={14.6} cy={20.2} r={2} fill="#a3241c" {...o} strokeWidth={0.7} />
+        <circle cx={17.8} cy={19.4} r={2} fill="#7a1a14" {...o} strokeWidth={0.7} />
+        <path d="M13.4 16.4c1.6-1.4 3.6-1.6 5.6-.4" stroke="#3f8a3a" strokeWidth={1.1} fill="none" strokeLinecap="round" />
+      </>,
+    )}
+    {sparkle(26.4, 5.6)}
+  </>
+);
+
+/** Jamu kunyit asam: a bottle of golden jamu with a piece of turmeric beside it. */
+const jamu: Draw = () => (
+  <>
+    <path d="M12.6 3.4h4.8v4.4l2.2 3.4c.6.9.9 1.9.9 3v11.6c0 1.5-1.2 2.7-2.7 2.7h-5.6c-1.5 0-2.7-1.2-2.7-2.7V14.2c0-1.1.3-2.1.9-3l2.2-3.4z" fill="#eef2f0" {...o} />
+    <path d="M10.6 14.4h8.8v11.2c0 1-.8 1.8-1.8 1.8h-5.2c-1 0-1.8-.8-1.8-1.8z" fill="#e2a019" />
+    <path d="M12.2 2.4h5.6v2.6h-5.6z" fill="#8a5a2a" {...o} />
+    <path d="M12.4 16.4v7" stroke={SHINE} strokeWidth={1.2} strokeLinecap="round" />
+    <path d="M20.6 26.4c1-2.8 4-3.8 6.4-2.4.8 1.8-.6 3.8-2.8 4.2-1.4.3-2.8-.4-3.6-1.8z" fill="#c98a12" {...o} />
+    <path d="M23 24.8l.6 2.4M25.2 24.2l.2 2.6" stroke="#8a5a0e" strokeWidth={0.7} />
+  </>
+);
+
+/** Bumbu rempah: a woven tray with heaps of pepper, cloves and lemongrass. */
+const spiceMix: Draw = () => (
+  <>
+    <ellipse cx={16} cy={20.6} rx={13} ry={6.6} fill="#c9ad6a" {...o} />
+    <ellipse cx={16} cy={20} rx={10.6} ry={4.8} fill="#d9c48d" />
+    <path d="M6.4 20.4c3 2.4 16.2 2.4 19.2 0" fill="none" stroke="#a8864f" strokeWidth={0.8} />
+    <path d="M7.8 20.6c.6-3.6 2.4-5.2 4.8-5.2s4 1.6 4.4 5.2z" fill="#2e2a22" {...o} strokeWidth={0.9} />
+    <path d="M15.6 21.2c.6-3.8 2.6-5.6 5-5.6s4.2 1.8 4.6 5.6z" fill="#8a3a22" {...o} strokeWidth={0.9} />
+    {[[10.4, 17.6], [12.6, 17], [11.6, 19], [19.2, 17.6], [21.6, 17.2], [20.4, 19.4], [22.6, 19.2]].map(([x, y], i) => (
+      <circle key={i} cx={x} cy={y} r={0.6} fill={i < 3 ? '#4a4236' : '#b05a32'} />
+    ))}
+    <path d="M12.8 12.6l7.4-7.4M15 13.4l6.6-6.6" stroke="#86b54a" strokeWidth={1.6} strokeLinecap="round" />
+  </>
+);
+
+/** Vanili kering: a bundle of dark cured pods tied with string. */
+const driedVanilla: Draw = () => (
+  <>
+    {[-3.2, -1.1, 1.1, 3.2].map((dx, i) => (
+      <path key={i} d={`M${16 + dx * 1.4} 4.4c${-dx * 0.6} 7 ${-dx * 0.6} 16 ${dx * 0.3} 23.4`} fill="none" stroke={LINE} strokeWidth={3.4} strokeLinecap="round" />
+    ))}
+    {[-3.2, -1.1, 1.1, 3.2].map((dx, i) => (
+      <path key={i} d={`M${16 + dx * 1.4} 4.4c${-dx * 0.6} 7 ${-dx * 0.6} 16 ${dx * 0.3} 23.4`} fill="none" stroke={i % 2 ? '#4a2e1c' : '#3b2414'} strokeWidth={2} strokeLinecap="round" />
+    ))}
+    <path d="M10.4 16.2c3.6 1.4 7.6 1.4 11.2 0" fill="none" stroke="#e8d9a8" strokeWidth={1.6} strokeLinecap="round" />
+    <path d="M21.6 16.2c1.6 1 2 2.8 1.2 4.4" fill="none" stroke="#e8d9a8" strokeWidth={1.2} strokeLinecap="round" />
+  </>
+);
+
+/** Manisan salak: a jar of candied salak pieces in syrup. */
+const candiedSalak: Draw = () => (
+  <>
+    <path d="M8.6 10.6h14.8v15.8c0 1.6-1.3 2.8-2.8 2.8h-9.2c-1.5 0-2.8-1.2-2.8-2.8z" fill="rgb(255 236 200 / 0.75)" {...o} />
+    <path d="M9.3 15h13.4v11.2c0 1.2-1 2.2-2.2 2.2h-9c-1.2 0-2.2-1-2.2-2.2z" fill="#f0b45a" />
+    {([[12.4, 18.6], [17, 17.6], [20.2, 20.8], [14, 22.8], [18.4, 24.6], [11.6, 25.8]] as const).map(([x, y], i) => (
+      <path key={i} d={`M${x} ${y - 2}c1.8.4 2.6 1.8 2 3.2-.6 1-2.2 1.2-3.2.2-.8-1-.6-2.6 1.2-3.4z`} fill="#c97a3a" {...o} strokeWidth={0.7} />
+    ))}
+    <path d="M7.6 6.6h16.8v4H7.6z" fill="#7a3e22" {...o} />
+    {shine('M10.6 13v10', 1.1)}
+  </>
+);
+
+/** Es buah: a glass of pink syrup with ice, fruit and a spoon. */
+const fruitIce: Draw = () => (
+  <>
+    <path d="M7.4 9.4h17.2l-2 17.2c-.2 1.5-1.4 2.6-2.9 2.6h-7.4c-1.5 0-2.7-1.1-2.9-2.6z" fill="rgb(255 255 255 / 0.7)" {...o} />
+    <path d="M8.2 14.6h15.6l-1.4 11.8c-.2 1.1-1.1 1.9-2.2 1.9h-8.4c-1.1 0-2-.8-2.2-1.9z" fill="#e86a8a" />
+    <path d="M10.6 12.4l3.4-1.2 1.2 3.4-3.4 1.2zM16.4 11.2h3.6v3.6h-3.6z" fill="#eaf6fb" {...o} strokeWidth={0.7} />
+    <circle cx={13} cy={20.4} r={1.8} fill="#f2f0e0" {...o} strokeWidth={0.7} />
+    <circle cx={18.6} cy={19.2} r={1.6} fill="#7a3e5a" {...o} strokeWidth={0.7} />
+    <path d="M15.4 23.6l2.4-1.2 1 2.4-2.4 1.2z" fill="#f2c94c" {...o} strokeWidth={0.7} />
+    <path d="M20.4 4l-3 13" stroke={LINE} strokeWidth={2.4} strokeLinecap="round" />
+    <path d="M20.4 4l-3 13" stroke="#d8d8d0" strokeWidth={1.1} strokeLinecap="round" />
+  </>
+);
+
+/** Dodol durian: two dark wrapped sweets, one open to show the dodol. */
+const durianDodol: Draw = () => (
+  <>
+    <path d="M4.6 15.6l11-4.6 5.4 4.6-11 4.6z" fill="#e8d9a8" {...o} />
+    <path d="M9.4 14.2l7-3 2.4 2-7 3z" fill="#6a4a1e" />
+    <path d="M10 20.2l11-4.6.2 7.8-11 4.6z" fill="#d9c48d" {...o} />
+    <path d="M4.6 15.6l5.4 4.6.2 7.8-5.4-4.6z" fill="#c9ad6a" {...o} />
+    <path d="M15.6 11l-2.2-3.6M21 15.6l3.6-1.2M10.2 28l-1.4 2.6" stroke="#a8864f" strokeWidth={1.3} strokeLinecap="round" />
+    <path d="M22.4 23.4c1.4-3.6 3.8-5 6.2-4.6.2 2.6-1.4 5-4 6z" fill="#9aa83a" {...o} strokeWidth={0.9} />
+    <path d="M24.4 21.4l.8.6M26.4 20.6l.6.8M25 23.6l.8.4" stroke="#6a7a2a" strokeWidth={0.8} />
+  </>
+);
+
 // ---------------------------------------------------------------- lookup
 
 /** What each crop's harvest looks like. */
@@ -666,6 +822,16 @@ export const ITEM_DRAWINGS: Readonly<Record<string, Draw>> = (() => {
     egg,
     'duck-egg': duckEgg,
     'goat-milk': goatMilk,
+    'dried-tea': driedTea,
+    'strawberry-jam': strawberryJam,
+    'ground-coffee': groundCoffee,
+    'gayo-ground': gayoGround,
+    jamu,
+    'spice-mix': spiceMix,
+    'dried-vanilla': driedVanilla,
+    'candied-salak': candiedSalak,
+    'fruit-ice': fruitIce,
+    'durian-dodol': durianDodol,
     fertilizer: compost,
     wood,
     fiber,

@@ -69,18 +69,39 @@ export function clampToScreen(x: number, y: number, behind: boolean, w: number, 
   return { x: Math.min(maxX, Math.max(minX, px)), y: Math.min(maxY, Math.max(minY, py)), edge };
 }
 
+/** A screen rectangle (CSS pixels, y down). */
+export interface ScreenBox {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
 /**
  * Where each label goes on the screen, nearest first: a label that would cover a nearer one
- * moves up above it (twice at most), or stays hidden. Pure, for tests.
+ * moves up above it (twice at most), or stays hidden. `keepClear` (v1.9: the farmer) is never
+ * covered: a label there moves up above it too. `covered` (v1.9: the cards and buttons over the
+ * game) hides a label that would sit under one, so no name is ever cut in half; a `keep` label
+ * (the one the Guide lights) steps below the card instead, once. Pure, for tests.
  */
-export function layoutLabels(items: ReadonlyArray<{ id: string; x: number; y: number; w: number }>): Map<string, number> {
-  const placed: Array<{ x0: number; x1: number; y0: number; y1: number }> = [];
+export function layoutLabels(items: ReadonlyArray<{ id: string; x: number; y: number; w: number; keep?: boolean }>, keepClear: readonly ScreenBox[] = [], covered: readonly ScreenBox[] = []): Map<string, number> {
+  const placed: ScreenBox[] = [...keepClear];
   const out = new Map<string, number>();
+  const overlaps = (a: ScreenBox, b: ScreenBox): boolean => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
   for (const it of items) {
     let y = it.y;
+    let stepped = false;
     for (let tries = 0; tries < 3; tries++) {
       const box = { x0: it.x - it.w / 2, x1: it.x + it.w / 2, y0: y - LABEL_HEIGHT, y1: y };
-      const hit = placed.find((p) => box.x0 < p.x1 && box.x1 > p.x0 && box.y0 < p.y1 && box.y1 > p.y0);
+      const under = stepped ? undefined : covered.find((c) => overlaps(box, c));
+      if (under) {
+        if (!it.keep) break;
+        stepped = true;
+        y = under.y1 + LABEL_HEIGHT + 3;
+        tries--;
+        continue;
+      }
+      const hit = placed.find((p) => overlaps(box, p));
       if (!hit) {
         placed.push(box);
         out.set(it.id, y);
@@ -140,13 +161,13 @@ export class PlaceLabels {
     }
   }
 
-  /** Places the labels that show (nearest first) and hides the rest. */
-  update(camera: THREE.Camera, width: number, height: number, show: readonly LabelShow[], highlight: string | null): void {
+  /** Places the labels that show (nearest first) and hides the rest; none covers `keepClear`. */
+  update(camera: THREE.Camera, width: number, height: number, show: readonly LabelShow[], highlight: string | null, keepClear: readonly ScreenBox[] = [], covered: readonly ScreenBox[] = []): void {
     if (!this.visible) {
       this.visible = true;
       this.root.hidden = false;
     }
-    const wanted: Array<{ id: string; x: number; y: number; w: number; s: LabelShow; edge: ScreenEdge | null }> = [];
+    const wanted: Array<{ id: string; x: number; y: number; w: number; s: LabelShow; edge: ScreenEdge | null; keep?: boolean }> = [];
     let lit: (typeof wanted)[number] | null = null;
     for (const s of show) {
       const l = this.labels.get(s.id);
@@ -159,7 +180,7 @@ export class PlaceLabels {
         // A lit label always shows: off the screen, on its edge, pointing the way.
         const w = labelWidth(`→ ${l.text} · ${Math.round(s.distance)} m`);
         const c = clampToScreen(x, y, behind, w, width, height);
-        lit = { id: s.id, x: c.x, y: c.y, w, s, edge: c.edge };
+        lit = { id: s.id, x: c.x, y: c.y, w, s, edge: c.edge, keep: true };
         continue;
       }
       if (behind || this.v.z < -1) continue;
@@ -172,7 +193,7 @@ export class PlaceLabels {
     }
     // The lit label is placed first, so the others make room for it.
     if (lit) wanted.unshift(lit);
-    const at = layoutLabels(wanted);
+    const at = layoutLabels(wanted, keepClear, covered);
     const on = new Set<string>();
     for (const it of wanted) {
       const y = at.get(it.id);

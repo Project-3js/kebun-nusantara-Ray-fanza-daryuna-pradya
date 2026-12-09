@@ -19,9 +19,22 @@ function withoutGift(c: Container): Container | null {
   return { ...c, stacks };
 }
 
-/** The loaded state without what v1.4 added; checks that it was added. */
-export function beforeV14(state: object, oldPlotCount: number): Record<string, unknown> {
+/**
+ * The loaded state without v1.9's three region workshops (schema 11), after the mill and the
+ * sambal kitchen; checks that they were added, not built and empty.
+ */
+export function beforeV19(state: object): Record<string, unknown> {
   const s = { ...(state as Record<string, unknown>) };
+  const buildings = s.buildings as Array<{ id: string; owned: boolean; level: number; queue: unknown[]; storage: Container }>;
+  expect(buildings.slice(2).map((b) => b.id)).toEqual(['tea-house', 'spice-shed', 'fruit-kitchen']);
+  expect(buildings.slice(2).every((b) => !b.owned && b.level === 1 && b.queue.length === 0 && b.storage.stacks.length === 0)).toBe(true);
+  s.buildings = buildings.slice(0, 2);
+  return s;
+}
+
+/** The loaded state without what v1.4 (and v1.9) added; checks that it was added. */
+export function beforeV14(state: object, oldPlotCount: number): Record<string, unknown> {
+  const s = beforeV19(state);
   const plots = s.plots as Array<{ id: string; state: unknown }>;
   const added = plotLayout().slice(oldPlotCount);
   expect(added.map((p) => p.type)).toEqual(['paddy', 'paddy', 'paddy', 'paddy', 'paddy', 'paddy']);

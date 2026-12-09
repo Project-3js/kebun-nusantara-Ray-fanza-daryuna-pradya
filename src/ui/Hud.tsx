@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 import { useUi, type UiSnapshot, type UiStore } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
@@ -7,7 +7,7 @@ import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
 import { TutorialCoach } from './TutorialCoach';
 import { ItemIcon } from './ItemIcon';
-import { SEASON_NAMES } from '../config/seasons';
+import { SEASON_ABOUT, SEASON_NAMES } from '../config/seasons';
 import { useT } from './useT';
 import { swallowGhostClick } from '../input/ghostClick';
 import { mark } from '../i18n/i18n';
@@ -30,7 +30,7 @@ function TopBar(): ReactElement {
   return (
     <div className="topbar">
       <div className="topbar__left" data-tour="status">
-        <div className="level-pill" aria-label={t('Level {level}, {into} of {needed} XP to the next level', { level, into: xpInto, needed: xpNeeded })} title={`${xpInto} / ${xpNeeded} XP`}>
+        <div className="level-pill" style={{ '--xp': xpRatio.toFixed(3) } as CSSProperties} aria-label={t('Level {level}, {into} of {needed} XP to the next level', { level, into: xpInto, needed: xpNeeded })} title={`${xpInto} / ${xpNeeded} XP`}>
           <span className="level-pill__num">{level}</span>
           <span className="level-pill__bar">
             <span style={{ width: `${Math.round(xpRatio * 100)}%` }} />
@@ -77,6 +77,13 @@ function EnvChip(): ReactElement {
   const { store } = useGame();
   const env = useUi(store, (s) => s.env);
   const t = useT();
+  // v1.9: a tap explains the pill (phones have no hover titles); it closes by itself.
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const id = window.setTimeout(() => setOpen(false), 8000);
+    return () => window.clearTimeout(id);
+  }, [open]);
   const icon = env.weather === 'rain' ? <RainIcon size={18} /> : env.weather === 'cloudy' ? <CloudIcon size={18} /> : env.period === 'night' ? <MoonIcon size={18} /> : <SunIcon size={18} />;
   const period = t(PERIOD_LABEL[env.period]);
   const sky = env.weather === 'rain' ? t('raining') : env.weather === 'cloudy' ? t('cloudy') : env.period === 'night' ? t('clear') : t('sunny');
@@ -85,19 +92,35 @@ function EnvChip(): ReactElement {
   const seasonName = t(SEASON_NAMES[season.id]);
   const seasonLabel = t('{season}, day {day} of {days}', { season: seasonName, day: season.day, days: season.days });
   return (
-    <div className="env-pill" aria-label={`${seasonLabel}. ${env.time}, ${label}`}>
-      <span className={`env-pill__season env-pill__season--${season.id}`} title={season.next}>
-        {season.id === 'rainy' ? <RainySeasonIcon size={18} /> : <DrySeasonIcon size={18} />}
-        <span className="env-pill__season-name">{season.id === 'rainy' ? t('Rainy') : t('Dry')}</span>
-        <span className="env-pill__season-day">
-          {season.day}/{season.days}
+    <div className="env-wrap">
+      <button type="button" className="env-pill" aria-label={`${seasonLabel}. ${env.time}, ${label}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className={`env-pill__season env-pill__season--${season.id}`} title={season.next}>
+          {season.id === 'rainy' ? <RainySeasonIcon size={18} /> : <DrySeasonIcon size={18} />}
+          <span className="env-pill__season-name">{seasonName}</span>
+          <span className="env-pill__season-day">{t('day {day}/{days}', { day: season.day, days: season.days })}</span>
         </span>
-      </span>
-      <span className="env-pill__weather" title={env.next ?? undefined}>
-        {icon}
-        <span className="env-pill__time">{env.time}</span>
-        <span className="env-pill__label">{label}</span>
-      </span>
+        <span className="env-pill__weather" title={env.next ?? undefined}>
+          {icon}
+          <span className="env-pill__time">{env.time}</span>
+          <span className="env-pill__label">{label}</span>
+        </span>
+      </button>
+      {open && (
+        <div className="panel env-tip" role="status" onClick={() => setOpen(false)}>
+          <p className="env-tip__title">
+            {season.id === 'rainy' ? <RainySeasonIcon size={16} /> : <DrySeasonIcon size={16} />} {seasonLabel}
+          </p>
+          <p>{t(SEASON_ABOUT[season.id])}</p>
+          <p className="env-tip__soft">{season.next}</p>
+          <p className="env-tip__sky">
+            {icon}
+            <span>
+              {env.time}, {label}
+              {env.next ? ` · ${env.next}` : ''}
+            </span>
+          </p>
+        </div>
+      )}
     </div>
   );
 }

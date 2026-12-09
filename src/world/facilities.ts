@@ -4,9 +4,10 @@ import { createRng } from '../core/rng';
 import { mergeParts, paint } from '../rendering/geometry';
 import { sparkleGeometry, sparkleMaterial } from '../rendering/markers';
 import type { Collider } from './colliders';
-import { FACILITY_SITES, type FacilityId, type FacilitySite } from './layout';
+import { FACILITY_SITES, WORKSHOP_IDS, type FacilityId, type FacilitySite, type WorkshopId } from './layout';
+import { WORKSHOP_MODELS, WORKSHOP_PLAQUE, WORKSHOP_TOP } from './workshops';
 import { groundUnder } from './terrain';
-import { BUILDING_INFO, SAMBAL_SITE_SIGN, type BuildingInfo } from '../config/buildingInfo';
+import { BUILDING_INFO, SAMBAL_SITE_SIGN, WORKSHOP_SITE_SIGNS, type BuildingInfo } from '../config/buildingInfo';
 import { namePlaque } from '../rendering/signText';
 import { Frame, WalkInBuilding, toWorldColliders, type BuildingId, type WalkInDefinition } from './walkIn';
 import { BARN_BUILDING, BARN_TOP, BarnContents } from './buildings/barn';
@@ -93,7 +94,7 @@ export interface FacilitySet {
    * behind her counter. The farmer keeps the whole stall as one box, as before.
    */
   npcColliders: Collider[];
-  /** Colliders that change: the sambal kitchen's site before it is built, its walls after. */
+  /** Colliders that change: the sambal kitchen's and the workshops' sites before they are built, their walls after. */
   dynamicColliders: readonly Collider[];
   cameraOccluders: THREE.Object3D[];
   visuals: Record<FacilityId, FacilityVisual>;
@@ -107,6 +108,8 @@ export interface FacilitySet {
   showKitchen(items: readonly ShelfItem[]): void;
   /** Whether the mill is running now (for its sound). */
   readonly millWorking: boolean;
+  /** Hides the region workshops while the farmer is far from them (behind the hills). */
+  updateDetail(x: number, z: number): void;
   update(time: number, dt: number): void;
 }
 
@@ -224,24 +227,71 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
   const siteColliders: Collider[] = [{ kind: 'circle', x: FACILITY_SITES['sambal-kitchen'].x, z: FACILITY_SITES['sambal-kitchen'].z, r: 1.45 }];
   let kitchenBuilt = false;
 
+  // v1.9: the region workshops, simple models like the market, pegged out until built.
+  interface Workshop {
+    built: THREE.Mesh;
+    site: THREE.Mesh;
+    builtSign: THREE.Group | null;
+    siteSign: THREE.Group | null;
+    isBuilt: boolean;
+    walls: Collider;
+    peg: Collider;
+  }
+  const workshops = new Map<WorkshopId, Workshop>();
+  for (const id of WORKSHOP_IDS) {
+    const built = make(id, `facility:${id}`, WORKSHOP_MODELS[id], WORKSHOP_TOP[id]);
+    built.visible = false;
+    const site = new THREE.Mesh(cache.geometry('facility:construction', constructionGeometry), mat);
+    site.castShadow = true;
+    site.receiveShadow = true;
+    site.userData.targetId = id;
+    visuals[id].root.add(site);
+    visuals[id].pick = site;
+    const [px, py, pz, pw, ph] = WORKSHOP_PLAQUE[id];
+    const builtSign = plaque(id, BUILDING_INFO[id], px, py, pz, pw, ph);
+    if (builtSign) builtSign.visible = false;
+    const siteSign = plaque(id, WORKSHOP_SITE_SIGNS[id], 1.0, 1.35, 1.495, 0.86, 0.46);
+    const s = FACILITY_SITES[id];
+    workshops.set(id, { built, site, builtSign, siteSign, isBuilt: false, walls: box(s), peg: { kind: 'circle', x: s.x, z: s.z, r: 1.45 } });
+  }
+  const dynamic = (): Collider[] => [...(kitchenBuilt ? kitchen.colliders : siteColliders), ...[...workshops.values()].map((w) => (w.isBuilt ? w.walls : w.peg))];
+
   const set: FacilitySet = {
     group,
     colliders,
     npcColliders,
-    dynamicColliders: siteColliders,
+    dynamicColliders: dynamic(),
     cameraOccluders: [],
     visuals,
     buildings,
     millWorking: false,
     setBuilt(id, built) {
+      const w = workshops.get(id as WorkshopId);
+      if (w) {
+        if (built === w.isBuilt) return;
+        w.isBuilt = built;
+        w.built.visible = built;
+        w.site.visible = !built;
+        visuals[id].pick = built ? w.built : w.site;
+        if (w.builtSign) w.builtSign.visible = built;
+        if (w.siteSign) w.siteSign.visible = !built;
+        set.dynamicColliders = dynamic();
+        return;
+      }
       if (id !== 'sambal-kitchen' || built === kitchenBuilt) return;
       kitchenBuilt = built;
       kitchen.setEnabled(built);
       site.visible = !built;
       visuals['sambal-kitchen'].pick = built ? kitchen.exterior : site;
-      set.dynamicColliders = built ? kitchen.colliders : siteColliders;
+      set.dynamicColliders = dynamic();
       if (siteSign) siteSign.visible = !built;
       if (kitchenSign) kitchenSign.visible = built;
+    },
+    updateDetail(x, z) {
+      for (const id of WORKSHOP_IDS) {
+        const s = FACILITY_SITES[id];
+        visuals[id].root.visible = Math.hypot(x - s.x, z - s.z) < 90;
+      }
     },
     setActivity(id, isWorking, isReady) {
       if (isWorking) working.add(id);

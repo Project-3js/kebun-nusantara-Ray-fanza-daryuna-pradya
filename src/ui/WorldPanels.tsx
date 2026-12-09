@@ -184,7 +184,7 @@ export function NpcPanel({ view }: { view: Extract<PanelView, { kind: 'npc' }> }
       <blockquote className="npc__line">“{view.greeting}”</blockquote>
       {view.opens && (
         <button className="btn btn--secondary btn--small" onClick={() => commands.openPanel(view.opens!)}>
-          {view.opens === 'market' ? t('Trade at the market') : t('Use the mill')}
+          {view.opensLabel ?? (view.opens === 'market' ? t('Trade at the market') : t('Use the mill'))}
         </button>
       )}
       {view.main && <QuestCard q={view.main} onClaim={() => commands.claimMainQuest(view.main!.id)} />}

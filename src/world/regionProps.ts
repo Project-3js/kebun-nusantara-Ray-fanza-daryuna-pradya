@@ -9,6 +9,8 @@ import { mergeParts, paint } from '../rendering/geometry';
 import { signPanel, signTexture } from '../rendering/signText';
 import { getRegion } from '../config/regions';
 import { sparkleGeometry, sparkleMaterial } from '../rendering/markers';
+import { flowStrip, flowTexture } from '../rendering/water';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Collider } from './colliders';
 import { groundUnder, terrainHeight } from './terrain';
 
@@ -75,11 +77,20 @@ function propGeometry(kind: DiscoverySpot['prop']): THREE.BufferGeometry {
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(paint(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 5), WOOD_DARK, { position: [sx * 0.8, 2.15, sz * 0.6] }));
       break;
     case 'waterfall':
-      parts.push(paint(new THREE.DodecahedronGeometry(2.6, 0), '#8a8578', { position: [0, 2.2, -2.2], scale: [1.6, 1.4, 0.8] }, 0.1, rng));
-      parts.push(paint(new THREE.BoxGeometry(1.0, 3.8, 0.1), '#7fc4de', { position: [0, 1.9, -0.8] }));
-      parts.push(paint(new THREE.CylinderGeometry(1.4, 1.4, 0.1, 12), '#5aaed0', { position: [0, 0.06, 0] }));
-      parts.push(paint(new THREE.BoxGeometry(0.6, 0.6, 0.6), STONE, { position: [1.8, 0.3, 0.6] }));
-      parts.push(paint(new THREE.ConeGeometry(0.45, 0.4, 4), '#8c5a30', { position: [1.8, 0.8, 0.6], rotation: [0, Math.PI / 4, 0] }));
+      // v1.9: a cliff with a stone lip the water pours over, boulders either side and a pool
+      // below; the falling water itself is drawn apart (see waterfallWater) so it can flow.
+      parts.push(paint(new THREE.DodecahedronGeometry(2.6, 0), '#8a8578', { position: [0, 2.4, -2.7], scale: [1.7, 1.5, 0.7] }, 0.1, rng));
+      parts.push(paint(new THREE.DodecahedronGeometry(1.4, 0), '#7e796c', { position: [-1.75, 1.0, -0.7], scale: [1.0, 1.1, 0.9] }, 0.1, rng));
+      parts.push(paint(new THREE.DodecahedronGeometry(1.3, 0), '#948f82', { position: [1.8, 0.8, -0.6], scale: [1.0, 1.0, 0.9] }, 0.1, rng));
+      parts.push(paint(new THREE.BoxGeometry(1.6, 0.3, 1.3), '#77726a', { position: [0, 4.9, -1.25] }, 0.04, rng));
+      for (let i = 0; i < 6; i++) parts.push(paint(new THREE.IcosahedronGeometry(0.12, 0), '#4f8a3a', { position: [-0.7 + i * 0.28, 5.1, -1.7 + (i % 2) * 0.2], scale: [1.4, 0.6, 1.2] }));
+      parts.push(paint(new THREE.CylinderGeometry(1.9, 1.9, 0.1, 14), '#4f9fc4', { position: [0, 0.07, 0.9] }));
+      for (let i = 0; i < 7; i++) {
+        const a = Math.PI * (0.05 + i * 0.15);
+        parts.push(paint(new THREE.DodecahedronGeometry(0.28, 0), STONE, { position: [Math.cos(a) * 2.0, 0.12, 0.9 + Math.sin(a) * 2.0], scale: [1.2, 0.6, 1] }, 0.06, rng));
+      }
+      parts.push(paint(new THREE.BoxGeometry(0.6, 0.6, 0.6), STONE, { position: [2.9, 0.3, 1.6] }));
+      parts.push(paint(new THREE.ConeGeometry(0.45, 0.4, 4), '#8c5a30', { position: [2.9, 0.8, 1.6], rotation: [0, Math.PI / 4, 0] }));
       break;
     case 'hut':
       parts.push(paint(new THREE.BoxGeometry(2.2, 1.6, 1.8), '#b59a6a', { position: [0, 0.8, 0] }, 0.08, rng));
@@ -109,6 +120,26 @@ function propGeometry(kind: DiscoverySpot['prop']): THREE.BufferGeometry {
       for (let i = 0; i < 4; i++) parts.push(paint(new THREE.ConeGeometry(0.08, 0.5, 4), '#4f8a3a', { position: [1.6 + i * 0.3, 0.25, 1.2 - i * 0.2] }));
       break;
   }
+  return mergeParts(parts);
+}
+
+/** Where the waterfall's water runs (local to the prop): over the lip, then down to the pool. */
+const FALL = {
+  lip: [new THREE.Vector3(0, 5.12, -2.0), new THREE.Vector3(0, 5.08, -0.88)],
+  drop: [new THREE.Vector3(0, 5.04, -0.86), new THREE.Vector3(0, 0.12, 0.38)],
+} as const;
+
+/** The falling water: a sheet over the lip and down the cliff, its stripes sliding down. */
+function waterfallSheet(): THREE.BufferGeometry {
+  return mergeGeometries([flowStrip(FALL.lip[0], FALL.lip[1], 1.0), flowStrip(FALL.drop[0], FALL.drop[1], 1.1, true)])!;
+}
+
+/** White water where the fall lands in the pool. */
+function waterfallFoam(): THREE.BufferGeometry {
+  const rng = createRng(4242);
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 7; i++) parts.push(paint(new THREE.IcosahedronGeometry(0.26, 0), i % 3 ? '#f4fbff' : '#d6eef8', { position: [-0.6 + i * 0.2, 0.14, 0.38 + (rng() - 0.5) * 0.4], scale: [1.4, 0.55, 1.2] }, 0.08, rng));
+  for (let i = 0; i < 5; i++) parts.push(paint(new THREE.IcosahedronGeometry(0.07, 0), '#f4fbff', { position: [(rng() - 0.5) * 1.2, 0.35 + rng() * 0.4, 0.5 + rng() * 0.4] }));
   return mergeParts(parts);
 }
 
@@ -176,10 +207,19 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
   }
 
   const sparkleMat = cache.material('sparkle', sparkleMaterial);
+  // v1.9: the waterfall's water flows (its own texture, slid along in update).
+  const fallTex = flowTexture();
+  const fallMat = cache.material('waterfall:water', () => new THREE.MeshStandardMaterial({ color: '#eaf7ff', map: fallTex, transparent: true, opacity: 0.9, roughness: 0.15, metalness: 0.05, depthWrite: false, side: THREE.DoubleSide }));
+  const foams: THREE.Mesh[] = [];
   for (const d of DISCOVERIES) {
     const root = new THREE.Group();
     root.position.set(d.x, groundUnder(d.x, d.z, 1), d.z);
     root.rotation.y = createRng(d.id.length * 13)() * Math.PI * 2;
+    if (d.prop === 'waterfall') {
+      // v1.9: the cliff backs onto the hillside; the fall faces into the region.
+      const area = REGION_AREAS.find((r) => r.id === d.region);
+      if (area) root.rotation.y = Math.atan2(area.cx - d.x, area.cz - d.z);
+    }
     const mesh = new THREE.Mesh(cache.geometry(`discovery:${d.prop}`, () => propGeometry(d.prop)), mat);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -190,6 +230,16 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
     sparkle.position.y = 2.2;
     root.add(sparkle);
     discoverySparkles.set(d.id, sparkle);
+    if (d.prop === 'waterfall') {
+      const water = new THREE.Mesh(cache.geometry('waterfall:sheet', waterfallSheet), fallMat);
+      water.renderOrder = 2;
+      const foam = new THREE.Mesh(cache.geometry('waterfall:foam', waterfallFoam), mat);
+      for (const m of [water, foam]) {
+        m.userData.targetId = `discovery:${d.id}`;
+        root.add(m);
+      }
+      foams.push(foam);
+    }
     group.add(root);
     pickables.push(root);
   }
@@ -232,6 +282,11 @@ export function buildRegionProps(cache: AssetCache): RegionPropSet {
       m.empty.visible = !ready;
     },
     update(time) {
+      fallTex.offset.y = (time * 2.4) % 1000;
+      for (const f of foams) {
+        const b = Math.sin(time * 9);
+        f.scale.set(1 + 0.06 * Math.sin(time * 7), 1 + 0.3 * b, 1 + 0.06 * b);
+      }
       for (const s of discoverySparkles.values()) {
         if (!s.visible) continue;
         s.rotation.y = time * 1.4;

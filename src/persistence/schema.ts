@@ -20,12 +20,13 @@ import { levelForXp } from '../progression/progression';
 import { BACKPACK_LEVELS, STRUCTURES, getStructure } from '../config/structures';
 import type { PlacedStructure } from '../game/state';
 import { validatePlacement } from '../structures/placement';
+import { migrateTo11 } from './v11';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES } from '../config/nature';
 import { fullCan, isValidCan } from '../farming/wateringCan';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 /** Rice seedlings every farm gets with the paddies (v1.4), to try them straight away. */
 export const PADDY_GIFT = { itemId: 'seed-rice', quantity: 4 } as const;
@@ -153,6 +154,11 @@ export const MIGRATIONS: MigrationTable = {
    * doesn't know the field, refuses these saves instead of dropping it.
    */
   9: (d) => d,
+  /**
+   * v10 → v11 (v1.9): a workshop in each outer region (not built), and room for what v1.9 adds
+   * to the world: anything built in the way is moved aside or put away (see v11.ts).
+   */
+  10: (d) => migrateTo11(d),
 };
 
 /** A container from saved data, if it is a sound one (the full check comes after migrating). */

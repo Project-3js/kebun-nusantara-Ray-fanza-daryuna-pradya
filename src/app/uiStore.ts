@@ -5,6 +5,7 @@ import type { ToolId } from '../farming/farming';
 import type { InputDevice } from '../input/InputManager';
 import type { GameSettings } from '../game/state';
 import { DEFAULT_SETTINGS } from '../game/state';
+import type { NpcOpens } from '../config/npcs';
 
 /**
  * Low-frequency bridge from the game to React. The game publishes snapshots a few times
@@ -234,7 +235,9 @@ export type PanelView =
       greeting: string;
       /** What they are doing now, e.g. "Sweeping the yard" (v1.6). */
       doing: string | null;
-      opens?: 'market' | 'corn-mill';
+      opens?: NpcOpens;
+      /** The button's text for it (v1.9: a workshop's, or its building site's). */
+      opensLabel?: string;
       main: QuestView | null;
       offers: QuestView[];
       active: QuestView[];
@@ -266,6 +269,13 @@ export type PanelView =
       kind: 'guide';
       places: Array<{ id: string; name: string; what: string; status: 'open' | 'locked' | 'unbuilt'; distance: number }>;
       activities: Array<{ id: string; title: string; how: string; done: boolean | null }>;
+      /** v1.9: the tab it opens on; the controls are shown for the device in use. */
+      tab: GuideTab;
+      touch: boolean;
+      /** Opened by itself after the tutorial was skipped on a touch screen. */
+      welcome: boolean;
+      regionsOpen: number;
+      regionsTotal: number;
     }
   | {
       kind: 'workers';
@@ -275,6 +285,8 @@ export type PanelView =
       hireOptions: Array<{ kind: 'field' | 'production' | 'warehouse'; title: string; description: string; cost: number; canHire: boolean }>;
       workers: WorkerView[];
     };
+
+export type GuideTab = 'places' | 'todo' | 'controls';
 
 export interface SeedOption {
   cropId: string;

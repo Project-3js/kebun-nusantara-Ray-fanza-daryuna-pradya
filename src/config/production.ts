@@ -62,6 +62,44 @@ export const BUILDINGS: readonly BuildingDefinition[] = [
       { queueSlots: 4, storageItems: 15, upgradeCost: null, speed: 1.3 },
     ],
   },
+  // v1.9: one workshop in each outer region, for what grows there. They stand behind the
+  // region's gate, so they can only be built once the region is open.
+  {
+    id: 'tea-house',
+    name: 'Tea house',
+    localName: 'Rumah teh & kopi',
+    description: 'A highland workshop with drying trays and a roaster: tea is withered and dried, coffee roasted and ground, strawberries cooked into jam.',
+    buildCost: 300,
+    levels: [
+      { queueSlots: 2, storageItems: 6, upgradeCost: 300, speed: 1 },
+      { queueSlots: 3, storageItems: 10, upgradeCost: 600, speed: 1.15 },
+      { queueSlots: 4, storageItems: 15, upgradeCost: null, speed: 1.3 },
+    ],
+  },
+  {
+    id: 'spice-shed',
+    name: 'Spice drying shed',
+    localName: 'Jemuran rempah',
+    description: 'Bamboo racks in the sun and a stone mortar in the shade: spices are dried, cured and ground, and jamu brewed.',
+    buildCost: 450,
+    levels: [
+      { queueSlots: 2, storageItems: 6, upgradeCost: 450, speed: 1 },
+      { queueSlots: 3, storageItems: 10, upgradeCost: 900, speed: 1.15 },
+      { queueSlots: 4, storageItems: 15, upgradeCost: null, speed: 1.3 },
+    ],
+  },
+  {
+    id: 'fruit-kitchen',
+    name: 'Fruit kitchen',
+    localName: 'Dapur buah',
+    description: 'An orchard kitchen with a wide copper pan: fruit is candied, stirred into dodol and served as es buah.',
+    buildCost: 600,
+    levels: [
+      { queueSlots: 2, storageItems: 6, upgradeCost: 600, speed: 1 },
+      { queueSlots: 3, storageItems: 10, upgradeCost: 1200, speed: 1.15 },
+      { queueSlots: 4, storageItems: 15, upgradeCost: null, speed: 1.3 },
+    ],
+  },
 ];
 
 export const RECIPES: readonly RecipeDefinition[] = [
@@ -73,6 +111,17 @@ export const RECIPES: readonly RecipeDefinition[] = [
   { id: 'marning', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'corn', quantity: 3 }, { itemId: 'chili', quantity: 1 }], output: { itemId: 'marning', quantity: 1 }, durationSec: 100 },
   { id: 'banana-chips', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'banana', quantity: 3 }], output: { itemId: 'banana-chips', quantity: 1 }, durationSec: 90 },
   { id: 'ginger-drink', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'ginger', quantity: 2 }, { itemId: 'lemongrass', quantity: 1 }], output: { itemId: 'ginger-drink', quantity: 1 }, durationSec: 80 },
+  // v1.9: the region workshops.
+  { id: 'dried-tea', buildingId: 'tea-house', inputs: [{ itemId: 'tea', quantity: 4 }], output: { itemId: 'dried-tea', quantity: 1 }, durationSec: 100 },
+  { id: 'strawberry-jam', buildingId: 'tea-house', inputs: [{ itemId: 'strawberry', quantity: 4 }], output: { itemId: 'strawberry-jam', quantity: 1 }, durationSec: 100 },
+  { id: 'ground-coffee', buildingId: 'tea-house', inputs: [{ itemId: 'coffee', quantity: 3 }], output: { itemId: 'ground-coffee', quantity: 1 }, durationSec: 120 },
+  { id: 'gayo-ground', buildingId: 'tea-house', inputs: [{ itemId: 'gayo-coffee', quantity: 3 }], output: { itemId: 'gayo-ground', quantity: 1 }, durationSec: 150 },
+  { id: 'jamu', buildingId: 'spice-shed', inputs: [{ itemId: 'turmeric', quantity: 2 }, { itemId: 'ginger', quantity: 1 }], output: { itemId: 'jamu', quantity: 1 }, durationSec: 100 },
+  { id: 'spice-mix', buildingId: 'spice-shed', inputs: [{ itemId: 'pepper', quantity: 1 }, { itemId: 'cloves', quantity: 1 }, { itemId: 'lemongrass', quantity: 1 }], output: { itemId: 'spice-mix', quantity: 1 }, durationSec: 120 },
+  { id: 'dried-vanilla', buildingId: 'spice-shed', inputs: [{ itemId: 'vanilla', quantity: 3 }], output: { itemId: 'dried-vanilla', quantity: 1 }, durationSec: 160 },
+  { id: 'candied-salak', buildingId: 'fruit-kitchen', inputs: [{ itemId: 'salak', quantity: 4 }], output: { itemId: 'candied-salak', quantity: 1 }, durationSec: 100 },
+  { id: 'fruit-ice', buildingId: 'fruit-kitchen', inputs: [{ itemId: 'rambutan', quantity: 2 }, { itemId: 'mangosteen', quantity: 1 }, { itemId: 'salak', quantity: 1 }], output: { itemId: 'fruit-ice', quantity: 1 }, durationSec: 90 },
+  { id: 'durian-dodol', buildingId: 'fruit-kitchen', inputs: [{ itemId: 'durian', quantity: 2 }], output: { itemId: 'durian-dodol', quantity: 1 }, durationSec: 180 },
 ];
 
 export function getBuilding(id: string): BuildingDefinition | undefined {

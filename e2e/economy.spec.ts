@@ -20,7 +20,7 @@ test('market: sell harvest for coins and buy seeds, saved immediately', async ({
   const dialog = page.getByRole('dialog', { name: 'Market stall' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Sell all Corn' }).click();
-  await expect(page.locator('.toast')).toContainText(`Sold 12 corn for ${total} coins.`);
+  await expect(page.locator('.toast').filter({ hasText: `Sold 12 corn for ${total} coins.` })).toBeVisible();
   await expect(page.locator(coinPill)).toContainText(String(60 + total));
   await dialog.getByRole('tab', { name: 'Buy' }).click();
   // Seeds keep their price.
@@ -51,7 +51,7 @@ test('mill: production continues while the game is closed, then collect', async 
   await advanceSavedClock(page, 180_000);
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.locator('.toast')).toContainText('While you were away, the mill finished 2 batches.');
+  await expect(page.locator('.toast').filter({ hasText: 'While you were away, the mill finished 2 batches.' })).toBeVisible();
 
   await page.keyboard.press('KeyE');
   await expect(dialog).toContainText('2 of 6');
@@ -70,7 +70,7 @@ test('barn: store harvest and take items back', async ({ page }) => {
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Barn' });
   await dialog.getByRole('button', { name: 'Store all harvest' }).click();
-  await expect(page.locator('.toast')).toContainText('Stored 11 items in the barn.');
+  await expect(page.locator('.toast').filter({ hasText: 'Stored 11 items in the barn.' })).toBeVisible();
   await expect.poll(() => readSaved(page, 'warehouseItems')).toBe(11);
   await dialog.getByRole('button', { name: 'Take 1 Corn' }).click();
   await expect.poll(() => readSaved(page, 'warehouseItems')).toBe(10);
@@ -97,7 +97,7 @@ test('order board: deliver an order for its reward', async ({ page }) => {
   await expect(ready).toBeVisible();
   const reward = Number((await ready.locator('.order__reward').innerText()).replace(/\D/g, ''));
   await ready.getByRole('button', { name: 'Deliver' }).click();
-  await expect(page.locator('.toast')).toContainText(`paid ${reward} coins`);
+  await expect(page.locator('.toast').filter({ hasText: `paid ${reward} coins` })).toBeVisible();
   await expect.poll(() => readSaved(page, 'coins')).toBe(60 + reward);
   expect(errors).toEqual([]);
 });

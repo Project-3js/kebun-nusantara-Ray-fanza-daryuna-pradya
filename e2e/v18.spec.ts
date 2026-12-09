@@ -80,12 +80,31 @@ test('a place explains itself the first time only, and Show lights its name', as
   expect(errors).toEqual([]);
 });
 
+/** Names shown on the screen that overlap a card or button of the HUD (v1.9: none should). */
+function labelsUnderHud(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const hud = [...document.querySelectorAll('.hud__left > *, .hud__right > *, .topbar > *, .hud__bottom > *, .joystick, .action-touch, .coach__card')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+    return [...document.querySelectorAll<HTMLElement>('.place-label')]
+      .filter((e) => e.style.display !== 'none')
+      .filter((e) => {
+        const a = e.getBoundingClientRect();
+        return hud.some((b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
+      })
+      .map((e) => e.dataset.place ?? '?');
+  });
+}
+
 test('names over the places nearby, and a setting turns them off', async ({ page, isMobile }) => {
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.board });
-  await expect.poll(() => debug(page, (d) => d.labels())).toEqual(expect.arrayContaining(['order-board', 'well']));
-  await expect(page.locator('.place-label').filter({ hasText: 'Well' })).toBeVisible();
+  // On a phone the plot card covers where the well's name would be, so it is left out (v1.9).
+  await expect.poll(() => debug(page, (d) => d.labels())).toEqual(expect.arrayContaining(isMobile ? ['order-board'] : ['order-board', 'well']));
+  await expect(page.locator('.place-label').filter({ hasText: isMobile ? 'Order Board' : 'Well' })).toBeVisible();
+  // No name sits (even half) under the cards and buttons over the game.
+  await expect.poll(() => labelsUnderHud(page)).toEqual([]);
+  await page.waitForTimeout(1000);
+  expect(await labelsUnderHud(page)).toEqual([]);
 
   await press(isMobile, page.getByRole('button', { name: 'Pause' }));
   await press(isMobile, page.getByRole('button', { name: 'Settings' }));
@@ -114,6 +133,8 @@ test('skipping the tutorial: keep tips and the field shows the way; or skip ever
   await press(isMobile, card.getByRole('button', { name: 'Skip tutorial' }));
   await press(isMobile, card.getByRole('button', { name: 'Skip, keep tips' }));
   await expect(card).toHaveCount(0);
+  // v1.9: on a touch screen the controls are shown first, once (e2e/v19.spec.ts).
+  if (isMobile) await press(isMobile, page.getByRole('button', { name: 'Got it, let’s play' }));
 
   // The farmer starts by the field: it says what it is and how to farm it.
   await expect(tip(page)).toContainText('Field: Your field plots: till, plant, water and harvest here.', { timeout: 15_000 });

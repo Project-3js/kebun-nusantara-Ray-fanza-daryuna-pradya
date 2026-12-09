@@ -17,6 +17,7 @@ import { constrainToWorld } from './walkable';
 import { freeze } from '../rendering/adaptiveResolution';
 import type { WalkInBuilding } from './walkIn';
 import { buildWarung, warungColliders, warungPlayerColliders } from './warung';
+import { buildKali, type KaliSet } from './kaliView';
 
 export interface PropTarget {
   id: 'seed-crate' | 'compost-bin' | 'well' | 'pump' | 'rope';
@@ -46,6 +47,8 @@ export class World {
   readonly sawah: Sawah;
   private readonly vegetation: VegetationSet;
   private readonly water: THREE.Mesh;
+  /** The kali (v1.9): the spring stream into the embung and the spill out of it. */
+  readonly kali: KaliSet;
   private readonly terrain: THREE.Mesh;
   private readonly staticColliders: Collider[];
   /** The same for villagers: the market's counter instead of the whole stall (v1.6). */
@@ -63,6 +66,7 @@ export class World {
     const terrain = buildTerrain();
     this.terrain = terrain;
     this.water = buildWater();
+    this.kali = buildKali(cache, terrain.material as THREE.Material);
     const structures = buildStructures(cache);
     this.facilities = buildFacilities(cache);
     // Before the villagers, who stand on floors through heightAt.
@@ -73,10 +77,10 @@ export class World {
     this.farmhouse = new Farmhouse(cache, capingGeometry);
     this.sawah = new Sawah(cache);
     this.warung = buildWarung(cache);
-    this.root.add(terrain, this.water, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group, this.sawah.group, this.warung);
+    this.root.add(terrain, this.water, this.kali.group, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group, this.sawah.group, this.warung);
     // The sambal kitchen's walls only stand once it is built (setExtraColliders, 'kitchen').
     const fixedBuildings = this.buildings.filter((b) => b.id !== 'sambal-kitchen');
-    const shared = [...structures.colliders, ...farmhouseColliders(), ...fixedBuildings.flatMap((b) => b.colliders), ...this.vegetation.colliders];
+    const shared = [...structures.colliders, ...farmhouseColliders(), ...fixedBuildings.flatMap((b) => b.colliders), ...this.vegetation.colliders, ...this.kali.colliders];
     // v1.7: the farmer no longer walks into the embung (villagers' walking grid kept clear of it already).
     this.staticColliders = [...shared, ...this.facilities.colliders, ...warungPlayerColliders(), POND_COLLIDER];
     this.staticNpcColliders = [...shared, ...this.facilities.npcColliders, ...warungColliders()];
@@ -119,6 +123,8 @@ export class World {
     mat.color.set(season === 'dry' ? '#f2e7b8' : '#ffffff');
     // v1.7: the embung runs lower in the dry season, when the pump draws on it.
     this.embungLevel = EMBUNG_LEVEL[season];
+    // v1.9: and no longer spills into the southern stream.
+    this.kali.setSeason(season);
   }
 
   private embungLevel: number = EMBUNG_LEVEL.rainy;
@@ -182,6 +188,9 @@ export class World {
     let h = terrainHeight(x, z);
     const floor = farmhouseFloorAt(x, z);
     if (floor !== null) h = Math.max(h, floor);
+    // v1.9: over the kali's stepping stones and footbridge.
+    const crossing = this.kali.floorAt(x, z);
+    if (crossing !== null) h = Math.max(h, crossing);
     for (const b of this.buildings) {
       const f = b.floorAt(x, z);
       if (f !== null) h = Math.max(h, f);
@@ -201,6 +210,9 @@ export class World {
   updateDetail(x: number, z: number): void {
     for (const r of this.vegetation.regionGroups.values()) r.group.visible = Math.hypot(x - r.x, z - r.z) < 80;
     for (const b of this.buildings) b.updateDetail(x, z);
+    this.facilities.updateDetail(x, z);
+    // v1.9: the kali lies in the lowland basin; from the regions behind the hills it can't be seen.
+    this.kali.group.visible = Math.hypot(x, z) < 90;
   }
 
   update(time: number, dt: number): void {
@@ -217,6 +229,7 @@ export class World {
     for (const b of this.buildings) b.update(dt);
     this.wellBucket.update(dt);
     this.regionProps.update(time);
+    this.kali.update(dt);
     this.water.position.y = this.embungLevel + Math.sin(time * 0.8) * 0.02;
   }
 }

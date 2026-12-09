@@ -7,9 +7,10 @@ import type { RegionId } from '../config/crops';
 import { getBuildingState } from '../economy/production';
 import type { GameState } from '../game/state';
 import { mark, t } from '../i18n/i18n';
-import { centreOf, footprint } from '../structures/placement';
-import { COMPOST_BIN_POS, FACILITY_SITES, HOUSE, SEED_CRATE_POS, WELL } from '../world/layout';
+import { centreOf, footprint, structureRegion } from '../structures/placement';
+import { COMPOST_BIN_POS, FACILITY_SITES, HOUSE, SEED_CRATE_POS, WELL, WORKSHOP_IDS, type WorkshopId } from '../world/layout';
 import { PUMP, ROPE_POST } from '../world/sawah';
+import { CROSSINGS, KALI } from '../world/kali';
 
 /**
  * The farm's places, for players who skip the tutorial or forget it (v1.8): their names float
@@ -57,6 +58,13 @@ const FACILITY_TEXT = {
   'worker-hut': { name: mark('Worker Hut'), what: mark('Hire workers who water and harvest the fields for you.'), lift: 4.0, hint: 6 },
 } as const;
 
+/** The region workshops (v1.9): what they make, and what to do while their site is empty. */
+const WORKSHOP_TEXT: Readonly<Record<WorkshopId, { name: string; what: string; unbuilt: string }>> = {
+  'tea-house': { name: mark('Tea House'), what: mark('Dries tea, roasts and grinds coffee and cooks strawberry jam.'), unbuilt: mark('Build it here to dry tea, grind coffee and cook jam from the highland harvest.') },
+  'spice-shed': { name: mark('Spice Shed'), what: mark('Brews jamu, mixes spices and cures vanilla.'), unbuilt: mark('Build it here to brew jamu, mix spices and cure vanilla.') },
+  'fruit-kitchen': { name: mark('Fruit Kitchen'), what: mark('Candies salak, makes es buah and stirs durian dodol.'), unbuilt: mark('Build it here to make candied salak, es buah and durian dodol.') },
+};
+
 const mbokIjah = getNpc('mbok-ijah')!.home;
 
 /** Places that are always there, around the farm. */
@@ -70,6 +78,13 @@ const FIXED: readonly PlaceDef[] = [
   { id: 'sawah', name: mark('Sawah'), what: mark('Rice grows in these paddies. Rain floods them in the rainy season; in the dry season, start the water pump.'), x: SAWAH_CENTRE.x, z: SAWAH_CENTRE.z, lift: 2.0, hintRadius: 6.5 },
   { id: 'pump', name: mark('Water pump'), what: mark('Floods the dry paddies with water from the embung.'), x: PUMP.x, z: PUMP.z, lift: 2.4, hintRadius: 3.4 },
   { id: 'rope', name: mark('Tali kaleng'), what: mark('Pull it to scare the birds off ripening rice.'), x: ROPE_POST.x, z: ROPE_POST.z, lift: 2.5, hintRadius: 3.2 },
+  // v1.9: the kali and its crossings.
+  ...CROSSINGS.map((c) =>
+    c.kind === 'bridge'
+      ? { id: 'kali-bridge', name: mark('Footbridge'), what: mark('Over the kali that carries the full embung’s water out of the valley in the rainy season. In the dry season its bed lies dry.'), x: c.x, z: c.z, lift: 2.0, hintRadius: 4 }
+      : { id: 'kali-stones', name: mark('Stepping stones'), what: mark('Across the stream from the spring in the east hills, which keeps the embung filled all year.'), x: c.x, z: c.z, lift: 1.2, hintRadius: 3.5 },
+  ),
+  { id: 'kali-spring', name: mark('Spring'), what: mark('Clear water wells up from the hill here and runs down to the embung.'), x: KALI.spring[0]!.x, z: KALI.spring[0]!.z, lift: 2.6, hintRadius: 0 },
 ];
 
 /** Groups of plots: a region's field and its tree plots. */
@@ -143,12 +158,30 @@ export function guidePlaces(state: GameState): GuidePlace[] {
       region: 'tropical-lowland',
     });
   }
+  for (const id of WORKSHOP_IDS) {
+    const site = FACILITY_SITES[id];
+    const text = WORKSHOP_TEXT[id];
+    const region = site.region!;
+    const unbuilt = !getBuildingState(state, id)?.owned;
+    out.push({
+      id,
+      name: t(text.name),
+      what: t(unbuilt ? text.unbuilt : text.what),
+      x: site.x,
+      z: site.z,
+      lift: 4.4,
+      hintRadius: 6,
+      hintId: id,
+      status: !state.regions.includes(region) ? 'locked' : unbuilt ? 'unbuilt' : 'open',
+      region,
+    });
+  }
   // What the player built themself: animal houses get a name too (no first-visit text).
   for (const s of state.structures) {
     const def = getStructure(s.kind);
     if (!def || def.category !== 'animal') continue;
     const c = centreOf(footprint(def, s.gx, s.gz, s.rot));
-    out.push({ id: `structure:${s.id}`, name: t(def.name), what: t('Feed the animals and collect what they make.'), x: c.x, z: c.z, lift: 2.6, hintRadius: 0, hintId: `structure:${s.id}`, status: 'open', region: 'tropical-lowland' });
+    out.push({ id: `structure:${s.id}`, name: t(def.name), what: t('Feed the animals and collect what they make.'), x: c.x, z: c.z, lift: 2.6, hintRadius: 0, hintId: `structure:${s.id}`, status: 'open', region: structureRegion(s) });
   }
   return out;
 }

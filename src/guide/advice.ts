@@ -136,7 +136,7 @@ export function guideActivities(state: GameState, touch: boolean): GuideActivity
     { id: 'weeds', title: t('Clear weeds'), how: pick(t('Pick the sickle (7) and press E by a weed patch. Weeds give fiber.'), t('Pick the sickle and tap the action button by a weed patch. Weeds give fiber.')), done: Object.keys(state.nature.weeds).length > 0 },
     { id: 'rice', title: t('Grow rice'), how: t('Plant rice in the sawah. In the dry season, start the water pump first. When birds come for the rice, pull the tali kaleng.'), done: null },
     { id: 'orders', title: t('Fill orders'), how: t('The order board lists what villagers want. Deliver it for coins and XP.'), done: s.ordersDelivered > 0 },
-    { id: 'goods', title: t('Make goods'), how: t('The mill and the sambal kitchen turn your harvest into goods worth more.'), done: s.produced > 0 },
+    { id: 'goods', title: t('Make goods'), how: t('The mill and the sambal kitchen turn your harvest into goods worth more. Each new region has a workshop of its own to build.'), done: s.produced > 0 },
     { id: 'villagers', title: t('Talk to villagers'), how: t('Villagers go about their day around the village. Talk to them for news and jobs.'), done: state.quests.side.length > 0 || state.quests.sideDone.length > 0 },
     { id: 'build', title: t('Build'), how: t('The hammer at the top builds coops, pens, torches and paths.'), done: state.structures.length > 0 },
     { id: 'sleep', title: t('Sleep'), how: t('From {time}, sleep in your bed upstairs in the farmhouse to skip to morning.', { time: BEDTIME }), done: null },

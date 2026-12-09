@@ -4,6 +4,7 @@ import type { AssetCache } from '../assets/AssetCache';
 import { FIELD, SAWAH_CENTRE } from '../config/gameConfig';
 import { createRng } from '../core/rng';
 import { mergeParts, paint } from '../rendering/geometry';
+import { flowTexture, flowStrip as strip } from '../rendering/water';
 import type { Point2 } from './colliders';
 import { animalGeometry } from './structureModels';
 import { POND, SAWAH } from './layout';
@@ -471,58 +472,6 @@ function lotusGeometry(): THREE.BufferGeometry {
     }
   }
   return mergeParts(parts);
-}
-
-/** A texture of soft stripes that runs along a flowing stream (its v), for water in motion. */
-function flowTexture(): THREE.DataTexture {
-  const w = 4;
-  const h = 32;
-  const data = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    const s = 0.5 + 0.5 * Math.sin((y / h) * Math.PI * 4);
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      data[i] = 110 + s * 80;
-      data[i + 1] = 160 + s * 60;
-      data[i + 2] = 180 + s * 55;
-      data[i + 3] = 165 + s * 80;
-    }
-  }
-  const tex = new THREE.DataTexture(data, w, h);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/** A flat strip of flowing water from a to b (width w), its texture running from a to b. */
-function strip(a: THREE.Vector3, b: THREE.Vector3, w: number, vertical = false): THREE.BufferGeometry {
-  const len = a.distanceTo(b);
-  const g = new THREE.PlaneGeometry(w, len);
-  // Plane along +y; turn it to lie from a to b.
-  const dir = b.clone().sub(a).normalize();
-  const up = new THREE.Vector3(0, 1, 0);
-  const q = new THREE.Quaternion().setFromUnitVectors(up, dir);
-  if (!vertical) {
-    // Face up: rotate about the strip's own axis so its normal points as near +y as it can.
-    const n = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-    const want = new THREE.Vector3(0, 1, 0).sub(dir.clone().multiplyScalar(dir.y)).normalize();
-    const angle = Math.atan2(n.clone().cross(want).dot(dir), n.dot(want));
-    q.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, angle));
-  } else {
-    const n = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-    const want = new THREE.Vector3(0, 0, 1);
-    const angle = Math.atan2(n.clone().cross(want).dot(dir), n.dot(want));
-    q.premultiply(new THREE.Quaternion().setFromAxisAngle(dir, angle));
-  }
-  g.applyQuaternion(q);
-  const mid = a.clone().add(b).multiplyScalar(0.5);
-  g.translate(mid.x, mid.y, mid.z);
-  // The texture runs downstream.
-  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setY(i, (1 - uv.getY(i)) * len * 3);
-  return g;
 }
 
 /** Water through the notches and down the step and the chute. */

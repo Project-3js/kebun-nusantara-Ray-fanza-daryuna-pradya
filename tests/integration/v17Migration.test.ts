@@ -7,6 +7,7 @@ import { peckPlot } from '../../src/farming/birds';
 import { countItem, createContainer } from '../../src/inventory/inventory';
 import { SaveManager } from '../../src/persistence/SaveManager';
 import { SCHEMA_VERSION, type SaveRecord } from '../../src/persistence/schema';
+import { beforeV19 } from './v14Changes';
 
 const fixture = (name: string): SaveRecord => JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'utf8')) as SaveRecord;
 /**
@@ -29,14 +30,14 @@ describe('v1.6 → v1.7 (schema 10: what birds ate)', () => {
     expect([V16.schemaVersion, V16.appVersion]).toEqual([9, '1.6.1']);
     const old = V16.data as Record<string, unknown>;
     const { m, state } = await load(V16, 'v16');
-    // Every field exactly as saved: schema 10 only adds an optional field.
-    expect(state as unknown as Record<string, unknown>).toEqual(old);
+    // Every field exactly as saved: schema 10 only adds an optional field (and schema 11 the workshops).
+    expect(beforeV19(state)).toEqual(old);
     expect(state.plots.find((p) => p.id === 'paddy-0')!.state).toMatchObject({ kind: 'planted', cropId: 'rice', fertilized: true });
     expect(state.plots.find((p) => p.id === 'paddy-1')!.state).toMatchObject({ kind: 'planted', cropId: 'rice' });
     expect(state.plots.every((p) => p.state.kind !== 'planted' || p.state.pecked === undefined)).toBe(true);
     await m.save(state, (old.lastSeenAt as number) + 1000);
     expect((await m.readRecord('main'))?.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(10);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(10);
     m.close();
   });
 

@@ -68,15 +68,38 @@ describe('the facilities with walk-in buildings', () => {
     const kitchen = f.buildings.find((b) => b.id === 'sambal-kitchen')!;
     const site = FACILITY_SITES['sambal-kitchen'];
     expect(kitchen.enabled).toBe(false);
-    expect(f.dynamicColliders).toEqual([{ kind: 'circle', x: site.x, z: site.z, r: 1.45 }]);
+    // First the kitchen's site, then (v1.9) the three region workshops' sites.
+    expect(f.dynamicColliders[0]).toEqual({ kind: 'circle', x: site.x, z: site.z, r: 1.45 });
+    expect(f.dynamicColliders).toHaveLength(4);
     expect(kitchen.floorAt(site.x, site.z)).toBeNull();
     f.setBuilt('sambal-kitchen', true);
     expect(kitchen.enabled).toBe(true);
-    expect(f.dynamicColliders).toBe(kitchen.colliders);
+    expect(f.dynamicColliders.slice(0, kitchen.colliders.length)).toEqual(kitchen.colliders);
+    expect(f.dynamicColliders).toHaveLength(kitchen.colliders.length + 3);
     expect(kitchen.floorAt(site.x, site.z)).not.toBeNull();
     expect(f.visuals['sambal-kitchen'].pick).toBe(kitchen.exterior);
     f.setBuilt('sambal-kitchen', false);
     expect(kitchen.enabled).toBe(false);
+  });
+
+  it('a region workshop (v1.9): pegged out until built, then its model and its walls', () => {
+    const f = buildFacilities(new AssetCache());
+    const site = FACILITY_SITES['spice-shed'];
+    const peg = { kind: 'circle', x: site.x, z: site.z, r: 1.45 };
+    expect(f.dynamicColliders).toContainEqual(peg);
+    const before = f.visuals['spice-shed'].pick;
+    f.setBuilt('spice-shed', true);
+    expect(f.dynamicColliders).not.toContainEqual(peg);
+    const walls = f.dynamicColliders.find((c) => c.kind === 'box' && c.minX < site.x && c.maxX > site.x && c.minZ < site.z && c.maxZ > site.z);
+    expect(walls).toBeDefined();
+    expect(f.visuals['spice-shed'].pick).not.toBe(before);
+    expect(f.visuals['spice-shed'].pick.visible).toBe(true);
+    expect(before.visible).toBe(false);
+    // Far away behind the hills it is not drawn.
+    f.updateDetail(0, 0);
+    expect(f.visuals['spice-shed'].root.visible).toBe(false);
+    f.updateDetail(site.x, site.z + 6);
+    expect(f.visuals['spice-shed'].root.visible).toBe(true);
   });
 
   it('a building’s sparkle hides while the farmer is inside, where it would hang in the camera’s view', () => {

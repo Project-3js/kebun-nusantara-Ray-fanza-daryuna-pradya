@@ -61,7 +61,7 @@ test('the season with its day sits beside the weather, and turns with a message'
   const season = seasonAt(now);
   const name = season.id === 'rainy' ? 'Rainy season' : 'Dry season';
   await expect(pill).toHaveAttribute('aria-label', new RegExp(`^${name}, day ${season.day} of ${SEASON_DAYS}\\.`));
-  await expect(pill.locator('.env-pill__season-day')).toHaveText(`${season.day}/${SEASON_DAYS}`);
+  await expect(pill.locator('.env-pill__season-day')).toHaveText(`day ${season.day}/${SEASON_DAYS}`);
   // Phones show the icon and the day; wider screens the name too.
   await expect(pill.locator('.env-pill__season-name')).toBeVisible({ visible: !isMobile });
 

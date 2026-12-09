@@ -25,6 +25,12 @@ export const SEASON_NAMES: Readonly<Record<SeasonId, string>> = {
   dry: mark('Dry season'),
 };
 
+/** What each season means for the farm, for the tip under the season pill (v1.9). */
+export const SEASON_ABOUT: Readonly<Record<SeasonId, string>> = {
+  rainy: mark('Rain waters the crops more often and the paddies run full. Rice, tubers and pineapple planted now give one more at harvest.'),
+  dry: mark('It rarely rains: water your crops, and start the pump by the embung for the paddies. Corn, chili, tomatoes and coffee planted now give one more at harvest.'),
+};
+
 /**
  * How the season changes the chance of rain and clouds in each weather slot: about two out
  * of three days see rain in the rainy season, one in six in the dry season.

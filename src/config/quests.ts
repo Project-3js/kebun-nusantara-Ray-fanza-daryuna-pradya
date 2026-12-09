@@ -55,6 +55,10 @@ export const MAIN_QUESTS: readonly QuestDefinition[] = [
   { id: 'main-wedang', title: 'Wedang jahe', description: 'Collect 2 ginger drinks from the kitchen.', objective: { kind: 'collect', count: 2, itemId: 'ginger-drink' }, reward: { coins: 160, xp: 140 } },
   { id: 'main-orchard', title: 'The old orchards', description: 'Open the gate to the Fruit Orchard (level 9).', objective: { kind: 'unlock-region', regionId: 'fruit-orchard' }, reward: { coins: 200, xp: 160, items: [{ itemId: 'seed-rambutan', quantity: 2 }] } },
   { id: 'main-king', title: 'King of fruits', description: 'Harvest 2 durians (level 11).', objective: { kind: 'harvest', count: 2, cropId: 'durian' }, reward: { coins: 300, xp: 250 } },
+  // v1.9: a workshop in each region (already built ones count at once).
+  { id: 'main-tea-house', title: 'Tea in the hills', description: 'Build the tea house in the Highland Plantation.', objective: { kind: 'own-building', buildingId: 'tea-house' }, reward: { coins: 150, xp: 120 } },
+  { id: 'main-spice-shed', title: 'Racks in the sun', description: 'Build the spice drying shed in the Spice Garden.', objective: { kind: 'own-building', buildingId: 'spice-shed' }, reward: { coins: 200, xp: 160 } },
+  { id: 'main-fruit-kitchen', title: 'Sweet from the orchard', description: 'Build the fruit kitchen in the Fruit Orchard.', objective: { kind: 'own-building', buildingId: 'fruit-kitchen' }, reward: { coins: 250, xp: 200 } },
 ];
 
 export interface SideQuestDefinition extends QuestDefinition {
@@ -82,6 +86,16 @@ export const SIDE_QUESTS: readonly SideQuestDefinition[] = [
   { id: 'side-wayan-cloves', giver: 'pak-wayan', minLevel: 9, region: 'spice-garden', title: 'The clove harvest', description: 'Bring Pak Wayan 6 cloves.', objective: { kind: 'bring', itemId: 'cloves', count: 6 }, reward: { coins: 220, xp: 100 } },
   { id: 'side-mei-salak', giver: 'ci-mei', minLevel: 9, region: 'fruit-orchard', title: 'Salak for the market', description: 'Ci Mei wants 8 salak.', objective: { kind: 'bring', itemId: 'salak', count: 8 }, reward: { coins: 130, xp: 70 } },
   { id: 'side-mei-rambutan', giver: 'ci-mei', minLevel: 9, region: 'fruit-orchard', title: 'Rambutan season', description: 'Bring Ci Mei 10 rambutan.', objective: { kind: 'bring', itemId: 'rambutan', count: 10 }, reward: { coins: 150, xp: 80 } },
+  // v1.9: what the region workshops make, for the villagers who live beside them.
+  { id: 'side-made-jam', giver: 'pak-made', minLevel: 5, region: 'highland-plantation', requiresBuilding: 'tea-house', title: 'Jam for the market in town', description: 'Pak Made is going to town. Bring him 3 jars of strawberry jam to sell.', objective: { kind: 'bring', itemId: 'strawberry-jam', count: 3 }, reward: { coins: 260, xp: 110 } },
+  { id: 'side-made-dried-tea', giver: 'pak-made', minLevel: 5, region: 'highland-plantation', requiresBuilding: 'tea-house', title: 'Tea for the whole village', description: 'Bring Pak Made 4 packs of dried tea for the village feast.', objective: { kind: 'bring', itemId: 'dried-tea', count: 4 }, reward: { coins: 300, xp: 130 } },
+  { id: 'side-made-coffee', giver: 'pak-made', minLevel: 6, region: 'highland-plantation', requiresBuilding: 'tea-house', title: 'Kopi tubruk', description: 'Pak Made likes his coffee strong. Bring him 3 bowls of ground coffee.', objective: { kind: 'bring', itemId: 'ground-coffee', count: 3 }, reward: { coins: 330, xp: 140 } },
+  { id: 'side-wayan-jamu', giver: 'pak-wayan', minLevel: 7, region: 'spice-garden', requiresBuilding: 'spice-shed', title: 'Jamu for the pickers', description: 'Hard work makes tired backs. Bring Pak Wayan 3 bottles of jamu.', objective: { kind: 'bring', itemId: 'jamu', count: 3 }, reward: { coins: 260, xp: 120 } },
+  { id: 'side-wayan-spice-mix', giver: 'pak-wayan', minLevel: 9, region: 'spice-garden', requiresBuilding: 'spice-shed', title: 'A ship’s cargo', description: 'A trader wants a taste of the islands. Bring Pak Wayan 3 trays of spice mix.', objective: { kind: 'bring', itemId: 'spice-mix', count: 3 }, reward: { coins: 340, xp: 150 } },
+  { id: 'side-wayan-vanilla', giver: 'pak-wayan', minLevel: 9, region: 'spice-garden', requiresBuilding: 'spice-shed', title: 'Black gold', description: 'Bring Pak Wayan 2 bundles of cured vanilla.', objective: { kind: 'bring', itemId: 'dried-vanilla', count: 2 }, reward: { coins: 400, xp: 170 } },
+  { id: 'side-mei-candied', giver: 'ci-mei', minLevel: 9, region: 'fruit-orchard', requiresBuilding: 'fruit-kitchen', title: 'Manisan for Lebaran', description: 'Ci Mei is filling jars for the holidays. Bring her 3 jars of candied salak.', objective: { kind: 'bring', itemId: 'candied-salak', count: 3 }, reward: { coins: 270, xp: 120 } },
+  { id: 'side-mei-fruit-ice', giver: 'ci-mei', minLevel: 10, region: 'fruit-orchard', requiresBuilding: 'fruit-kitchen', title: 'A hot afternoon', description: 'Bring Ci Mei 3 glasses of es buah for her grandchildren.', objective: { kind: 'bring', itemId: 'fruit-ice', count: 3 }, reward: { coins: 300, xp: 140 } },
+  { id: 'side-mei-dodol', giver: 'ci-mei', minLevel: 11, region: 'fruit-orchard', requiresBuilding: 'fruit-kitchen', title: 'Dodol for the wedding', description: 'Ci Mei’s niece is getting married. Bring her 2 boxes of durian dodol.', objective: { kind: 'bring', itemId: 'durian-dodol', count: 2 }, reward: { coins: 480, xp: 200 } },
 ];
 
 /** Daily tasks: small, always possible in the starting farm, and never required. */

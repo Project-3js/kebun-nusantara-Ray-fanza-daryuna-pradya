@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { STAND, continueFromPreparedSave, readSavedJson, watchErrors } from './helpers';
+import { STAND, WORKSHOP_STATES, continueFromPreparedSave, readSavedJson, watchErrors } from './helpers';
 
 /*
  * Scrolling inside panels, with real touch gestures (Chrome DevTools Protocol
@@ -230,7 +230,7 @@ test.describe('phone landscape: touch scrolling inside panels', () => {
       storage: { capacity: 10, maxItems: 10, stacks: [{ itemId: 'corn-flour', quantity: 4 }, { itemId: 'chili-powder', quantity: 3 }] },
     };
     const kitchen = { id: 'sambal-kitchen', owned: false, level: 1, queue: [], storage: { capacity: 10, maxItems: 6, stacks: [] } };
-    await continueFromPreparedSave(page, { ...STAND.mill, coins: 1000, items: [{ itemId: 'corn', quantity: 20 }, { itemId: 'chili', quantity: 10 }], data: { buildings: [mill, kitchen], jobSeq: 3 } });
+    await continueFromPreparedSave(page, { ...STAND.mill, coins: 1000, items: [{ itemId: 'corn', quantity: 20 }, { itemId: 'chili', quantity: 10 }], data: { buildings: [mill, kitchen, ...WORKSHOP_STATES], jobSeq: 3 } });
     await page.locator('.action-button').tap();
     const { body } = await checkDialogTouchScroll(page, 'Mill');
     const upgrade = body.getByRole('button', { name: /Upgrade/ });

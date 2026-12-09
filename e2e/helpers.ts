@@ -1,4 +1,12 @@
 import { expect, type Page } from '@playwright/test';
+import { BUILDINGS } from '../src/config/production';
+import { createBuildingState } from '../src/game/state';
+
+/**
+ * The region workshops' states as a new farm has them (v1.9, schema 11: every building is in
+ * the save). Tests that set the mill and the sambal kitchen themselves add these after them.
+ */
+export const WORKSHOP_STATES = BUILDINGS.filter((b) => !['corn-mill', 'sambal-kitchen'].includes(b.id)).map(createBuildingState);
 
 /** Collects console errors and uncaught exceptions so tests can assert a clean run. */
 export function watchErrors(page: Page): string[] {
