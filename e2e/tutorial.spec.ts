@@ -112,7 +112,7 @@ test.describe('desktop: the guided tutorial', () => {
     await expect(card.getByRole('button', { name: 'Skip tutorial' })).toHaveCount(0);
     await card.getByRole('button', { name: 'Finish' }).click();
     await expect(card).toHaveCount(0);
-    await expect(page.locator('.toast')).toContainText('You’ve got the basics');
+    await expect(page.locator('.toast').filter({ hasText: 'You’ve got the basics' })).toBeVisible();
     await expect(ring).toHaveCount(0);
     expect(errors).toEqual([]);
   });

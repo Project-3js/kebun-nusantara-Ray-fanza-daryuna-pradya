@@ -3372,5 +3372,360 @@ input[type='range'] {
 }
 
 .guide__tabs {
-  max-width: 400px;
+  max-width: 520px;
+}
+
+.guide__tabs[hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ v1.9: phones first */
+
+/* The season pill is a button: a tap explains it (phones have no hover titles). */
+.env-wrap {
+  position: relative;
+}
+
+.env-pill {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.env-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 8;
+  display: grid;
+  gap: 5px;
+  width: min(330px, calc(100vw - var(--pad-x) - var(--pad-r)));
+  padding: 10px 14px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.env-tip p {
+  margin: 0;
+}
+
+.env-tip__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+}
+
+.env-tip__soft,
+.env-tip__sky {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.env-tip__sky {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.env-tip__sky svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Phones up to about 820 px wide (landscape): everything in the top bar must still fit, down
+   to a 568 px screen. The level keeps its progress as a ring round the number, and the pills
+   and buttons tighten. */
+@media (max-width: 820px) {
+  .topbar__left,
+  .topbar__actions {
+    gap: 5px;
+  }
+  .level-pill {
+    padding: 0 3px;
+    gap: 0;
+  }
+  .level-pill__bar {
+    display: none;
+  }
+  .level-pill__num {
+    background:
+      radial-gradient(closest-side, var(--kunyit) 76%, transparent 79%),
+      conic-gradient(var(--daun) calc(var(--xp, 0) * 360deg), var(--santan-2) 0);
+  }
+  .region-pill {
+    padding: 0 10px;
+  }
+  .coin-pill {
+    padding: 0 10px 0 7px;
+  }
+  .env-pill {
+    padding: 0 9px;
+    gap: 4px;
+  }
+  .env-pill__season {
+    padding-right: 6px;
+    margin-right: 1px;
+  }
+  .hud-button {
+    min-width: 40px;
+    height: 40px;
+    padding: 0 8px;
+    border-radius: 14px;
+  }
+}
+
+@media (max-width: 620px) {
+  /* The sky is on the screen; the clock stays. */
+  .env-pill__weather svg {
+    display: none;
+  }
+  .region-pill {
+    padding: 0 8px;
+  }
+  .topbar__left,
+  .topbar__actions {
+    gap: 4px;
+  }
+  .coin-pill {
+    padding: 0 8px 0 6px;
+  }
+  .hud-button {
+    min-width: 38px;
+    padding: 0 6px;
+  }
+  .hud--touch .hud__bottom {
+    left: calc(var(--pad-x) + 122px);
+    right: calc(var(--pad-r) + 128px);
+  }
+}
+
+/* The Guide says what the game is for, and shows the controls (v1.9). */
+.guide__goal {
+  padding: 10px 14px;
+  border-radius: var(--r-control);
+  background: var(--panel-raise);
+  border: 1px solid var(--panel-line);
+  border-left: 4px solid var(--daun);
+}
+
+.guide__goal h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.guide__goal p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.guide__goal .guide__goal-count {
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.guide__goal--welcome {
+  border-left-color: var(--kunyit);
+}
+
+.guide__go {
+  justify-self: center;
+  min-width: 200px;
+}
+
+.ctl {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .ctl {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 460px) {
+  .ctl {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A landscape phone screen: the farm in the middle, the controls where the game puts them. */
+.ctl-map {
+  position: sticky;
+  top: 0;
+  aspect-ratio: 2.1;
+  border-radius: 14px;
+  border: 3px solid #3b3127;
+  background: linear-gradient(170deg, #9fd36a 0%, #79b84e 55%, #5f9e3a 100%);
+  overflow: hidden;
+}
+
+.ctl-map > span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+
+.ctl-map b {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--kunyit);
+  color: #2b1d08;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.ctl-map__top {
+  top: 6%;
+  right: 4%;
+  display: flex !important;
+  gap: 3px;
+}
+
+.ctl-map__top i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: rgba(255, 247, 227, 0.92);
+}
+
+.ctl-map__top b {
+  margin-left: 3px;
+}
+
+.ctl-map__view {
+  top: 26%;
+  left: 36%;
+  width: 26%;
+  height: 34%;
+  border: 2px dashed rgba(255, 247, 227, 0.85);
+  border-radius: 10px;
+}
+
+.ctl-map__thing {
+  top: 22%;
+  left: 12%;
+  width: 26px;
+  height: 26px;
+}
+
+.ctl-map__thing::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50% 50% 40% 40%;
+  background: #2f6a30;
+}
+
+.ctl-map__thing b {
+  position: relative;
+  transform: translate(12px, -12px);
+}
+
+.ctl-map__stick {
+  left: 5%;
+  bottom: 9%;
+  width: 22%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 247, 227, 0.8);
+  background: rgba(255, 247, 227, 0.25);
+}
+
+.ctl-map__tools {
+  left: 31%;
+  right: 31%;
+  bottom: 5%;
+  height: 15%;
+  border-radius: 8px;
+  background: rgba(255, 247, 227, 0.92);
+}
+
+.ctl-map__action {
+  right: 5%;
+  bottom: 10%;
+  width: 19%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--kunyit);
+  border: 2px solid rgba(255, 247, 227, 0.9);
+}
+
+.ctl-map__action b {
+  background: #fff7e3;
+}
+
+.ctl-list {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ctl-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ctl-list__n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--kunyit);
+  color: #2b1d08;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.ctl-list h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.ctl-list p {
+  margin: 1px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.ctl-keys {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.ctl-keys > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.ctl-keys dt {
+  font-weight: 800;
+  font-size: 13.5px;
+}
+
+.ctl-keys dd {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-soft);
 }

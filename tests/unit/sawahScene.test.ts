@@ -5,8 +5,9 @@ import { noBuildAt } from '../../src/structures/placement';
 import { colliderDistance } from '../../src/npc/navGrid';
 import { POND } from '../../src/world/layout';
 import { EMBUNG_LEVEL, POND_COLLIDER, PUMP, ROPE_POST, Sawah } from '../../src/world/sawah';
-import { terrainHeight } from '../../src/world/terrain';
+import { naturalHeight, terrainHeight } from '../../src/world/terrain';
 import { World } from '../../src/world/World';
+import { nearKali } from '../../src/world/kali';
 
 /**
  * v1.7: the sawah's new scenery (the pump and its hoses, the drain chute, the saung, the
@@ -34,11 +35,22 @@ describe('the sawah’s scenery (v1.7)', () => {
     expect(world.colliders).toContainEqual(POND_COLLIDER);
     // Wherever the farmer can stand next to it, the ground is above the high water.
     const edge = POND_COLLIDER.r + PLAYER.radius;
+    let mouths = 0;
     for (let k = 0; k < 64; k++) {
       const a = (k / 64) * Math.PI * 2;
-      const h = terrainHeight(POND.x + Math.cos(a) * edge, POND.z + Math.sin(a) * edge);
+      const x = POND.x + Math.cos(a) * edge;
+      const z = POND.z + Math.sin(a) * edge;
+      // v1.9: where the kali's two streams meet the embung, the farmer can't stand (their
+      // water's edges are colliders, tests/unit/kali.test.ts).
+      const k2 = nearKali(x, z, naturalHeight);
+      if (k2 && k2.d < k2.w + 0.2) {
+        mouths++;
+        continue;
+      }
+      const h = terrainHeight(x, z);
       expect(h, `angle ${a.toFixed(2)}`).toBeGreaterThan(EMBUNG_LEVEL.rainy - 0.05);
     }
+    expect(mouths).toBeLessThan(22);
     expect(EMBUNG_LEVEL.dry).toBeLessThan(EMBUNG_LEVEL.rainy);
   });
 });

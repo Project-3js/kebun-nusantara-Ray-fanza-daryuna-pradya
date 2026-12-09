@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { AssetCache } from '../assets/AssetCache';
-import type { UiStore, UiSnapshot, ToastMessage, PromptView, PlotCardView, TutorialView, PanelView } from '../app/uiStore';
+import type { UiStore, UiSnapshot, ToastMessage, PromptView, PlotCardView, TutorialView, PanelView, GuideTab } from '../app/uiStore';
 import { CameraRig } from '../camera/CameraRig';
 import { STAGE_LABELS, getCrop } from '../config/crops';
 import { AUTOSAVE_INTERVAL_MS, INTERACTION, PLAYER, SAWAH_CENTRE, plotLayout, slotFor } from '../config/gameConfig';
@@ -61,7 +61,7 @@ import { claimableCount, gateView, journalView, mainQuestView, npcView, regionPr
 import type { RegionId } from '../config/crops';
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
 import { getNpc, NPCS } from '../config/npcs';
-import { getRegion } from '../config/regions';
+import { REGIONS, getRegion } from '../config/regions';
 import { REGION_AREAS, regionAt } from '../config/worldMap';
 import type { WorkerKind } from '../config/workers';
 import { applyEvents, type GameEvent } from '../progression/events';
@@ -94,6 +94,8 @@ import { WAKE_CARD_MS, canSleep, sleepPlan } from '../sleep/sleep';
 import { bedCentre, bedLyingPose, bedSideSpot, farmhouseFloorAt, isOnFarmhouse } from '../world/farmhouse';
 import { barnStock, kitchenShelf, millStock } from '../world/buildings/stock';
 import { overlaps } from '../world/colliders';
+import { outOfKali } from '../world/kali';
+import { naturalHeight } from '../world/terrain';
 import { isReady as plotIsReady } from '../farming/farming';
 import { CAN_CAPACITY, fillCan, pourWater } from '../farming/wateringCan';
 import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/trees';
@@ -102,10 +104,14 @@ import { NatureRenderer } from '../world/NatureRenderer';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
 import { dueFirstVisit, guidePlaces, visibleLabels, type GuidePlace } from '../guide/places';
 import { guideActivities, placeHint, suggestion, thingHint, type Advice } from '../guide/advice';
-import { PlaceLabels } from '../rendering/PlaceLabels';
+import { PlaceLabels, type ScreenBox } from '../rendering/PlaceLabels';
 
 /** Seconds without doing anything before the game suggests what to do next (v1.8). */
 export const IDLE_SUGGEST_S = 35;
+/** What sits over the game, where no place's name should hide half under (v1.9). */
+const HUD_COVERS = '.hud__left > *, .hud__right > *, .topbar > *, .hud__bottom > *, .joystick, .action-touch, .coach__card, .env-tip';
+/** Marks the touch controls as shown once (v1.9), with the tips seen. */
+export const CONTROLS_SEEN = 'controls:touch';
 /** At least this long between two suggestions, and before one is repeated. */
 export const SUGGEST_GAP_S = 90;
 export const SUGGEST_REPEAT_S = 240;
@@ -133,7 +139,7 @@ export interface GameCommands {
   /** Tips (v1.8): close the one showing; turn the camera to a place and light its label. */
   dismissHint(): void;
   showPlace(placeId: string): void;
-  openGuide(): void;
+  openGuide(tab?: GuideTab, welcome?: boolean): void;
   /** Every tip will be given once more. */
   resetHints(): Promise<void>;
   nextTutorialStep(): void;
@@ -227,6 +233,8 @@ export class Game implements GameCommands {
   private viewH = 1;
   /** The place Show lit up, until when (elapsed seconds). */
   private highlight: { id: string; until: number } | null = null;
+  private guideTab: GuideTab = 'places';
+  private guideWelcome = false;
   /** The tip showing, until when; and when the player last did something, for suggestions. */
   private hint: (Advice & { kind: 'first' | 'suggest'; until: number }) | null = null;
   private hintTimer = 0;
@@ -1040,7 +1048,41 @@ export class Game implements GameCommands {
       return;
     }
     const show = visibleLabels(this.places, this.player.position, lit);
-    this.labels.update(this.camera.camera, this.viewW, this.viewH, this.settings.placeLabels ? show : show.filter((s) => s.id === lit), lit);
+    this.labels.update(this.camera.camera, this.viewW, this.viewH, this.settings.placeLabels ? show : show.filter((s) => s.id === lit), lit, this.farmerBox(), this.hudBoxes());
+  }
+
+  /**
+   * The cards and buttons over the game (quest card, tip, tutorial card, stick, action button),
+   * read from the page about three times a second of real time (v1.9).
+   */
+  private hudBoxes(): ScreenBox[] {
+    const now = performance.now();
+    if (now - this.hudBoxAt < 300) return this.hudBoxCache;
+    this.hudBoxAt = now;
+    const root = this.container.ownerDocument;
+    const at = this.container.getBoundingClientRect();
+    const out: ScreenBox[] = [];
+    for (const el of root.querySelectorAll(HUD_COVERS)) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      out.push({ x0: r.left - at.left - 4, x1: r.right - at.left + 4, y0: r.top - at.top - 4, y1: r.bottom - at.top + 4 });
+    }
+    this.hudBoxCache = out;
+    return out;
+  }
+
+  /** The farmer on the screen (feet to hat), which no place's name may cover (v1.9). */
+  private farmerBox(): ScreenBox[] {
+    const cam = this.camera.camera;
+    const feet = this.labelPoint.copy(this.player.position).project(cam);
+    if (feet.z > 1 || feet.z < -1) return [];
+    const fx = ((feet.x + 1) / 2) * this.viewW;
+    const fy = ((1 - feet.y) / 2) * this.viewH;
+    const head = this.labelPoint.copy(this.player.position).setY(this.player.position.y + 2.0).project(cam);
+    const hy = ((1 - head.y) / 2) * this.viewH;
+    const tall = Math.max(24, fy - hy);
+    const half = Math.max(16, tall * 0.32);
+    return [{ x0: fx - half, x1: fx + half, y0: fy - tall - 4, y1: fy + 4 }];
   }
 
   /**
@@ -1107,10 +1149,12 @@ export class Game implements GameCommands {
     this.dismissHint();
   }
 
-  openGuide(): void {
+  openGuide(tab: GuideTab = 'places', welcome = false): void {
     if (!this.state) return;
     this.syncTime();
     this.refreshPlaces();
+    this.guideTab = tab;
+    this.guideWelcome = welcome;
     this.openPanel('guide');
   }
 
@@ -1125,7 +1169,8 @@ export class Game implements GameCommands {
     const places = this.places
       .filter((p) => p.status !== 'locked' || p.id.startsWith('gate:'))
       .map((p) => ({ id: p.id, name: p.name, what: p.what, status: p.status, distance: Math.round(Math.hypot(p.x - at.x, p.z - at.z)) }));
-    return { kind: 'guide', places, activities: guideActivities(s, this.input.device === 'touch') };
+    const touch = this.input.device === 'touch';
+    return { kind: 'guide', places, activities: guideActivities(s, touch), tab: this.guideTab, touch, welcome: this.guideWelcome, regionsOpen: s.regions.length, regionsTotal: REGIONS.length };
   }
 
   /** The Next button of an info step in the tutorial. */
@@ -1879,6 +1924,9 @@ export class Game implements GameCommands {
   private readonly npcFrustum = new THREE.Frustum();
   private readonly npcMatrix = new THREE.Matrix4();
   private readonly npcPoint = new THREE.Vector3();
+  private readonly labelPoint = new THREE.Vector3();
+  private hudBoxAt = -Infinity;
+  private hudBoxCache: ScreenBox[] = [];
 
   /** Whether the camera can see a point of the farm (villagers only skip ahead where it can't). */
   private readonly npcVisible = (p: { x: number; z: number }): boolean => {
@@ -2635,7 +2683,9 @@ export class Game implements GameCommands {
     const settled = addXp(this.state, 0);
     this.state = settled.state;
     this.tickEconomy(this.clock.now(), false);
-    this.player.place(state.player.x, state.player.z, state.player.facing, this.world.heightAt(state.player.x, state.player.z));
+    // A farm saved before the kali (v1.9) may have the farmer standing where a stream now runs.
+    const dry = outOfKali(state.player.x, state.player.z, naturalHeight, PLAYER.radius + 0.25) ?? state.player;
+    this.player.place(dry.x, dry.z, state.player.facing, this.world.heightAt(dry.x, dry.z));
     this.camera.snapBehind(this.player.position, state.player.facing);
     this.interaction.cancelAutoMove(true);
     // Daylight and weather at this farm's own time from the first frame. The title screen shows
@@ -2808,17 +2858,25 @@ export class Game implements GameCommands {
     if (!this.state) return;
     this.state.tutorial = skipTutorial(this.state.tutorial);
     this.plots.setGuide(null);
+    // v1.9: on a touch screen the controls were what the tutorial taught first; they are shown
+    // once instead of the note (the card says where the Guide is).
+    const showControls = this.input.device === 'touch' && !this.settings.hintsSeen.includes(CONTROLS_SEEN);
+    const seen = showControls ? [...this.settings.hintsSeen, CONTROLS_SEEN] : this.settings.hintsSeen;
     if (keepHints) {
-      if (!this.settings.hints) void this.updateSettings({ hints: true });
+      void this.updateSettings({ hints: true, hintsSeen: seen });
       // The first suggestion comes soon after, not after the usual wait.
       this.lastActivityAt = this.elapsed - IDLE_SUGGEST_S + 8;
       this.lastSuggestAt = -Infinity;
-      this.toast(t('Tutorial hidden. Tips will show the way; the Guide (?) at the top lists every place.'), 'info');
+      if (!showControls) this.toast(t('Tutorial hidden. Tips will show the way; the Guide (?) at the top lists every place.'), 'info');
     } else {
-      void this.updateSettings({ hints: false });
-      this.toast(t('Tutorial and tips off. The Guide (?) at the top lists every place; tips can be turned on in Settings.'), 'info');
+      void this.updateSettings({ hints: false, hintsSeen: seen });
+      if (!showControls) this.toast(t('Tutorial and tips off. The Guide (?) at the top lists every place; tips can be turned on in Settings.'), 'info');
     }
     this.markDirty(true);
+    if (showControls) {
+      this.openGuide('controls', true);
+      return;
+    }
     this.publishHud(this.clock.now());
   }
 

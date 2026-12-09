@@ -167,10 +167,10 @@ describe('schema migration', () => {
   });
 
   it('schema 9 → 10 (v1.7): nothing changes; a planted plot may now say what birds ate (0–2)', () => {
-    expect(SCHEMA_VERSION).toBe(10);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(10);
     const v9 = createNewGameState(T0);
     v9.plots[v9.plots.length - 1] = { id: v9.plots[v9.plots.length - 1]!.id, state: { kind: 'planted', cropId: 'rice', plantedAt: T0, wateredAt: null, fertilized: true } };
-    const out = migrate(structuredClone(v9), 9);
+    const out = migrate(structuredClone(v9), 9, undefined, 10);
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     expect(out.data).toEqual(v9);

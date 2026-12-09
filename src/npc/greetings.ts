@@ -19,6 +19,8 @@ export interface GreetingContext {
   barnFill: number;
   millWorking: boolean;
   kitchenBuilt: boolean;
+  /** A region villager's workshop (v1.9): built or not; null for everyone else. */
+  workshopBuilt?: boolean | null;
   workers: number;
   /** Their own old sayings. */
   sayings: readonly string[];
@@ -54,6 +56,29 @@ const BY_ACTIVITY: Readonly<Record<string, Readonly<Record<string, readonly stri
     carry: [mark('This sack of flour is for Bu Sari. It sells well.')],
     yard: [mark('The stone grinds slow but true.')],
   },
+  // v1.9: the villagers of the outer regions, at their fields and workshops.
+  'pak-made': {
+    tend: [mark('Two leaves and a bud: that’s how you pick good tea.')],
+    craft: [mark('The leaves wither in the shade first, then they dry. Patience makes the taste.')],
+    rest: [mark('Even up here the evenings are cool. Come and sit a while.')],
+  },
+  'pak-wayan': {
+    tend: [mark('Ginger and turmeric like the shade under the big trees.')],
+    craft: [mark('Turmeric, a little ginger and tamarind: that’s jamu kunyit asam.')],
+    rest: [mark('The spices dry, and so do I. Rest is part of the work.')],
+  },
+  'ci-mei': {
+    tend: [mark('Mind the salak thorns, they bite!')],
+    craft: [mark('Dodol needs hours of stirring. My arms are strong from it!')],
+    rest: [mark('Sit, sit. Have some rambutan, they’re sweet today.')],
+  },
+};
+
+/** What a region villager says of their workshop (v1.9), before and after it is built. */
+const WORKSHOP_LINES: Readonly<Record<string, readonly [string, string]>> = {
+  'pak-made': [mark('The empty plot by my house is waiting for a tea house. Build it, and I’ll show you how to dry tea.'), mark('The tea house works well. Bring me tea and coffee, and I’ll keep it busy.')],
+  'pak-wayan': [mark('Build the drying shed by my house, and your spices will fetch twice the price.'), mark('Your drying shed smells like a spice market. Good work!')],
+  'ci-mei': [mark('A fruit kitchen by the orchard: then we can make dodol and es buah. Build it!'), mark('Your fruit kitchen makes the best manisan in the valley.')],
 };
 
 const ANYONE: Readonly<Record<string, readonly string[]>> = {
@@ -67,6 +92,8 @@ export function greetingLines(c: GreetingContext): string[] {
   const lines: string[] = [];
   const act = c.activity ?? '';
   lines.push(...(BY_ACTIVITY[c.npcId]?.[act] ?? ANYONE[act] ?? []));
+  const workshop = WORKSHOP_LINES[c.npcId];
+  if (workshop && c.workshopBuilt !== null && c.workshopBuilt !== undefined) lines.push(workshop[c.workshopBuilt ? 1 : 0]);
   if (c.raining && act !== 'shelter') lines.push(mark('Rain like this is good for the padi.'));
   if (c.readyRice > 0) lines.push(mark('Your padi has turned golden, Nak. Harvest time!'));
   if (c.readyCrops > 0) lines.push(mark('Your crops are ready. Harvest them before the birds do!'));

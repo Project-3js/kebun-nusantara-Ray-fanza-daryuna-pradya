@@ -1,29 +1,131 @@
 import { useState, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
-import type { PanelView } from '../app/uiStore';
+import type { GuideTab, PanelView } from '../app/uiStore';
+import { mark } from '../i18n/i18n';
 import { useT } from './useT';
+
+/** What each numbered part of the touch screen does (v1.9), matching the little map. */
+const TOUCH_CONTROLS = [
+  { n: 1, title: mark('Joystick'), how: mark('Slide your thumb to walk.') },
+  { n: 2, title: mark('The view'), how: mark('Drag one finger to turn the camera. Pinch with two fingers to zoom in or out.') },
+  { n: 3, title: mark('Tap things'), how: mark('Tap a field, a tree, a villager or a building: the farmer walks there. Tap it again to use it.') },
+  { n: 4, title: mark('Big button'), how: mark('Does what is written under it. Hold it to chop a tree.') },
+  { n: 5, title: mark('Tools'), how: mark('Auto picks the right step for you, or choose a tool yourself.') },
+  { n: 6, title: mark('Top buttons'), how: mark('Guide, Build, Journal, Backpack and Pause.') },
+] as const;
+
+const KEY_CONTROLS = [
+  { keys: mark('W A S D or arrows'), how: mark('Walk.') },
+  { keys: mark('Mouse drag, wheel'), how: mark('Turn the camera, zoom.') },
+  { keys: mark('Click'), how: mark('Walk to what you clicked.') },
+  { keys: 'E', how: mark('Use what is in front of you. Hold it to chop a tree.') },
+  { keys: '1–7', how: mark('Choose a tool.') },
+  { keys: mark('B, J, Esc'), how: mark('Backpack, Journal, Pause.') },
+] as const;
+
+/** A phone screen in landscape with its controls numbered, as they sit in the game. */
+function TouchMap(): ReactElement {
+  return (
+    <div className="ctl-map" aria-hidden="true">
+      <span className="ctl-map__top">
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
+        <b>6</b>
+      </span>
+      <span className="ctl-map__view">
+        <b>2</b>
+      </span>
+      <span className="ctl-map__thing">
+        <b>3</b>
+      </span>
+      <span className="ctl-map__stick">
+        <b>1</b>
+      </span>
+      <span className="ctl-map__tools">
+        <b>5</b>
+      </span>
+      <span className="ctl-map__action">
+        <b>4</b>
+      </span>
+    </div>
+  );
+}
+
+function Controls({ touch }: { touch: boolean }): ReactElement {
+  const t = useT();
+  if (!touch) {
+    return (
+      <dl className="ctl-keys">
+        {KEY_CONTROLS.map((k) => (
+          <div key={k.keys}>
+            <dt>{t(k.keys)}</dt>
+            <dd>{t(k.how)}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  return (
+    <div className="ctl">
+      <TouchMap />
+      <ol className="ctl-list">
+        {TOUCH_CONTROLS.map((c) => (
+          <li key={c.n}>
+            <b className="ctl-list__n" aria-hidden="true">
+              {c.n}
+            </b>
+            <div>
+              <h3>{t(c.title)}</h3>
+              <p>{t(c.how)}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 /**
  * The Guide (v1.8), from the ? at the top: every place on the farm with what it is for and a
  * button that turns the camera to it, and everything there is to do, ticked once done. For
- * players who skipped the tutorial, or forgot it.
+ * players who skipped the tutorial, or forgot it. v1.9: what the game is for, and the controls.
  */
 export function GuidePanel({ view }: { view: Extract<PanelView, { kind: 'guide' }> }): ReactElement {
   const { commands } = useGame();
   const t = useT();
-  const [tab, setTab] = useState<'places' | 'todo'>('places');
+  const [tab, setTab] = useState<GuideTab>(view.tab);
   const done = view.activities.filter((a) => a.done).length;
   const counted = view.activities.filter((a) => a.done !== null).length;
   return (
     <div className="guide">
-      <div className="segmented segmented--two guide__tabs" role="tablist" aria-label={t('Guide')}>
+      {view.welcome ? (
+        <div className="guide__goal guide__goal--welcome">
+          <h3>{t('How to play on a touch screen')}</h3>
+          <p>{t('You can open this again any time from the Guide (?) at the top.')}</p>
+        </div>
+      ) : (
+        <div className="guide__goal">
+          <h3>{t('Your goal')}</h3>
+          <p>{t('Turn this one field into a thriving Nusantara farm: plant, harvest, then sell or process what you grow. Level up to open the Highland Plantation, the Spice Garden and the Fruit Orchard, each with its own workshop and villager. The main quest at the top left always shows the next step.')}</p>
+          <p className="guide__goal-count">{t('Areas open: {n} of {total}', { n: view.regionsOpen, total: view.regionsTotal })}</p>
+        </div>
+      )}
+      {/* The card after a skip shows the controls alone. */}
+      <div className="segmented segmented--three guide__tabs" role="tablist" aria-label={t('Guide')} hidden={view.welcome}>
         <button role="tab" aria-selected={tab === 'places'} className={tab === 'places' ? 'is-on' : ''} onClick={() => setTab('places')}>
           {t('Places')}
         </button>
         <button role="tab" aria-selected={tab === 'todo'} className={tab === 'todo' ? 'is-on' : ''} onClick={() => setTab('todo')}>
           {t('What to do')}
         </button>
+        <button role="tab" aria-selected={tab === 'controls'} className={tab === 'controls' ? 'is-on' : ''} onClick={() => setTab('controls')}>
+          {t('Controls')}
+        </button>
       </div>
+      {tab === 'controls' && <Controls touch={view.touch} />}
       {tab === 'places' && (
         <ul className="guide__list" aria-label={t('Places')}>
           {view.places.map((p) => (
@@ -62,7 +164,13 @@ export function GuidePanel({ view }: { view: Extract<PanelView, { kind: 'guide' 
           </ul>
         </>
       )}
-      <p className="hint">{t('Place names and tips can be turned off in Settings.')}</p>
+      {view.welcome ? (
+        <button className="btn btn--primary guide__go" onClick={() => commands.closePanel()}>
+          {t('Got it, let’s play')}
+        </button>
+      ) : (
+        <p className="hint">{t('Place names and tips can be turned off in Settings.')}</p>
+      )}
     </div>
   );
 }

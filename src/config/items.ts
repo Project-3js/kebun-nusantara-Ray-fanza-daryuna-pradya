@@ -35,6 +35,17 @@ const PRODUCTS: ReadonlyArray<Pick<ItemDefinition, 'id' | 'name' | 'localName' |
   // v1.4: milled at the mill, 5 unhulled → 3 milled (about 60%, as in real milling), and
   // about twice the price of gabah, as at a real market.
   { id: 'rice-grain', name: 'Milled rice', localName: 'Beras', color: '#f4efe0', sellPrice: 13 },
+  // v1.9: from the region workshops, each worth about one and a half times what goes in.
+  { id: 'dried-tea', name: 'Dried tea', localName: 'Teh kering', color: '#6b7a32', sellPrice: 84 },
+  { id: 'strawberry-jam', name: 'Strawberry jam', localName: 'Selai stroberi', color: '#c8243a', sellPrice: 72 },
+  { id: 'ground-coffee', name: 'Ground coffee', localName: 'Kopi bubuk', color: '#4a2e1c', sellPrice: 98 },
+  { id: 'gayo-ground', name: 'Ground Gayo coffee', localName: 'Bubuk kopi Gayo', color: '#3a2216', sellPrice: 175 },
+  { id: 'jamu', name: 'Turmeric jamu', localName: 'Jamu kunyit asam', color: '#e2a019', sellPrice: 74 },
+  { id: 'spice-mix', name: 'Spice mix', localName: 'Bumbu rempah', color: '#8a4a22', sellPrice: 96 },
+  { id: 'dried-vanilla', name: 'Cured vanilla', localName: 'Vanili kering', color: '#3b2414', sellPrice: 175 },
+  { id: 'candied-salak', name: 'Candied salak', localName: 'Manisan salak', color: '#b5652e', sellPrice: 74 },
+  { id: 'fruit-ice', name: 'Fruit ice', localName: 'Es buah', color: '#e86a8a', sellPrice: 76 },
+  { id: 'durian-dodol', name: 'Durian dodol', localName: 'Dodol durian', color: '#8a6a2a', sellPrice: 205 },
 ];
 
 const items: ItemDefinition[] = [];

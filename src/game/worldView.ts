@@ -4,8 +4,9 @@ import { CROPS } from '../config/crops';
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES } from '../config/nature';
 import { regionAt } from '../config/worldMap';
-import { getNpc } from '../config/npcs';
-import { getRecipe, recipesFor } from '../config/production';
+import { getNpc, type NpcOpens } from '../config/npcs';
+import { getBuildingState } from '../economy/production';
+import { getBuilding, getRecipe, recipesFor } from '../config/production';
 import { workerSlots } from '../config/progression';
 import { MAIN_QUESTS, SIDE_QUESTS, DAILY_POOL, type QuestDefinition } from '../config/quests';
 import { getRegion } from '../config/regions';
@@ -154,6 +155,14 @@ export interface VillagerLive {
   raining: boolean;
 }
 
+/** What the villager's button says: the market, the mill, or (v1.9) their region's workshop. */
+function opensLabel(state: GameState, opens: NpcOpens): string {
+  if (opens === 'market') return t('Trade at the market');
+  if (opens === 'corn-mill') return t('Use the mill');
+  const name = t(getBuilding(opens)?.name ?? opens).toLowerCase();
+  return getBuildingState(state, opens)?.owned ? t('Use the {building}', { building: name }) : t('See where the {building} can be built', { building: name });
+}
+
 export function npcView(state: GameState, npcId: string, now: number, live: VillagerLive = { kind: null, label: null, raining: false }): PanelView {
   const def = getNpc(npcId)!;
   const ready = state.plots.filter((p) => slotFor(p.id)?.region === 'tropical-lowland' && isReady(p, now));
@@ -170,6 +179,7 @@ export function npcView(state: GameState, npcId: string, now: number, live: Vill
     barnFill: usedSlots(state.warehouse.storage) / Math.max(1, state.warehouse.storage.capacity),
     millWorking: activity.some((a) => a.id === 'corn-mill' && a.working),
     kitchenBuilt: activity.some((a) => a.id === 'sambal-kitchen' && a.built),
+    workshopBuilt: def.opens && def.opens !== 'market' && def.opens !== 'corn-mill' ? (getBuildingState(state, def.opens)?.owned ?? false) : null,
     workers: state.workers.list.length,
     sayings: def.greetings,
     now,
@@ -181,7 +191,7 @@ export function npcView(state: GameState, npcId: string, now: number, live: Vill
     role: t(def.role === 'merchant' ? 'Market trader' : def.role === 'village-head' ? 'Village head (kepala desa)' : def.role === 'miller' ? 'Miller' : 'Villager'),
     greeting: t(greeting),
     doing: live.label ? t(live.label) : null,
-    ...(def.opens ? { opens: def.opens } : {}),
+    ...(def.opens ? { opens: def.opens, opensLabel: opensLabel(state, def.opens) } : {}),
     main: def.role === 'village-head' ? mainQuestView(state) : null,
     offers: sideQuestsOffered(state, npcId).slice(0, 1).map((q) => questView(q, objectiveStatus(q.objective, 0, state), false)),
     active: sideViews(state, npcId),
@@ -200,7 +210,7 @@ export function workersView(state: GameState, now: number): PanelView {
   const max = maxWorkers(state);
   const assignmentLabel = (kind: string, value: string): string => {
     if (kind === 'field') return t(getRegion(value as RegionId)?.name ?? value);
-    if (kind === 'production') return value === 'corn-mill' ? t('Mill') : value === 'sambal-kitchen' ? t('Sambal kitchen') : value;
+    if (kind === 'production') return t(getBuilding(value)?.name ?? value);
     return t('Barn');
   };
   const workers: WorkerView[] = state.workers.list.map((w) => {

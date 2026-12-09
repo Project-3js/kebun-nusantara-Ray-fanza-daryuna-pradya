@@ -129,6 +129,6 @@ describe('SaveManager (IndexedDB)', () => {
     // Bad tip records are cleaned up, not trusted.
     await m.saveSettings({ ...before, placeLabels: 'yes', hints: 0, hintsSeen: ['place:barn', 'place:barn', 7, '', 'x'.repeat(80)] } as never);
     expect(await m.loadSettings()).toMatchObject({ placeLabels: true, hints: true, hintsSeen: ['place:barn'] });
-    expect(SCHEMA_VERSION).toBe(10);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(10);
   });
 });

@@ -78,6 +78,9 @@ export function resolveCollisions(position: Point2, radius: number, colliders: r
           moved = pushOutOfCircle(p, c.x, c.z, c.r + radius) || moved;
           break;
         case 'segment': {
+          // Nothing to do when the body is clear of the segment's box (v1.9: the kali has many).
+          const reach = c.r + radius;
+          if (p.x + reach < Math.min(c.ax, c.bx) || p.x - reach > Math.max(c.ax, c.bx) || p.z + reach < Math.min(c.az, c.bz) || p.z - reach > Math.max(c.az, c.bz)) break;
           const q = closestOnSegment(p.x, p.z, c);
           moved = pushOutOfCircle(p, q.x, q.z, c.r + radius) || moved;
           break;

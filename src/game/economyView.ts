@@ -103,7 +103,10 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
     case 'worker-hut':
       return workersView(state, now);
     case 'corn-mill':
-    case 'sambal-kitchen': {
+    case 'sambal-kitchen':
+    case 'tea-house':
+    case 'spice-shed':
+    case 'fruit-kitchen': {
       const def = getBuilding(panel)!;
       const b = getBuildingState(state, panel)!;
       const level = levelOf(b);
@@ -156,6 +159,15 @@ const FACILITY_TITLES: Record<FacilityId, string> = {
   'corn-mill': mark('Mill'),
   'sambal-kitchen': mark('Sambal kitchen'),
   'worker-hut': mark('Worker hut'),
+  'tea-house': mark('Tea house'),
+  'spice-shed': mark('Spice drying shed'),
+  'fruit-kitchen': mark('Fruit kitchen'),
+};
+
+const USE_LABEL: Partial<Record<FacilityId, string>> = {
+  'tea-house': mark('Use the tea house'),
+  'spice-shed': mark('Use the spice shed'),
+  'fruit-kitchen': mark('Use the fruit kitchen'),
 };
 
 export function facilityPrompt(state: GameState, id: FacilityId): PromptView {
@@ -172,6 +184,10 @@ export function facilityPrompt(state: GameState, id: FacilityId): PromptView {
       return getBuildingState(state, id)?.owned ? { label: t('Use the sambal kitchen'), tool: null, enabled: true } : { label: t('Look at the building site'), tool: null, enabled: true };
     case 'worker-hut':
       return { label: t('Visit the worker hut'), tool: null, enabled: true };
+    case 'tea-house':
+    case 'spice-shed':
+    case 'fruit-kitchen':
+      return getBuildingState(state, id)?.owned ? { label: t(USE_LABEL[id]!), tool: null, enabled: true } : { label: t('Look at the building site'), tool: null, enabled: true };
   }
 }
 
@@ -192,7 +208,10 @@ export function facilityCard(state: GameState, id: FacilityId, now: number): Plo
       return { ...base, detail, ready: ready > 0 };
     }
     case 'corn-mill':
-    case 'sambal-kitchen': {
+    case 'sambal-kitchen':
+    case 'tea-house':
+    case 'spice-shed':
+    case 'fruit-kitchen': {
       const b = getBuildingState(state, id)!;
       if (!b.owned) return { ...base, detail: t("Build it for {buildCost} coins.", { buildCost: getBuilding(id)!.buildCost }) };
       const status = productionStatus(b, now);

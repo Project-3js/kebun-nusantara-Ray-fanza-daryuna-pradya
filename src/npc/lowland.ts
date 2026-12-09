@@ -3,6 +3,8 @@ import { REGION_AREAS, distanceToSegment } from '../config/worldMap';
 import type { Collider, Point2 } from '../world/colliders';
 import { POND, SAWAH, distanceToPath, insideSawah } from '../world/layout';
 import { constrainToWorld } from '../world/walkable';
+import { CROSSINGS, nearKali, onCrossing } from '../world/kali';
+import { naturalHeight } from '../world/terrain';
 import { NavGrid, type NavArea, type NavBase, type NavMasks } from './navGrid';
 
 /**
@@ -30,9 +32,15 @@ function outside(x: number, z: number): boolean {
   return Math.abs(p.x - x) > 1e-6 || Math.abs(p.z - z) > 1e-6;
 }
 
-/** Water and ground outside the world. */
+/** Water and ground outside the world (v1.9: the kali too, but not its crossings). */
 export function solidGround(x: number, z: number): boolean {
-  return outside(x, z) || Math.hypot(x - POND.x, z - POND.z) < POND.radius + 0.45;
+  return outside(x, z) || Math.hypot(x - POND.x, z - POND.z) < POND.radius + 0.45 || inKali(x, z);
+}
+
+function inKali(x: number, z: number): boolean {
+  const k = nearKali(x, z, naturalHeight);
+  if (!k || k.d > k.w + 0.1) return false;
+  return !CROSSINGS.some((c) => onCrossing(c, x, z) !== null);
 }
 
 /** The crops: field plots, the orchard's tree slots and the rice paddies (grown by `margin`). */

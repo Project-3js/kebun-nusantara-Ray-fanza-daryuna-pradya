@@ -216,6 +216,47 @@ describe('label layout on the screen', () => {
     expect(crowd.has('d')).toBe(false);
   });
 
+  it('no label covers the farmer: one there moves up above him (v1.9)', () => {
+    const farmer = { x0: 380, x1: 420, y0: 150, y1: 260 };
+    const at = layoutLabels(
+      [
+        { id: 'field', x: 400, y: 200, w: 80 },
+        { id: 'well', x: 700, y: 200, w: 60 },
+      ],
+      [farmer],
+    );
+    expect(at.get('field')).toBe(farmer.y0 - 3);
+    expect(at.get('field')! <= farmer.y0).toBe(true);
+    expect(at.get('well')).toBe(200);
+  });
+
+  it('no name hides half under a card over the game; the lit one steps below it (v1.9)', () => {
+    const quest = { x0: 10, x1: 270, y0: 60, y1: 150 };
+    const at = layoutLabels(
+      [
+        { id: 'field', x: 250, y: 120, w: 80 },
+        { id: 'lit', x: 120, y: 100, w: 90, keep: true },
+        { id: 'well', x: 500, y: 120, w: 60 },
+      ],
+      [],
+      [quest],
+    );
+    expect(at.has('field')).toBe(false);
+    expect(at.get('lit')).toBe(quest.y1 + LABEL_HEIGHT + 3);
+    expect(at.get('well')).toBe(120);
+    // A label moving up above a nearer one does not go under the card either.
+    const up = layoutLabels(
+      [
+        { id: 'near', x: 200, y: 190, w: 80 },
+        { id: 'far', x: 200, y: 195, w: 80 },
+      ],
+      [],
+      [quest],
+    );
+    expect(up.get('near')).toBe(190);
+    expect(up.has('far')).toBe(false);
+  });
+
   it('a lit place off the screen sits on the edge nearest to it', () => {
     expect(clampToScreen(640, -300, false, 120, 1280, 720)).toMatchObject({ edge: 'top', x: 640 });
     expect(clampToScreen(-500, 300, false, 120, 1280, 720)).toMatchObject({ edge: 'left' });

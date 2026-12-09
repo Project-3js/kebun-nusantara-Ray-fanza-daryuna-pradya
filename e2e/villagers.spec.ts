@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STAND, advanceGameTime, calmWeather, continueFromPreparedSave, enableDiagnostics, readSavedJson, watchErrors } from './helpers';
+import { SCHEMA_VERSION } from '../src/persistence/schema';
 
 /**
  * v1.6: lowland villagers keep a daily schedule (stall, warung, rounds, goats, sweeping, sacks),
@@ -116,7 +117,8 @@ test('the save holds no villager state: after a reload at lunchtime they are on 
   await expect
     .poll(async () => (await debug(page, (d) => d.npcs())).filter((n) => n.seated && n.id.startsWith('npc:')).length)
     .toBe(3);
-  // The save's schema (10 since v1.7, for what birds ate), with nothing added for villagers.
+  // The save's schema (10 since v1.7 for what birds ate, 11 since v1.9 for the region
+  // workshops), with nothing added for villagers.
   const schema = await page.evaluate(
     () =>
       new Promise<number>((resolve) => {
@@ -130,7 +132,8 @@ test('the save holds no villager state: after a reload at lunchtime they are on 
         };
       }),
   );
-  expect(schema).toBe(10);
+  expect(schema).toBe(SCHEMA_VERSION);
+  expect(SCHEMA_VERSION).toBe(11);
   expect(await readSavedJson(page, 'villagers')).toBeUndefined();
   expect(await readSavedJson(page, 'npcs')).toBeUndefined();
   expect(errors).toEqual([]);

@@ -17,7 +17,7 @@ test('building: place a chicken coop where it fits, and it is saved', async ({ p
   const bar = page.getByRole('region', { name: 'Placement' });
   await expect(bar).toContainText('Ready to place');
   await page.keyboard.press('KeyE');
-  await expect(page.locator('.toast')).toContainText('Chicken coop placed.');
+  await expect(page.locator('.toast').filter({ hasText: 'Chicken coop placed.' })).toBeVisible();
   await expect.poll(() => readSavedJson(page, 'structures.0.kind')).toBe('chicken-coop');
   await expect.poll(() => readSavedJson(page, 'coins')).toBe(880);
   await expect(page.locator('.prompt')).toContainText('Open the chicken coop');
@@ -47,7 +47,7 @@ test('building: a torch placed at night lights its surroundings, and goes dark b
   await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).click();
   await expect(page.getByRole('region', { name: 'Placement' })).toContainText('Ready to place');
   await page.keyboard.press('KeyE');
-  await expect(page.locator('.toast')).toContainText('Bamboo torch placed.');
+  await expect(page.locator('.toast').filter({ hasText: 'Bamboo torch placed.' })).toBeVisible();
   const id = (await readSavedJson(page, 'structures.0.id')) as string;
   const gx = (await readSavedJson(page, 'structures.0.gx')) as number;
   const gz = (await readSavedJson(page, 'structures.0.gz')) as number;
@@ -105,7 +105,7 @@ test('building: click the ground to put the preview there, drag it, and place it
   expect(Math.abs((await yaw()) - before)).toBeLessThan(1e-6);
 
   await page.keyboard.press('KeyE');
-  await expect(page.locator('.toast')).toContainText('Bamboo torch placed.');
+  await expect(page.locator('.toast').filter({ hasText: 'Bamboo torch placed.' })).toBeVisible();
   await expect.poll(() => readSavedJson(page, 'structures.0.gx')).toBe(26);
   expect(await readSavedJson(page, 'structures.0.gz')).toBe(-10);
   expect(errors).toEqual([]);
@@ -122,7 +122,7 @@ test('building: a placement on the field is refused and nothing is charged', asy
   await expect(bar).toContainText('Something is already there.');
   await expect(bar.getByRole('button', { name: 'Place' })).toBeDisabled();
   await page.keyboard.press('KeyE');
-  await expect(page.locator('.toast')).toContainText('Something is already there.');
+  await expect(page.locator('.toast').filter({ hasText: 'Something is already there.' })).toBeVisible();
   await bar.getByRole('button', { name: 'Cancel' }).click();
   await expect(bar).toHaveCount(0);
   await expect.poll(() => readSavedJson(page, 'structures')).toEqual([]);
@@ -137,7 +137,7 @@ test('livestock: feed the hens, close the game, and collect eggs on return', asy
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Chicken coop' });
   await dialog.getByRole('button', { name: /^Feed/ }).click();
-  await expect(page.locator('.toast')).toContainText('Fed 2 chickens.');
+  await expect(page.locator('.toast').filter({ hasText: 'Fed 2 chickens.' })).toBeVisible();
   await expect.poll(() => readSavedJson(page, 'structures.0.house.animals.0.fedAt')).not.toBeNull();
   await page.keyboard.press('Escape');
 

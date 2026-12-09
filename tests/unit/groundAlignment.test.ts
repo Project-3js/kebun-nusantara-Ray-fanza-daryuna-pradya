@@ -59,6 +59,8 @@ describe('ground alignment', () => {
 
   it('farm buildings stay where they were on the flat farm (within a centimetre)', () => {
     for (const site of Object.values(FACILITY_SITES)) {
+      // v1.9: the region workshops stand on their plateaus, not on the farm.
+      if (site.region) continue;
       expect(Math.abs(groundUnder(site.x, site.z, Math.max(site.width, site.depth) / 2)), site.id).toBeLessThan(0.01);
     }
   });

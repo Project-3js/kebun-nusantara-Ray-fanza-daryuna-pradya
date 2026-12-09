@@ -56,7 +56,7 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   await advanceGameTime(page, 120_000);
   await expect(prompt).toContainText('Harvest corn');
   await page.keyboard.press('KeyE');
-  await expect(page.locator('.toast')).toContainText(`Good harvest! +${corn} corn, +1 seed`);
+  await expect(page.locator('.toast').filter({ hasText: `Good harvest! +${corn} corn, +1 seed` })).toBeVisible();
   await expect(prompt).toContainText('Plant corn');
 
   await page.keyboard.press('KeyB');
