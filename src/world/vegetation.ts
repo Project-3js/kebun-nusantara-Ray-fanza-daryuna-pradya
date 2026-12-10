@@ -4,9 +4,10 @@ import { createRng, randomRange } from '../core/rng';
 import { mergeParts, paint } from '../rendering/geometry';
 import type { Collider } from './colliders';
 import { REGION_AREAS } from '../config/worldMap';
-import { GATE_SIGN, POND, isReserved } from './layout';
+import { GATE_SIGN, POND, POND_BEFORE_V14, insideSawah, isReservedForScenery } from './layout';
 import { DECOR_CLEARANCE, NATURE_TREES, WEED_PATCHES } from '../config/nature';
 import { groundUnder } from './terrain';
+import { sceneryCleared } from './clearings';
 
 /** Coconut palm with a gently curved trunk and drooping fronds. */
 function palmGeometry(): THREE.BufferGeometry {
@@ -276,8 +277,8 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
 
   const free = (x: number, z: number, r: number, margin: number): boolean => {
     if (Math.hypot(x, z) > 160) return false;
-    if (isReserved(x, z, margin)) return false;
-    if (Math.hypot(x - POND.x, z - POND.z) < POND.radius + 1 + r) return false;
+    if (isReservedForScenery(x, z, margin)) return false;
+    if (Math.hypot(x - POND_BEFORE_V14.x, z - POND_BEFORE_V14.z) < POND_BEFORE_V14.radius + 1 + r) return false;
     if (Math.hypot(x - GATE_SIGN.x, z - GATE_SIGN.z) < 3) return false;
     return taken.every((t) => Math.hypot(t.x - x, t.z - z) > t.r + r);
   };
@@ -325,12 +326,17 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
     spots.forEach((spot, i) => {
       const scale = randomRange(rng, opts.scale[0], opts.scale[1]);
       q.setFromEuler(new THREE.Euler(0, rng() * Math.PI * 2, 0));
-      m.compose(new THREE.Vector3(spot.x, groundUnder(spot.x, spot.z, (opts.foot ?? 0.2) * scale) - 0.05, spot.z), q, s.set(scale, scale, scale));
+      // v1.4: a plant that would stand on the paddies or in the embung is not drawn, but its
+      // random numbers are still drawn, so every other plant keeps its place and look.
+      // v1.9: nor where the world keeps ground clear since (see clearings.ts).
+      const gone = insideSawah(spot.x, spot.z, 1.2) || Math.hypot(spot.x - POND.x, spot.z - POND.z) < POND.radius + 0.8 || sceneryCleared(spot.x, spot.z, opts.castShadow);
+      if (gone) m.makeScale(0, 0, 0);
+      else m.compose(new THREE.Vector3(spot.x, groundUnder(spot.x, spot.z, (opts.foot ?? 0.2) * scale) - 0.05, spot.z), q, s.set(scale, scale, scale));
       mesh.setMatrixAt(i, m);
       base.push(m.clone());
       phase.push(rng() * Math.PI * 2);
       if (opts.colors) mesh.setColorAt(i, color.set(opts.colors[Math.floor(rng() * opts.colors.length)]!));
-      if (opts.collider) colliders.push({ kind: 'circle', x: spot.x, z: spot.z, r: opts.collider * scale });
+      if (opts.collider && !gone) colliders.push({ kind: 'circle', x: spot.x, z: spot.z, r: opts.collider * scale });
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -342,7 +348,7 @@ export function buildVegetation(cache: AssetCache, density: number): VegetationS
   // Palms frame the farm and line the pond.
   const palms = [
     ...scatter(Math.round(26 * density) + 6, 18, 48, 1.4, 1.5),
-    ...scatter(Math.round(6 * density) + 2, 0, 0, 1.4, 1, { x: POND.x, z: POND.z, spread: POND.radius + 4 }),
+    ...scatter(Math.round(6 * density) + 2, 0, 0, 1.4, 1, { x: POND_BEFORE_V14.x, z: POND_BEFORE_V14.z, spread: POND_BEFORE_V14.radius + 4 }),
   ];
   instanced('veg:palm', palmGeometry, palms, { scale: [0.85, 1.2], castShadow: true, collider: 0.32, sway: 0.025 });
 

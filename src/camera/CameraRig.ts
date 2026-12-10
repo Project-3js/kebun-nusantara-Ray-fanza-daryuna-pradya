@@ -47,6 +47,8 @@ export class CameraRig {
   private readonly head = new THREE.Vector3();
   private readonly toCamera = new THREE.Vector3();
   private menuAngle = 0;
+  /** A heading the camera is easing round to (the tutorial's "show me"); null when free. */
+  private turnGoal: number | null = null;
   sensitivity = 1;
   invertY = false;
 
@@ -97,7 +99,19 @@ export class CameraRig {
     return out.copy(this.focus).setY(this.focus.y + rise);
   }
 
+  /** Eases the camera round until it looks from the target towards (x, z). Dragging stops it. */
+  turnToward(from: { x: number; z: number }, x: number, z: number): void {
+    this.turnGoal = Math.atan2(-(x - from.x), -(z - from.z));
+  }
+
   update(dt: number, target: THREE.Vector3, input: CameraInput, occluders: readonly THREE.Object3D[], heightAt: (x: number, z: number) => number): void {
+    if (input.lookX !== 0 || input.lookY !== 0) this.turnGoal = null;
+    if (this.turnGoal !== null) {
+      // The short way round.
+      const delta = Math.atan2(Math.sin(this.turnGoal - this.yaw), Math.cos(this.turnGoal - this.yaw));
+      this.yaw += delta * damp(5, dt);
+      if (Math.abs(delta) < 0.01) this.turnGoal = null;
+    }
     this.yaw -= input.lookX * 0.0055 * this.sensitivity;
     this.pitch = clamp(this.pitch + input.lookY * 0.0045 * this.sensitivity * (this.invertY ? -1 : 1), MIN_PITCH, MAX_PITCH);
     this.targetDistance = clamp(this.targetDistance * Math.exp(input.zoom * 0.0012), MIN_DISTANCE, MAX_DISTANCE);

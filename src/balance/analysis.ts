@@ -3,6 +3,7 @@ import { plotLayout } from '../config/gameConfig';
 import { getItem } from '../config/items';
 import { ANIMALS } from '../config/livestock';
 import { RECIPES } from '../config/production';
+import { CARE_SPEEDUP } from '../farming/farming';
 import { XP, xpForLevel } from '../config/progression';
 import { REGIONS } from '../config/regions';
 
@@ -16,6 +17,7 @@ const HANDLING_SEC = 15;
 
 export interface CropEconomy {
   id: string;
+  /** Minutes it grows, watered (v1.8: watering makes it grow faster). */
   minutes: number;
   /** Coins from one harvest (watered) minus the seed. */
   profit: number;
@@ -24,7 +26,7 @@ export interface CropEconomy {
 }
 
 export function cropEconomy(crop: CropDefinition): CropEconomy {
-  const minutes = crop.growthDurationSec / 60;
+  const minutes = (crop.growthDurationSec * (1 - CARE_SPEEDUP)) / 60;
   const seed = getItem(crop.seed.itemId)?.buyPrice ?? 0;
   const produce = crop.baseYield + crop.care.wateredYieldBonus;
   const profit = produce * crop.baseSellPrice - (crop.rare ? 0 : seed * crop.seed.quantity) + (crop.seedReturn - crop.seed.quantity) * seed;

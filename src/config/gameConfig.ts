@@ -2,7 +2,7 @@ import type { PlotType, RegionId } from './crops';
 import { FERTILIZER_ITEM_ID } from './items';
 
 export const GAME_TITLE = 'Kebun Nusantara';
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.9.0';
 
 /** The starting field: a grid of farm plots in the Tropical Lowland. */
 export const FIELD = {
@@ -19,11 +19,14 @@ export interface PlotSlot {
   x: number;
   z: number;
   region: RegionId;
-  /** Field plots take seeds; orchard slots take tree saplings. */
+  /** Field plots take seeds; orchard slots take tree saplings; paddies take rice seedlings. */
   type: PlotType;
 }
 
 const PLOT_STEP = FIELD.plotSize + FIELD.gap;
+
+/** Centre of the rice paddies (v1.4): two terraces of three, north-west of the embung. */
+export const SAWAH_CENTRE = { x: 15.6, z: 12.4 } as const;
 
 function grid(prefix: string, region: RegionId, type: PlotType, cx: number, cz: number, cols: number, rows: number, step: number): PlotSlot[] {
   const out: PlotSlot[] = [];
@@ -57,6 +60,8 @@ export function plotLayout(): PlotSlot[] {
     ...grid('spice-tree', 'spice-garden', 'orchard', -111, 4, 1, 2, 4.4),
     ...grid('orchard', 'fruit-orchard', 'field', 102, 11, 2, 1, PLOT_STEP),
     ...grid('orchard-tree', 'fruit-orchard', 'orchard', 109, 3, 2, 2, 4.4),
+    // v1.4: two terraces of rice paddies beside the embung (see world/layout.ts SAWAH).
+    ...grid('paddy', 'tropical-lowland', 'paddy', SAWAH_CENTRE.x, SAWAH_CENTRE.z, 3, 2, PLOT_STEP),
   ];
 }
 
@@ -94,6 +99,7 @@ export const STARTER_KIT: ReadonlyArray<{ itemId: string; quantity: number }> = 
   { itemId: 'seed-corn', quantity: 6 },
   { itemId: 'seed-chili', quantity: 4 },
   { itemId: 'seed-tomato', quantity: 4 },
+  { itemId: 'seed-rice', quantity: 4 },
   { itemId: FERTILIZER_ITEM_ID, quantity: 4 },
 ];
 

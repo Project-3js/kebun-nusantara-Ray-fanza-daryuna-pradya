@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { onLanguageChange, t } from '../i18n/i18n';
 
 /** The interface's typeface, so signs in the world match the HUD. */
 const FONT_FAMILY = '"Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, sans-serif';
 
 export interface SignTextOptions {
+  /** In English, as in the source; the sign shows it in the player's language. */
   title: string;
   /** A smaller second line (a building's purpose). */
   subtitle?: string;
@@ -16,8 +18,9 @@ export interface SignTextOptions {
 
 /**
  * Text for a signboard, drawn on a canvas and used as a texture. The text is fitted to the
- * board and drawn again once the interface font has loaded. Returns null where there is no
- * document (unit tests build the world without a browser).
+ * board, drawn again once the interface font has loaded, and again in the new language when
+ * the player switches. Returns null where there is no document (unit tests build the world
+ * without a browser).
  */
 export function signTexture(o: SignTextOptions): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
@@ -44,21 +47,25 @@ export function signTexture(o: SignTextOptions): THREE.CanvasTexture | null {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const maxWidth = w * 0.9;
+    const title = t(o.title);
     if (o.subtitle) {
-      fit(o.title, 800, h * 0.4, maxWidth);
-      ctx.fillText(o.title, w / 2, h * 0.36);
-      fit(o.subtitle, 600, h * 0.22, maxWidth);
+      const subtitle = t(o.subtitle);
+      fit(title, 800, h * 0.4, maxWidth);
+      ctx.fillText(title, w / 2, h * 0.36);
+      fit(subtitle, 600, h * 0.22, maxWidth);
       ctx.globalAlpha = 0.82;
-      ctx.fillText(o.subtitle, w / 2, h * 0.74);
+      ctx.fillText(subtitle, w / 2, h * 0.74);
       ctx.globalAlpha = 1;
     } else {
-      fit(o.title, 800, h * 0.52, maxWidth);
-      ctx.fillText(o.title, w / 2, h * 0.53);
+      fit(title, 800, h * 0.52, maxWidth);
+      ctx.fillText(title, w / 2, h * 0.53);
     }
     texture.needsUpdate = true;
   };
   draw();
   void document.fonts?.load(`800 48px ${FONT_FAMILY}`).then(draw, () => undefined);
+  // Signs last as long as the world, so the listener does too.
+  onLanguageChange(draw);
   return texture;
 }
 

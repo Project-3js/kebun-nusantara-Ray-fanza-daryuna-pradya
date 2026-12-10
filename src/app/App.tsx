@@ -9,6 +9,7 @@ import { UiStore, useUi } from './uiStore';
 import { setupPwa } from '../pwa/registerServiceWorker';
 import { UpdateBanner } from '../ui/UpdateBanner';
 import { SleepVeil, WakeOverlay } from '../ui/SleepPanel';
+import { translate } from '../i18n/i18n';
 
 export function App(): ReactElement {
   const viewport = useRef<HTMLDivElement>(null);
@@ -16,6 +17,7 @@ export function App(): ReactElement {
   const [game, setGame] = useState<Game | null>(null);
   const screen = useUi(store, (s) => s.screen);
   const errorMessage = useUi(store, (s) => s.errorMessage);
+  const language = useUi(store, (s) => s.settings.language);
 
   useEffect(() => setupPwa(store), [store]);
 
@@ -35,12 +37,12 @@ export function App(): ReactElement {
       {screen === 'loading' && (
         <div className="loading" role="status">
           <div className="loading__sprout" aria-hidden="true" />
-          <p>Preparing the farm…</p>
+          <p>{translate(language, 'Preparing the farm…')}</p>
         </div>
       )}
       {screen === 'error' && (
         <div className="loading" role="alert">
-          <p className="loading__error">{errorMessage}</p>
+          <p className="loading__error">{errorMessage ? translate(language, errorMessage) : null}</p>
         </div>
       )}
       {value && (
@@ -53,7 +55,7 @@ export function App(): ReactElement {
           <WakeOverlay />
         </GameContext.Provider>
       )}
-      <RotateHint />
+      <RotateHint language={language} />
     </div>
   );
 }

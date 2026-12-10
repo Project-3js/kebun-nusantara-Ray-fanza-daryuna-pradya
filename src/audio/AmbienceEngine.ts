@@ -14,6 +14,8 @@ export class AmbienceEngine {
   private rain: GainNode | null = null;
   private wind: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  /** The mill's engine and huller (v1.5), built on first use. */
+  private machine: GainNode | null = null;
   private nextBird = 0;
   private nextCricket = 0;
   private volumes = { master: 0.7, ambience: 0.8, muted: false };
@@ -80,6 +82,53 @@ export class AmbienceEngine {
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.volumes.muted ? 0 : this.volumes.master, t, 0.1);
     this.ambience.gain.setTargetAtTime(this.volumes.ambience, t, 0.1);
+  }
+
+  /**
+   * The mill running nearby (v1.5): the thump of a small diesel engine and the rattle of the
+   * huller, `level` 0 (silent, or far away) to 1 (standing beside it).
+   */
+  setMachine(level: number): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.effects || !this.noise) return;
+    if (!this.machine) {
+      if (level <= 0) return;
+      const out = ctx.createGain();
+      out.gain.value = 0;
+      out.connect(this.effects);
+      // Engine: a low sawtooth, muffled, pulsing like a single-cylinder diesel.
+      const engine = ctx.createOscillator();
+      engine.type = 'sawtooth';
+      engine.frequency.value = 46;
+      const muffle = ctx.createBiquadFilter();
+      muffle.type = 'lowpass';
+      muffle.frequency.value = 200;
+      const pulse = ctx.createGain();
+      pulse.gain.value = 0.6;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'square';
+      lfo.frequency.value = 9;
+      const depth = ctx.createGain();
+      depth.gain.value = 0.4;
+      lfo.connect(depth).connect(pulse.gain);
+      engine.connect(muffle).connect(pulse).connect(out);
+      // Huller: grain rattling through steel, a band of noise.
+      const rattle = ctx.createBufferSource();
+      rattle.buffer = this.noise;
+      rattle.loop = true;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 1100;
+      band.Q.value = 0.9;
+      const rattleGain = ctx.createGain();
+      rattleGain.gain.value = 0.35;
+      rattle.connect(band).connect(rattleGain).connect(out);
+      engine.start();
+      lfo.start();
+      rattle.start();
+      this.machine = out;
+    }
+    this.machine.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.12, ctx.currentTime, 0.25);
   }
 
   /** Called a few times per second with the current mix. */
@@ -152,7 +201,7 @@ export class AmbienceEngine {
   }
 
   /** Small feedback sounds. */
-  playEffect(kind: 'harvest' | 'coin' | 'place' | 'chop' | 'swish' | 'fill'): void {
+  playEffect(kind: 'harvest' | 'coin' | 'place' | 'chop' | 'swish' | 'fill' | 'pump' | 'rattle' | 'chirp' | 'flutter'): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !this.master) return;
     const t = ctx.currentTime;
@@ -174,6 +223,29 @@ export class AmbienceEngine {
         const f = 520 + i * 90 + Math.random() * 60;
         this.tone(t + 0.88 + i * 0.1, f, f * 1.6, 0.05, 0.05, 'sine', fx);
       }
+    } else if (kind === 'pump') {
+      // A small diesel pulled into life: a few uneven coughs, then a steady putter with the
+      // water gushing (v1.7).
+      for (let i = 0; i < 3; i++) this.burst(t + i * 0.22, 'lowpass', 420, 160, 1.2, 0.12, 0.22);
+      for (let i = 0; i < 22; i++) this.tone(t + 0.7 + i * 0.11, 70, 52, 0.07, 0.14, 'square', fx);
+      this.burst(t + 1.0, 'bandpass', 900, 600, 0.6, 1.6, 0.08);
+    } else if (kind === 'rattle') {
+      // Tin cans on a rope, shaken: bright metallic clanks, scattered.
+      for (let i = 0; i < 12; i++) {
+        const at = t + i * 0.07 + Math.random() * 0.05;
+        this.burst(at, 'bandpass', 2600 + Math.random() * 1800, 1200, 6, 0.06, 0.14);
+        this.tone(at, 1400 + Math.random() * 900, 1100, 0.05, 0.03, 'triangle', fx);
+      }
+    } else if (kind === 'chirp') {
+      // A flock of small birds arriving: quick high chirps.
+      for (let i = 0; i < 9; i++) {
+        const at = t + i * 0.09 + Math.random() * 0.06;
+        const f = 3200 + Math.random() * 1400;
+        this.tone(at, f, f * 1.25, 0.05, 0.035, 'sine', fx);
+      }
+    } else if (kind === 'flutter') {
+      // Wings: a soft rushing flutter.
+      for (let i = 0; i < 6; i++) this.burst(t + i * 0.05, 'bandpass', 1800, 900, 1.4, 0.08, 0.09);
     } else if (kind === 'harvest') this.tone(t, 420, 760, 0.16, 0.12, 'sine', fx);
     else if (kind === 'coin') {
       this.tone(t, 1320, 1320, 0.09, 0.07, 'triangle', fx);

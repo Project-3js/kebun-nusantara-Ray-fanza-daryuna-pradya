@@ -114,16 +114,19 @@ test.describe('desktop: the farmhouse and its bed', () => {
     expect((await player(page)).pose.lying).toBe(true);
     await expect.poll(() => readSavedJson(page, 'clockOffsetMs')).toBeGreaterThan(offsetBefore);
     // The save never has the farmer in bed: it holds the spot beside it.
-    expect(await readSavedJson(page, 'player.x')).toBeCloseTo(BESIDE_BED.x, 1);
+    // Exactly the spot (v1.6.1: the farmer used to stop up to 8 cm short of it).
+    expect(await readSavedJson(page, 'player.x')).toBeCloseTo(BESIDE_BED.x, 2);
 
-    // Waking: up beside the bed, clear of it, and control returns.
-    await wake.click();
+    // Waking: up beside the bed, clear of it, and control returns. v1.8: the card says how,
+    // and Enter does it.
+    await expect(wake.locator('.wake__cue')).toHaveText(/Click or press Enter to start the day/);
+    await page.keyboard.press('Enter');
     await expect(wake).toHaveCount(0);
     await expect.poll(async () => (await player(page)).pose.pitch, { timeout: 10_000 }).toBe(0);
     await expect(page.locator('.hud--asleep')).toHaveCount(0);
     const up = await player(page);
-    expect(up.x).toBeCloseTo(BESIDE_BED.x, 1);
-    expect(up.z).toBeCloseTo(BESIDE_BED.z, 1);
+    expect(up.x).toBeCloseTo(BESIDE_BED.x, 2);
+    expect(up.z).toBeCloseTo(BESIDE_BED.z, 2);
     expect(up.x - 0.35).toBeGreaterThan(BED_MAX_X);
     expect(up.y).toBeCloseTo(FLOOR_Y, 2);
     expect(await gameTimeLabel(page)).toMatch(MORNING);
@@ -144,7 +147,7 @@ test.describe('desktop: the farmhouse and its bed', () => {
     expect(reloaded.pose.lying).toBe(false);
     expect(reloaded.pose.pitch).toBe(0);
     expect(reloaded.y).toBeCloseTo(FLOOR_Y, 2);
-    expect(reloaded.x).toBeCloseTo(BESIDE_BED.x, 1);
+    expect(reloaded.x).toBeCloseTo(BESIDE_BED.x, 2);
     expect(errors).toEqual([]);
   });
 });
@@ -166,6 +169,7 @@ test.describe('phone: sleeping by touch', () => {
     await expect.poll(async () => (await player(page)).pose.lying, { timeout: 15_000 }).toBe(true);
     const wake = page.getByRole('button', { name: /Good morning/ });
     await expect(wake).toContainText('06:00', { timeout: 20_000 });
+    await expect(wake.locator('.wake__cue')).toHaveText(/Tap anywhere to start the day/);
     await wake.tap();
     await expect(wake).toHaveCount(0);
     await expect.poll(async () => (await player(page)).pose.pitch, { timeout: 10_000 }).toBe(0);

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { STAND, advanceSavedClock, continueFromPreparedSave, readSaved, watchErrors } from './helpers';
+import { marketPrice } from '../src/economy/prices';
+import { STAND, advanceSavedClock, continueFromPreparedSave, enableDiagnostics, readSaved, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop economy flows');
 
@@ -7,7 +8,11 @@ const coinPill = '.coin-pill';
 
 test('market: sell harvest for coins and buy seeds, saved immediately', async ({ page }) => {
   const errors = watchErrors(page);
+  await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: [{ itemId: 'corn', quantity: 12 }] });
+  // Since v1.4 the price of corn moves from day to day around the usual 6 coins (the farm clock's date).
+  const now = await page.evaluate(() => (window as unknown as { __kebunDebug: { now(): number } }).__kebunDebug.now());
+  const total = 12 * marketPrice('corn', now);
   await expect(page.locator('.prompt')).toContainText('Visit the market');
   // The building's card says what it is for.
   await expect(page.getByRole('region', { name: 'Building details' })).toContainText('Sell harvest · buy seeds');
@@ -15,23 +20,24 @@ test('market: sell harvest for coins and buy seeds, saved immediately', async ({
   const dialog = page.getByRole('dialog', { name: 'Market stall' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Sell all Corn' }).click();
-  await expect(page.locator('.toast')).toContainText('Sold 12 corn for 72 coins.');
-  await expect(page.locator(coinPill)).toContainText('132');
+  await expect(page.locator('.toast').filter({ hasText: `Sold 12 corn for ${total} coins.` })).toBeVisible();
+  await expect(page.locator(coinPill)).toContainText(String(60 + total));
   await dialog.getByRole('tab', { name: 'Buy' }).click();
+  // Seeds keep their price.
   await dialog.getByRole('button', { name: 'Buy 1 Corn seeds' }).click();
-  await expect(page.locator(coinPill)).toContainText('129');
-  await expect.poll(() => readSaved(page, 'coins')).toBe(129);
+  await expect(page.locator(coinPill)).toContainText(String(60 + total - 3));
+  await expect.poll(() => readSaved(page, 'coins')).toBe(60 + total - 3);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('corn mill: production continues while the game is closed, then collect', async ({ page }) => {
+test('mill: production continues while the game is closed, then collect', async ({ page }) => {
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.mill, coins: 60, items: [{ itemId: 'corn', quantity: 6 }] });
-  await expect(page.locator('.prompt')).toContainText('Use the corn mill');
+  await expect(page.locator('.prompt')).toContainText('Use the mill');
   await page.keyboard.press('KeyE');
-  const dialog = page.getByRole('dialog', { name: 'Corn mill' });
+  const dialog = page.getByRole('dialog', { name: 'Mill', exact: true });
   await dialog.getByRole('button', { name: 'Make Corn flour' }).click();
   await dialog.getByRole('button', { name: 'Make Corn flour' }).click();
   await expect(dialog).toContainText('Queue 2 of 2');
@@ -45,7 +51,7 @@ test('corn mill: production continues while the game is closed, then collect', a
   await advanceSavedClock(page, 180_000);
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.locator('.toast')).toContainText('While you were away, the corn mill finished 2 batches.');
+  await expect(page.locator('.toast').filter({ hasText: 'While you were away, the mill finished 2 batches.' })).toBeVisible();
 
   await page.keyboard.press('KeyE');
   await expect(dialog).toContainText('2 of 6');
@@ -64,7 +70,7 @@ test('barn: store harvest and take items back', async ({ page }) => {
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Barn' });
   await dialog.getByRole('button', { name: 'Store all harvest' }).click();
-  await expect(page.locator('.toast')).toContainText('Stored 11 items in the barn.');
+  await expect(page.locator('.toast').filter({ hasText: 'Stored 11 items in the barn.' })).toBeVisible();
   await expect.poll(() => readSaved(page, 'warehouseItems')).toBe(11);
   await dialog.getByRole('button', { name: 'Take 1 Corn' }).click();
   await expect.poll(() => readSaved(page, 'warehouseItems')).toBe(10);
@@ -91,7 +97,7 @@ test('order board: deliver an order for its reward', async ({ page }) => {
   await expect(ready).toBeVisible();
   const reward = Number((await ready.locator('.order__reward').innerText()).replace(/\D/g, ''));
   await ready.getByRole('button', { name: 'Deliver' }).click();
-  await expect(page.locator('.toast')).toContainText(`paid ${reward} coins`);
+  await expect(page.locator('.toast').filter({ hasText: `paid ${reward} coins` })).toBeVisible();
   await expect.poll(() => readSaved(page, 'coins')).toBe(60 + reward);
   expect(errors).toEqual([]);
 });

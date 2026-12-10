@@ -1,8 +1,183 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-02.
+Last updated: 2026-12-09.
 
-## Current: v1.2 — Improvements (branch `feature/v1.2-improvements`)
+## Current: v1.9 — Phones first; a workshop and a villager's day in each region; the kali (branch `feature/v1.9-wilayah`, on top of v1.8; not deployed)
+
+After the v1.8 review (a newcomer's view, "a river must start and end somewhere", the other regions checked for bugs) the owner asked for every finding to be fixed, and set the game as phones only (Android and iPhone): new work for phones, the computer left working as it is. Approved: a workshop and a villager in each region; the kali from the east hill into the embung; phones first.
+
+### Implemented
+1. Fixes from the review: the waterfall's water (it stood inside the rock) and the pine through its rock; a place's name over the farmer; the top bar cut off on small phones (TD-78).
+2. The season pill says "day 6/10" and explains itself on a tap; the Guide states the goal and shows the controls; the touch controls once after skipping the tutorial (TD-84).
+3. A workshop in each region with ten new goods (TD-80); the region villagers' days, their panel opening the workshop, nine side quests and three main quests (TD-82).
+4. The kali: a spring stream into the embung, the spill out of it through the hills, stepping stones and a footbridge, dry in the dry season (TD-83).
+5. Save schema 11 with an explicit migration that clears the way (TD-81); scenery cleared without moving the rest (TD-79).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| The review's bugs fixed | Unit-tested, visually checked | Screenshots of the waterfall, the field's name above the farmer, the top bar at five phone sizes; `tests/unit/guide.test.ts` (labels keep off the farmer) |
+| A newcomer on a phone learns the goal and the controls | Browser-tested, visually checked | `e2e/v19.spec.ts` (season note, controls once after skipping, the Guide's goal and controls); screenshots in phone emulation |
+| Each region has a workshop and a villager with a day and jobs | Unit- and browser-tested, visually checked | `tests/unit/workshops.test.ts`, `tests/unit/regionVillagers.test.ts`, `e2e/v19.spec.ts` (building the tea house, making jam); screenshots |
+| The kali starts and ends somewhere, and runs downhill | Unit- and browser-tested, visually checked | `tests/unit/kali.test.ts` (levels, channel, colliders, crossings, villagers' paths), `e2e/v19.spec.ts` (crossing the bridge, stopped beside it); screenshots in both seasons |
+| Old saves load (schema 11, explicit migration) | Unit-, integration- and browser-tested | `tests/unit/workshops.test.ts`, `tests/integration/v19Migration.test.ts` (a real v1.8 save), every older fixture, `e2e/v19.spec.ts` |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (phone sizes in Chromium emulation only).
+- A player's paths, fences or decorations standing where the new things are, are put away rather than moved (placed again for free); a fully built-up region could leave an occupied animal house with nowhere to go (TD-81).
+- The region villagers do not take shelter from rain or chat with each other.
+- The workshops have no interiors.
+
+## v1.8 — Finding the way without the tutorial; faster crops (done; branch `feature/v1.8-panduan`, on top of v1.7; not deployed)
+
+Asked for by the owner: players who skip the tutorial should still understand the game and its places (the house, the lumbung…), the morning card should show it is to be tapped, players should learn that trees can be chopped, and crops grow too slowly (his mentor's view). Approved: a tiered cut in growing times with care that speeds growth, XP following the time and prices unchanged.
+
+### Implemented
+1. Faster crops: short ones about half the time, long ones about a third; watering and compost each 15% faster; harvest XP follows the time; prices unchanged (TD-74).
+2. Names over the farm's places, drawn as HTML over the view (TD-75).
+3. Tips: a first word on each place and on trees, weeds, villagers, wild food and the bed; suggestions of what to do next after a while with nothing done; Show turns the camera and lights the place (TD-77).
+4. The Guide (?): every place with Show, and what there is to do, ticked as done.
+5. Skipping the tutorial asks whether to keep tips; Settings → Help (names, tips, show every tip again); all of it device settings, the save schema unchanged (TD-76).
+6. The morning card says how to start the day, takes Enter, Space and E, and shows when it will go on by itself (8 s).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| A player who skipped the tutorial learns the places | Unit- and browser-tested, visually checked | `tests/unit/guide.test.ts`; `e2e/v18.spec.ts` (first visit, names, the Guide, Show); screenshots on the computer and in phone emulation |
+| The morning card shows it is to be tapped | Browser-tested, visually checked | `e2e/sleep.spec.ts` (its words, Enter, a tap), `e2e/v18.spec.ts` (E, Enter, Space); screenshots (computer and phone emulation) |
+| Players learn that trees can be chopped | Unit- and browser-tested, visually checked | The first tree's tip (`e2e/v18.spec.ts`); the Guide's "Chop trees"; a suggestion while crops grow |
+| Crops grow faster as approved | Unit-tested | `tests/unit/careSpeedup.test.ts` (times against v1.7's, care, never backwards); `docs/BALANCE.md` regenerated |
+| Save schema unchanged; old settings load | Unit- and integration-tested | `tests/unit/schema.test.ts`, `tests/integration/saveManager.test.ts` (schema still 10, settings from before v1.8) |
+| Not slower | Measured | Against v1.7 at five places (TESTING.md): the same draw calls and triangles, script time within the noise; not on a real phone |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox.
+- Place names show through buildings in front of them (no occlusion test).
+- Tips seen are remembered per device (settings), not per farm.
+- Growing crops in an existing farm follow the new, shorter times at once.
+
+## v1.7 — The sawah reworked (done; branch `feature/v1.7-sawah`, on top of v1.6.1; not deployed)
+
+Agreed with the owner as the second update after v1.5 (v1.6 was the villagers): check the paddies' water properly, a new look for the sawah, bird pests (birds may eat gabah: save schema 10, approved), a way past the wait in the tutorial's harvest step, and a check of the villagers for odd movements.
+
+### Implemented
+1. Water that makes sense: rain-fed in the rainy season, the pump on the embung's bank in the dry season; the can refuses paddies; ploughed paddies flooded only when there is water; the embung lower in the dry season; the farmer kept out of the embung (TD-67, TD-68).
+2. Birds: flocks of bondol on ripening rice, chased off by walking up, the tali kaleng or a field worker; left alone they eat (`pecked`, schema 10) (TD-69).
+3. A new look: stone-faced step, earthen dikes and notches with running water, drain chute, swaying rice, saung, scarecrow, egrets, lotus, all on unbuildable ground (TD-70, TD-71).
+4. The tutorial's harvest step can skip the wait (TD-73).
+5. Villagers and workers checked frame by frame over whole days; what looked wrong is fixed (TD-72).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| The paddies' water is logical in both seasons | Unit- and browser-tested, visually checked | `tests/unit/sawahWater.test.ts`; `e2e/v17.spec.ts` (the can refused, the pump, the rainy season); screenshots in both seasons, with the pump running |
+| Birds can eat gabah, and can be chased off | Unit-, integration- and browser-tested | `tests/unit/birds.test.ts`; `tests/integration/v17Migration.test.ts`; `e2e/v17.spec.ts` (tali kaleng, a flock that eats, saved) |
+| Old saves load (schema 9 → 10) | Integration-tested with a real v1.6.1 save | `tests/fixtures/v1.6-save.json`, loaded unchanged and saved as schema 10 |
+| New scenery never in the way of saved buildings | Unit-tested | `tests/unit/sawahScene.test.ts` (every point on unbuildable ground) |
+| Tutorial: skip the wait for the harvest | Unit- and browser-tested, visually checked | `tests/unit/tutorialWait.test.ts`; `e2e/v17.spec.ts`; screenshots (computer and phone emulation) |
+| Villagers without odd movements | Unit-tested | `tests/unit/villagerMotion.test.ts` (four whole days frame by frame) |
+| Phones not slower | Measured | Against v1.6.1 (TESTING.md): +0 to +8 draw calls, the most only looking at the sawah; not on a real phone |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox.
+- A ploughed paddy the pump flooded is dry again after a reload (its rice's watering is saved).
+- The saung over the embung can't be entered.
+- Villagers and workers still don't block the farmer (they make room for the farmer instead).
+- A save made by v1.7 can't be opened by v1.6 or earlier.
+
+## v1.6.1 — Fixes from the GitHub test run (done; branch `fix/v1.6.1-e2e`, on top of v1.6.0; not deployed)
+
+Two end-to-end tests failed on GitHub's runner after v1.6; both came from faults in the game (CHANGELOG 1.6.1, TD-65, TD-66). On a phone, the tap that opened a panel could press a button in it (at the market, "Sell all"), and a tap beside a dialog could press the button behind it; workers walking across the farm still counted as inside the building they had left. The full run for the fix also found the farmer stopping up to 8 cm short of the spot beside the bed. All three are fixed and tested (TESTING.md).
+
+## v1.6 — Villagers with a daily life (done; branch `feature/v1.6-npc-hidup`, on top of v1.5; not deployed)
+
+Agreed with the owner after v1.5, as the first of two updates (v1.7 will rework the sawah): the villagers stood still or walked one loop all day. Now they keep a daily schedule, chat, shelter from the rain and go home at night, with lines that fit the moment; workers walk to their jobs. The risk named up front: villagers stuck on buildings the player put down.
+
+### Implemented
+1. A walking grid built from the colliders (player buildings included), with A*, string pulling and exact last steps; re-planning when stuck or when buildings change; wait in sight, skip ahead only unseen.
+2. Schedules for the six lowland villagers (stall, warung, rounds, goats, sweeping, sacks, shopping, lunch, home), Warung Mbok Ijah, chats, rain shelters and banana leaves, goats, greetings from the moment and the farm, the activity in the villager panel.
+3. Workers' day: out to the plots or into their building through the door, lunch break, baskets to the barn, back to the hut.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Villagers move about with a daily schedule | Unit- and browser-tested, visually checked | `tests/unit/villagerDay.test.ts` (a whole day simulated: where everyone is in the morning, at lunch, at night); `e2e/villagers.spec.ts` on desktop and Pixel 7 landscape emulation; screenshots |
+| Nobody gets stuck, also with player buildings | Unit-tested | Full-day simulations with 45 random valid buildings (five layouts), the camera counting as seeing everything: every walk ends within 75 s (about 40 s in practice) and nobody skips ahead; a stall walled in on all sides: the villager waits in sight and moves on only unseen; nobody ever inside a wall, tree or stall; no shared seats |
+| Old saves load unchanged | Unit- and browser-tested | No schema change (`e2e/villagers.spec.ts` checks schema 9 with no villager data); the warung inside Mbok Ijah's no-build circle, other fixed spots inside facility no-build squares (`tests/unit/villagePlaces.test.ts`); scenery and placement unchanged |
+| Phones not slower | Measured | Against v1.5 at the same places and hour (Chromium, software rendering): −5 to +16 draw calls at Balanced (the +16, +11%, only by the market and warung where villagers gather at that hour), 0 to +8 at Low, triangles +0–2%; moving everyone 0.3–0.7 ms a frame; the grid built once at start (about 70 ms in Node), rebuilt in under 1 ms. Not on a real phone |
+| Chats, rain, greetings, workers walking | Unit- and browser-tested, visually checked | `tests/unit/villagerDay.test.ts` (rainy day), `e2e/villagers.spec.ts` (shower, talking, workers); screenshots |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox.
+- The villagers of the other regions (Pak Made, Pak Wayan, Ci Mei) have no schedule yet; they stay at their places.
+- The villages themselves aren't on the map: villagers walk home along the roads and leave the world out of sight.
+- Villagers walk through each other and the farmer (they keep a little apart while walking, but don't collide).
+- While a villager is gone home, their side quests can't be accepted (quests can still be claimed from the journal).
+
+## v1.5 — Walk-in buildings (done; branch `feature/v1.5-interiors`, not deployed)
+
+Agreed with the owner after v1.4: the barn, the mill, the sambal kitchen and the worker hut can be entered, furnished as in an Indonesian village, with contents that follow the game; the farmhouse gets a pawon and a ruang tamu. The owner's conditions: no bugs, old saves safe, phones not slower, the camera fine in small rooms.
+
+### Implemented
+1. A shared walk-in framework (floors, steps, rooms, colliders, fading roof and upper walls, camera occluders, furniture drawn nearby only) and four buildings in it.
+2. Contents that follow the state: the barn's sacks, corn and baskets; the mill's sacks, flywheel, shaking and sound; the kitchen's jars, bottles, steam and fire; workers resting in the hut and working inside buildings.
+3. The farmhouse's pawon and ruang tamu, wall calendar (season and day), lamp and stove at the right times.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Old saves load unchanged | Unit-tested | No schema change; every building inside its site's no-build square (`tests/unit/walkIn.test.ts`), so no placed structure can be in the way; placement, scenery and villagers untouched; a farmer saved where the barn now stands loads on its floor (`e2e/interiors.spec.ts`) |
+| Can walk in and out; panel opens inside and in front | Unit- and browser-tested | `tests/unit/walkIn.test.ts`; `e2e/interiors.spec.ts` on desktop and Pixel 7 landscape emulation |
+| Camera keeps the farmer in view inside | Unit- and browser-tested, visually checked | Ray test from every walkable point × 12 directions × 3 heights × 2 zooms with full stock, all five buildings; in-game check in `e2e/interiors.spec.ts`; screenshots on desktop and in phone emulation |
+| Phones not slower | Measured | +2–12 draw calls (+4–14%) and 2–8% more triangles near the buildings vs v1.4 at Balanced and Low quality, fewer at the worker hut; fewer inside a building than at the farm's starting spot (Chromium with software rendering; not on a real phone) |
+| Contents follow the game | Unit- and browser-tested, visually checked | `tests/unit/interiorContents.test.ts`; resting workers in `e2e/interiors.spec.ts`; screenshots |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox.
+- Workers teleport to their spots when their job changes (as before), rather than walking there; they rest in the hut by day and night alike. (Done in v1.6: workers walk.)
+- Furniture inside is decoration apart from what follows the state; only the bed (farmhouse) and the room as a whole (panel) can be used.
+
+## v1.4 — Pictures, sawah, seasons, daily market prices (done; branch `feature/v1.4-sawah-musim`, not deployed)
+
+Agreed with the owner after v1.3, with the rule that everything must make sense the way Indonesian farming and markets work, and that the usual prices stay as they are (only the daily movement follows market logic). Production (v1.0 on Vercel) is not touched; deployment is the owner's decision.
+
+### Implemented
+1. **A picture for every item** (harvests, goods, seeds, saplings, materials) wherever items are listed.
+2. **Rice paddies (sawah)** by the embung, open from the start, in the tutorial: seedlings, flooded paddies fed by a bamboo pipe, gabah milled into beras at the mill (5 → 3), ducks adding gabah, two side quests; schema 9 with a migration (paddies appended, tutorial step mapped, 4 seedlings as a gift).
+3. **Seasons:** ten game days of rain, ten dry; rain odds, each crop's best season with one more at harvest, irrigation in the rains, HUD chip, message, dry ground, seed tags.
+4. **Daily market prices** around the unchanged usual prices: seasonal swing per kind of goods, drift, item of the day, 70–140%, yearly average at the usual price; tags and the usual price on the Sell tab; the barn assistant sells at the day's price.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Earlier features preserved | Browser-tested | All earlier end-to-end flows and unit/integration tests pass (TESTING.md) |
+| v1.3 (and older) saves load in v1.4 | Integration-tested | `tests/integration/v14Migration.test.ts` loads a save captured from the real v1.3 build: every field unchanged except the paddies, the gift and the tutorial step; the v1.2, v1.1 and v1.0 saves load through every step |
+| Old buildings and scenery stay valid | Measured | All 181,490 placements valid in v1.3 are still valid; scenery colliders identical at every density except the spots now under the paddies and the moved embung (TECHNICAL_DECISIONS TD-54) |
+| Item pictures | Unit-tested and visually verified | `tests/unit/itemIcons.test.ts`; screenshots of every picture on a sheet, of the backpack, market, barn and mill (desktop), of the backpack and market in phone emulation, and of the market in dark mode |
+| Rice and paddies, in the tutorial | Unit-, integration- and browser-tested, visually verified | `tests/unit/paddy.test.ts`, `tests/unit/tutorial.test.ts`, `tests/integration/v14Migration.test.ts`; `e2e/v14.spec.ts` and `e2e/tutorial.spec.ts`; screenshots of the terraces, the water, the pipe and the ducks (desktop by day, phone emulation at dusk) |
+| Seasons | Unit- and browser-tested, visually verified | `tests/unit/seasons.test.ts`; `e2e/v14.spec.ts` (chip and change of season); screenshots of the chip on desktop and phone and of the ground in both seasons |
+| Daily prices make sense | Unit- and browser-tested, visually verified | `tests/unit/marketPrices.test.ts`; `e2e/v14.spec.ts` (selling at today's price); screenshots of the Sell tab (desktop and phone emulation, light and dark) |
+| Typecheck, lint, unit, integration, E2E, build | Verified | Type check and build pass; lint 0/0; 424 unit and integration tests (53 files); 64 end-to-end flows pass (desktop and Pixel 7 landscape emulation; one test fixed and rerun, TESTING.md) |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (Chromium emulation with software WebGL only).
+- Seasons and prices are shared by every farm and follow the clock; a player cannot change them, and there is no calendar view of coming seasons or a price history yet.
+- Coins are whole numbers, so cheap goods (corn and gabah at 6) move by at most a coin or two; their tags only show when the price really differs.
+- Planting out of season has no penalty (no crop failure), so the seasonal price swings are kept modest on purpose (TD-56).
+- Orders keep rewards based on the usual prices.
+
+## v1.2 — Improvements (done; branch `feature/v1.2-improvements`)
 
 Built on the user's approval to make the eight investigated problems (below) work, on a branch on top of v1.1 so v1.1 can ship on its own. Production (v1.0 on Vercel) is not touched; deployment is the owner's decision after QA.
 
@@ -88,12 +263,15 @@ The root causes below were found in v1.1; v1.2 implements the proposed correctio
 | Building placement on phones | The preview always sits a few metres in front of the farmer (`Game.updatePlacement`), so placing means walking the farmer; one-finger drags turn the camera. | In placement mode, tap or drag on the terrain to move the preview (raycast to the ground, snapped to the grid, existing validation unchanged); two fingers or the joystick for the camera and farmer; keep the Rotate, Place and Cancel bar. | Fixed in v1.2 |
 | Day/night and sky | Everything follows the authoritative farm clock: light colour, intensity and direction, sky, stars, weather and ambience are recomputed from `dayPhase(now)` twice a second, so sleeping, reloading and returning stay consistent. There is no visible sun or moon; the one directional light becomes moonlight at night and never sets below the horizon. | Sun and moon discs on the sky dome along the same arc as the light, colours from the same phase; no second timer. | Fixed in v1.2 |
 
+## v1.3 — Bahasa Indonesia, guided tutorial, placing by finger (done; branch `feature/v1.3-bahasa-tutorial`, on the owner's GitHub; not deployed)
+
+Asked for after the first test of the v1.2 preview on a phone. Done: Bahasa Indonesia as the default with an English switch; a guided tutorial with a glowing ring around buttons and places and an explanation of each; on phones, a building being placed follows the finger while the joystick keeps walking the farmer. Verified with unit, integration and end-to-end tests and screenshots in desktop and phone emulation (Pixel 7 landscape); the first preview was tried on a real phone by the owner, which led to the compact language switch and to keeping the joystick.
+
 ## Backlog (planned, not started)
 
 - Enterable building interiors (the farmhouse is walk-in since v1.1; mill, sambal kitchen, barn and others not).
 - NPC daily life and routines on the shared farm clock.
-- Interactive guided tutorial with device-aware highlights and arrows.
-- Bahasa Indonesia and English localization (default Bahasa Indonesia), including the signs added in v1.2.
+- Furniture and interiors to buy and place inside buildings (placing them would use the same finger-drag placement as buildings).
 - Frame-rate check of torch lighting on real mid-range phones.
 
 ## Phase 5 — Polishing & Deployment (complete; tagged `v1.0`)

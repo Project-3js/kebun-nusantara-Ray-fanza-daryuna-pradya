@@ -4,8 +4,9 @@ import { CROPS } from '../config/crops';
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES } from '../config/nature';
 import { regionAt } from '../config/worldMap';
-import { getNpc } from '../config/npcs';
-import { getRecipe, recipesFor } from '../config/production';
+import { getNpc, type NpcOpens } from '../config/npcs';
+import { getBuildingState } from '../economy/production';
+import { getBuilding, getRecipe, recipesFor } from '../config/production';
 import { workerSlots } from '../config/progression';
 import { MAIN_QUESTS, SIDE_QUESTS, DAILY_POOL, type QuestDefinition } from '../config/quests';
 import { getRegion } from '../config/regions';
@@ -16,14 +17,21 @@ import { currentMainQuest, describeObjective, mainStatus, nextDayInMs, objective
 import { unlockStatus } from '../regions/regions';
 import { maxWorkers, validAssignments, workerLevel, workerStatus } from '../workers/workers';
 import type { GameState } from './state';
+import { t } from '../i18n/i18n';
+import { pickGreeting } from '../npc/greetings';
+import { slotFor } from '../config/gameConfig';
+import { isPaddy, isReady } from '../farming/farming';
+import { seasonAt, dayPhase } from '../environment/environment';
+import { usedSlots } from '../inventory/inventory';
+import { facilityActivity } from './economyView';
 
 /** Pure builders for the Phase 3 panels: journal, gates, villagers and the worker hut. */
 
 function questView(def: QuestDefinition, status: { current: number; target: number; done: boolean }, claimable: boolean): QuestView {
   return {
     id: def.id,
-    title: def.title,
-    description: def.description,
+    title: t(def.title),
+    description: t(def.description),
     objective: describeObjective(def.objective),
     current: status.current,
     target: status.target,
@@ -73,7 +81,7 @@ export function journalView(state: GameState, now: number): PanelView {
     side: sideViews(state),
     daily,
     dailyResetInMs: nextDayInMs(now),
-    discoveries: DISCOVERIES.map((d) => ({ id: d.id, name: state.exploration.discovered.includes(d.id) ? d.name : 'Undiscovered place', region: getRegion(d.region)?.name ?? d.region, found: state.exploration.discovered.includes(d.id) })),
+    discoveries: DISCOVERIES.map((d) => ({ id: d.id, name: state.exploration.discovered.includes(d.id) ? t(d.name) : t('Undiscovered place'), region: t(getRegion(d.region)?.name ?? d.region), found: state.exploration.discovered.includes(d.id) })),
     level: lp.level,
     nextUnlock: nextUnlock(lp.level),
   };
@@ -85,14 +93,14 @@ export function gateView(state: GameState, regionId: RegionId): PanelView {
   return {
     kind: 'gate',
     regionId,
-    name: def.name,
-    description: def.description,
+    name: t(def.name),
+    description: t(def.description),
     unlocked: status.unlocked,
     level: status.level,
     coins: status.coins,
     levelMet: status.levelMet,
     coinsMet: status.coinsMet,
-    crops: CROPS.filter((c) => !c.rare && c.regions.includes(regionId)).map((c) => `${c.displayName} (level ${c.unlockLevel})`),
+    crops: CROPS.filter((c) => !c.rare && c.regions.includes(regionId)).map((c) => t('{crop} (level {level})', { crop: t(c.displayName), level: c.unlockLevel })),
     resources: regionPreview(state, regionId).resources,
   };
 }
@@ -116,15 +124,18 @@ export function regionPreview(state: GameState, regionId: RegionId): RegionPrevi
   const def = getRegion(regionId)!;
   const status = unlockStatus(state, regionId);
   const resources: string[] = [];
-  const woods = new Set(NATURE_TREES.filter((t) => regionAt(t.x, t.z) === regionId && TREE_SPECIES[t.species].wood > 0).map((t) => TREE_SPECIES[t.species].name));
-  if (woods.size > 0) resources.push(`wood (${[...woods].join(', ')})`);
+  const woods = new Set(NATURE_TREES.filter((tree) => regionAt(tree.x, tree.z) === regionId && TREE_SPECIES[tree.species].wood > 0).map((tree) => t(TREE_SPECIES[tree.species].name)));
+  if (woods.size > 0) resources.push(t('wood ({list})', { list: [...woods].join(', ') }));
   const weeds = WEED_PATCHES.filter((w) => regionAt(w.x, w.z) === regionId);
-  if (weeds.length > 0) resources.push(`fiber (${[...new Set(weeds.map((w) => WEED_SPECIES[w.species].localName.toLowerCase()))].join(', ')})`);
-  for (const f of FORAGE_SPOTS.filter((x) => x.region === regionId)) resources.push(f.name[0]!.toLowerCase() + f.name.slice(1));
+  if (weeds.length > 0) resources.push(t('fiber ({list})', { list: [...new Set(weeds.map((w) => t(WEED_SPECIES[w.species].localName).toLowerCase()))].join(', ') }));
+  for (const f of FORAGE_SPOTS.filter((x) => x.region === regionId)) {
+    const name = t(f.name);
+    resources.push(name[0]!.toLowerCase() + name.slice(1));
+  }
   return {
-    name: def.name,
-    description: def.description,
-    crops: CROPS.filter((c) => !c.rare && c.regions.includes(regionId)).map((c) => c.displayName),
+    name: t(def.name),
+    description: t(def.description),
+    crops: CROPS.filter((c) => !c.rare && c.regions.includes(regionId)).map((c) => t(c.displayName)),
     resources,
     level: status.level,
     playerLevel: playerLevel(state),
@@ -135,16 +146,52 @@ export function regionPreview(state: GameState, regionId: RegionId): RegionPrevi
   };
 }
 
-export function npcView(state: GameState, npcId: string, now: number): PanelView {
+/** What the world shows of a villager right now (v1.6): what they're doing, whether it rains. */
+export interface VillagerLive {
+  /** The activity's kind ('stall', 'herd', 'shelter', 'chat'…), if they have a schedule. */
+  kind: string | null;
+  /** Its label for the panel (English, translated here). */
+  label: string | null;
+  raining: boolean;
+}
+
+/** What the villager's button says: the market, the mill, or (v1.9) their region's workshop. */
+function opensLabel(state: GameState, opens: NpcOpens): string {
+  if (opens === 'market') return t('Trade at the market');
+  if (opens === 'corn-mill') return t('Use the mill');
+  const name = t(getBuilding(opens)?.name ?? opens).toLowerCase();
+  return getBuildingState(state, opens)?.owned ? t('Use the {building}', { building: name }) : t('See where the {building} can be built', { building: name });
+}
+
+export function npcView(state: GameState, npcId: string, now: number, live: VillagerLive = { kind: null, label: null, raining: false }): PanelView {
   const def = getNpc(npcId)!;
-  const greeting = def.greetings[Math.floor(now / 15_000) % def.greetings.length]!;
+  const ready = state.plots.filter((p) => slotFor(p.id)?.region === 'tropical-lowland' && isReady(p, now));
+  const rice = ready.filter((p) => isPaddy(p.id)).length;
+  const activity = facilityActivity(state, now);
+  const greeting = pickGreeting({
+    npcId,
+    activity: live.kind,
+    hour: dayPhase(now) * 24,
+    raining: live.raining,
+    season: seasonAt(now).id,
+    readyCrops: ready.length - rice,
+    readyRice: rice,
+    barnFill: usedSlots(state.warehouse.storage) / Math.max(1, state.warehouse.storage.capacity),
+    millWorking: activity.some((a) => a.id === 'corn-mill' && a.working),
+    kitchenBuilt: activity.some((a) => a.id === 'sambal-kitchen' && a.built),
+    workshopBuilt: def.opens && def.opens !== 'market' && def.opens !== 'corn-mill' ? (getBuildingState(state, def.opens)?.owned ?? false) : null,
+    workers: state.workers.list.length,
+    sayings: def.greetings,
+    now,
+  });
   return {
     kind: 'npc',
     npcId,
     name: def.name,
-    role: def.role === 'merchant' ? 'Market trader' : def.role === 'village-head' ? 'Village head (kepala desa)' : def.role === 'miller' ? 'Miller' : 'Villager',
-    greeting,
-    ...(def.opens ? { opens: def.opens } : {}),
+    role: t(def.role === 'merchant' ? 'Market trader' : def.role === 'village-head' ? 'Village head (kepala desa)' : def.role === 'miller' ? 'Miller' : 'Villager'),
+    greeting: t(greeting),
+    doing: live.label ? t(live.label) : null,
+    ...(def.opens ? { opens: def.opens, opensLabel: opensLabel(state, def.opens) } : {}),
     main: def.role === 'village-head' ? mainQuestView(state) : null,
     offers: sideQuestsOffered(state, npcId).slice(0, 1).map((q) => questView(q, objectiveStatus(q.objective, 0, state), false)),
     active: sideViews(state, npcId),
@@ -162,9 +209,9 @@ export function workersView(state: GameState, now: number): PanelView {
   }
   const max = maxWorkers(state);
   const assignmentLabel = (kind: string, value: string): string => {
-    if (kind === 'field') return getRegion(value as RegionId)?.name ?? value;
-    if (kind === 'production') return value === 'corn-mill' ? 'Corn mill' : value === 'sambal-kitchen' ? 'Sambal kitchen' : value;
-    return 'Barn';
+    if (kind === 'field') return t(getRegion(value as RegionId)?.name ?? value);
+    if (kind === 'production') return t(getBuilding(value)?.name ?? value);
+    return t('Barn');
   };
   const workers: WorkerView[] = state.workers.list.map((w) => {
     const lv = workerLevel(w);
@@ -172,7 +219,7 @@ export function workersView(state: GameState, now: number): PanelView {
       id: w.id,
       name: w.name,
       kind: w.kind,
-      kindTitle: WORKER_KINDS.find((k) => k.kind === w.kind)!.title,
+      kindTitle: t(WORKER_KINDS.find((k) => k.kind === w.kind)!.title),
       level: w.level,
       maxLevel: WORKER_LEVELS.length,
       upgradeCost: lv.upgradeCost,
@@ -183,7 +230,7 @@ export function workersView(state: GameState, now: number): PanelView {
       status: workerStatus(state, w, now),
       replant: w.replant,
       recipeId: w.recipeId,
-      recipeOptions: w.kind === 'production' && w.assignment ? recipesFor(w.assignment).map((r) => ({ value: r.id, label: getItem(getRecipe(r.id)!.output.itemId)?.name ?? r.id })) : [],
+      recipeOptions: w.kind === 'production' && w.assignment ? recipesFor(w.assignment).map((r) => ({ value: r.id, label: t(getItem(getRecipe(r.id)!.output.itemId)?.name ?? r.id) })) : [],
       keep: w.keep,
       keepOptions: [...KEEP_OPTIONS],
     };
@@ -193,7 +240,7 @@ export function workersView(state: GameState, now: number): PanelView {
     used: state.workers.list.length,
     max,
     nextSlotLevel,
-    hireOptions: WORKER_KINDS.map((k) => ({ kind: k.kind, title: k.title, description: k.description, cost: k.hireCost, canHire: max > state.workers.list.length && state.coins >= k.hireCost })),
+    hireOptions: WORKER_KINDS.map((k) => ({ kind: k.kind, title: t(k.title), description: t(k.description), cost: k.hireCost, canHire: max > state.workers.list.length && state.coins >= k.hireCost })),
     workers,
   };
 }
