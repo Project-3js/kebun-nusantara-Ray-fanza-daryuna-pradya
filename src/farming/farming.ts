@@ -145,11 +145,14 @@ export function wateredByRain(plot: Plot, now: number): boolean {
 }
 
 /**
- * Watering, and compost, each make a crop grow this much faster (v1.8). It counts for the whole
- * growth, so watering a crop late brings its harvest nearer at once. A crop only ever gains
- * care (rain or watering stays, compost stays), so its growth never goes backwards.
+ * Watering makes a crop grow this much faster (v1.9.1: 35%, was 15% in v1.8, so that a watered
+ * corn is ready in about 40 seconds); rain and a flooded paddy count as watering. It counts for
+ * the whole growth, so watering a crop late brings its harvest nearer at once. A crop only ever
+ * gains care (rain or watering stays, compost stays), so its growth never goes backwards.
  */
-export const CARE_SPEEDUP = 0.15;
+export const WATER_SPEEDUP = 0.35;
+/** Compost makes a crop grow this much faster (v1.8); with watering, half the time. */
+export const COMPOST_SPEEDUP = 0.15;
 
 /** How long a planted crop takes to grow, with the care it has had so far (v1.8). */
 export function growthSeconds(plot: Plot, now: number): number {
@@ -157,8 +160,8 @@ export function growthSeconds(plot: Plot, now: number): number {
   if (s.kind !== 'planted') return 0;
   const crop = getCrop(s.cropId);
   if (!crop) return 0;
-  const care = (isWatered(plot, now) ? 1 : 0) + (s.fertilized ? 1 : 0);
-  return crop.growthDurationSec * (1 - CARE_SPEEDUP * care);
+  const cut = (isWatered(plot, now) ? WATER_SPEEDUP : 0) + (s.fertilized ? COMPOST_SPEEDUP : 0);
+  return crop.growthDurationSec * (1 - cut);
 }
 
 /** How far a planted crop has grown, 0–1 (0 for anything else). */

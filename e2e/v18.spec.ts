@@ -252,6 +252,6 @@ test('care makes a crop grow faster, and its card says so', async ({ page, isMob
   await calmWeather(page);
   const card = page.getByLabel('Plot details');
   await expect(card).toContainText('Cassava');
-  await expect(card).toContainText('Grows 30% faster with its care');
+  await expect(card).toContainText('Grows 50% faster with its care');
   expect(errors).toEqual([]);
 });

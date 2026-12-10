@@ -85,8 +85,9 @@ const MIN = 60;
 /*
  * Growth times in real minutes (one game hour is one real minute). v1.8 shortened them, the
  * long ones most (a mentor found the waits too long): corn 1.5 → 1 min, rice 7 → 4, cassava
- * 15 → 7, mango 40 → 15, durian 90 → 30. Watering and compost each take 15% off (farming.ts,
- * CARE_SPEEDUP). Prices are unchanged; harvest XP follows the time (harvestXp).
+ * 15 → 7, mango 40 → 15, durian 90 → 30. Watering takes 35% off (v1.9.1; 15% in v1.8) and
+ * compost 15% (farming.ts, WATER_SPEEDUP / COMPOST_SPEEDUP). Prices are unchanged; harvest XP
+ * follows the time (harvestXp).
  */
 
 export const CROPS: readonly CropDefinition[] = [

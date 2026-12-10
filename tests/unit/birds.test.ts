@@ -28,7 +28,8 @@ function run(state: BirdState, seconds: number, c: BirdContext | ((t: number) =>
 
 describe('birds at the sawah', () => {
   it('draw only to ripening or ripe rice not eaten from twice already', () => {
-    const plots = [paddy('paddy-0'), paddy('paddy-1', NOW - GROW * 0.5), paddy('paddy-2', T0, MAX_PECKED), paddy('paddy-3', NOW - GROW * 2), { id: 'plot-0-0', state: { kind: 'planted' as const, cropId: 'corn', plantedAt: 0, wateredAt: null, fertilized: false } }];
+    // paddy-1 is a third of its way (not ripening, even flooded by the rains, which speeds it 35%).
+    const plots = [paddy('paddy-0'), paddy('paddy-1', NOW - GROW * 0.3), paddy('paddy-2', T0, MAX_PECKED), paddy('paddy-3', NOW - GROW * 2), { id: 'plot-0-0', state: { kind: 'planted' as const, cropId: 'corn', plantedAt: 0, wateredAt: null, fertilized: false } }];
     expect(birdTargets(plots, NOW)).toEqual(['paddy-0', 'paddy-3']);
   });
 

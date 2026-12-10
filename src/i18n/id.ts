@@ -1032,7 +1032,7 @@ export const ID: Readonly<Record<string, string>> = {
 
   // ------------------------------------------------------------------ faster growth (v1.8)
   "Grows {n}% faster with its care": "Tumbuh {n}% lebih cepat berkat perawatannya",
-  "Water it or add compost: each makes it grow {n}% faster": "Siram atau beri kompos: masing-masing membuatnya tumbuh {n}% lebih cepat",
+  "Water it to grow {w}% faster, compost adds {c}%": "Siram agar tumbuh {w}% lebih cepat, kompos menambah {c}%",
 
   // ------------------------------------------------------------------ wake card (v1.8)
   "Tap anywhere to start the day": "Ketuk di mana saja untuk mulai hari",
@@ -1075,7 +1075,7 @@ export const ID: Readonly<Record<string, string>> = {
   "Till a plot with the hoe, plant seeds, water them, then harvest. With the Auto tool (1), E always does the right step.": "Cangkul petak, tanam benih, siram, lalu panen. Dengan alat Otomatis (1), E selalu melakukan langkah yang tepat.",
   "Till a plot with the hoe, plant seeds, water them, then harvest. With the Auto tool, the action button always does the right step.": "Cangkul petak, tanam benih, siram, lalu panen. Dengan alat Otomatis, tombol aksi selalu melakukan langkah yang tepat.",
   "Water and compost": "Siram dan kompos",
-  "Watering and compost each make a crop grow {pct}% faster and give more. Fill the can at the well; make compost at the compost bin.": "Disiram dan diberi kompos, masing-masing membuat tanaman tumbuh {pct}% lebih cepat dan hasilnya lebih banyak. Isi penyiram di sumur; buat kompos di bak kompos.",
+  "Watering makes a crop grow {water}% faster and compost {compost}% more, and both give more. Fill the can at the well; make compost at the compost bin.": "Disiram membuat tanaman tumbuh {water}% lebih cepat dan kompos menambah {compost}%, dan keduanya menambah hasil. Isi penyiram di sumur; buat kompos di bak kompos.",
   "Sell and buy": "Jual dan beli",
   "Sell your harvest at the market stall. Seeds and saplings are sold there too.": "Jual hasil panen di lapak pasar. Benih dan bibit pohon juga dijual di sana.",
   "Store your harvest": "Simpan hasil panen",

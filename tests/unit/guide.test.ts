@@ -146,7 +146,7 @@ describe('what to do next', () => {
     const thirsty = suggestion(s, MORNING, none);
     // Rain may have watered it; only check when it hasn't.
     if (thirsty?.id === 'thirsty') {
-      expect(thirsty.text).toBe('A crop is thirsty. Water it to make it grow 15% faster.');
+      expect(thirsty.text).toBe('A crop is thirsty. Water it to make it grow 35% faster.');
       expect(suggestion({ ...s, wateringCan: { ...s.wateringCan, water: 0 } }, MORNING, none)).toMatchObject({ id: 'can-empty', placeId: 'well' });
     } else expect(thirsty?.id).not.toBe('can-empty');
   });

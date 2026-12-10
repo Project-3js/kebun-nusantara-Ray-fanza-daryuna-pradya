@@ -86,7 +86,7 @@ import { LIGHT_BUDGET } from '../world/torchLights';
 import { mark, rememberedLanguage, setLanguage, t } from '../i18n/i18n';
 import { buildMenuView, structureView } from './buildView';
 import { upgradeBackpack } from '../economy/warehouse';
-import { CARE_SPEEDUP, growthSeconds, isWatered, paddyIrrigated, plotProgress, plotRemainingMs, plotStage, wateredByRain } from '../farming/farming';
+import { COMPOST_SPEEDUP, WATER_SPEEDUP, growthSeconds, isWatered, paddyIrrigated, plotProgress, plotRemainingMs, plotStage, wateredByRain } from '../farming/farming';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES, WEED_SPECIES, getNatureTree, getWeedPatch } from '../config/nature';
 import { clearWeed, weedObstacles, weedStatus } from '../nature/weeds';
 import { advanceSimulation } from './simulation';
@@ -2594,7 +2594,7 @@ export class Game implements GameCommands {
     // v1.8: care makes it grow faster; say so, or what it would take.
     const speed = Math.round((1 - growthSeconds(plot, now) / crop.growthDurationSec) * 100);
     if (!ready && speed > 0) lines.push({ text: t('Grows {n}% faster with its care', { n: speed }), tone: 'ok', extra: true });
-    else if (!ready && !paddy) lines.push({ text: t('Water it or add compost: each makes it grow {n}% faster', { n: Math.round(CARE_SPEEDUP * 100) }), tone: 'missing', extra: true });
+    else if (!ready && !paddy) lines.push({ text: t('Water it to grow {w}% faster, compost adds {c}%', { w: Math.round(WATER_SPEEDUP * 100), c: Math.round(COMPOST_SPEEDUP * 100) }), tone: 'missing', extra: true });
     return {
       title: t(crop.displayName),
       detail: ready ? t('Ready to harvest') : t('{stage}, ready in {time}', { stage: t(STAGE_LABELS[stage]), time: formatDuration(plotRemainingMs(plot, now)) }),

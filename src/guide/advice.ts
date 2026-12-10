@@ -2,7 +2,7 @@ import { BEDTIME_HOUR } from '../config/environment';
 import { getItem } from '../config/items';
 import { slotFor } from '../config/gameConfig';
 import { canSleep } from '../sleep/sleep';
-import { CARE_SPEEDUP, isPaddy, isReady, isWatered, paddyNeedsWater } from '../farming/farming';
+import { COMPOST_SPEEDUP, WATER_SPEEDUP, isPaddy, isReady, isWatered, paddyNeedsWater } from '../farming/farming';
 import { totalSeeds } from '../farming/farmProps';
 import type { GameState } from '../game/state';
 import { claimableCount } from '../game/worldView';
@@ -89,7 +89,7 @@ export function suggestion(state: GameState, now: number, skip: ReadonlySet<stri
   if (thirsty.length > 0 && state.wateringCan.water === 0) add('can-empty', t('Your watering can is empty. Fill it at the well.'), 'well');
   if (thirsty.length > 0) {
     const n = thirsty.length;
-    const pct = Math.round(CARE_SPEEDUP * 100);
+    const pct = Math.round(WATER_SPEEDUP * 100);
     add('thirsty', n === 1 ? t('A crop is thirsty. Water it to make it grow {pct}% faster.', { pct }) : t('{n} crops are thirsty. Water them to make them grow {pct}% faster.', { n, pct }), placeOfPlot(thirsty[0]!.id));
   }
 
@@ -126,10 +126,11 @@ export interface GuideActivity {
 export function guideActivities(state: GameState, touch: boolean): GuideActivity[] {
   const s = state.stats;
   const pick = (desktop: string, mobile: string): string => (touch ? mobile : desktop);
-  const pct = Math.round(CARE_SPEEDUP * 100);
+  const water = Math.round(WATER_SPEEDUP * 100);
+  const compost = Math.round(COMPOST_SPEEDUP * 100);
   return [
     { id: 'farm', title: t('Grow crops'), how: pick(t('Till a plot with the hoe, plant seeds, water them, then harvest. With the Auto tool (1), E always does the right step.'), t('Till a plot with the hoe, plant seeds, water them, then harvest. With the Auto tool, the action button always does the right step.')), done: s.harvested > 0 },
-    { id: 'care', title: t('Water and compost'), how: t('Watering and compost each make a crop grow {pct}% faster and give more. Fill the can at the well; make compost at the compost bin.', { pct }), done: s.watered > 0 && s.fertilized > 0 },
+    { id: 'care', title: t('Water and compost'), how: t('Watering makes a crop grow {water}% faster and compost {compost}% more, and both give more. Fill the can at the well; make compost at the compost bin.', { water, compost }), done: s.watered > 0 && s.fertilized > 0 },
     { id: 'sell', title: t('Sell and buy'), how: t('Sell your harvest at the market stall. Seeds and saplings are sold there too.'), done: s.sold > 0 },
     { id: 'store', title: t('Store your harvest'), how: t('The barn keeps what your backpack can’t carry.'), done: state.warehouse.storage.stacks.length > 0 },
     { id: 'wood', title: t('Chop trees'), how: pick(t('Pick the axe (6) and hold E by a tree. Wood is for building, and the tree grows back.'), t('Pick the axe and hold the action button by a tree. Wood is for building, and the tree grows back.')), done: Object.keys(state.nature.trees).length > 0 },

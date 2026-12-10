@@ -1,8 +1,26 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-09.
+Last updated: 2026-12-10.
 
-## Current: v1.9 — Phones first; a workshop and a villager's day in each region; the kali (branch `feature/v1.9-wilayah`, on top of v1.8; not deployed)
+## Current: v1.9.1 — Watering makes crops grow much faster (branch `feature/v1.9.1-siram`, on top of v1.9; with it every update from v1.1 on goes into `main`)
+
+Asked for by the owner after a comparison ("50–60 seconds, watered 30–40"). Approved: "watering stronger" rather than every crop at about a minute.
+
+### Implemented
+1. Watering takes 35% off a crop's growing time (was 15%), compost 15%, both half; rain and flooded paddies count as watering (TD-85). Texts give the new numbers; the balance report is regenerated.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| A watered corn grows in about 40 seconds, 30 with compost | Unit- and browser-tested | `tests/unit/careSpeedup.test.ts`; `e2e/v18.spec.ts` (the plot card says "Grows 50% faster with its care") |
+| Nothing else changes: prices, XP, levelling pace, saves | Unit-tested | `tests/unit/balance.test.ts`, docs/BALANCE.md; save schema unchanged |
+| Earlier features preserved | Browser-tested | Full end-to-end run (TESTING.md) |
+
+### Known limitations
+- As for v1.9: not tested on physical phones, Safari or Firefox.
+
+## v1.9 — Phones first; a workshop and a villager's day in each region; the kali (done; branch `feature/v1.9-wilayah`, on top of v1.8; not deployed)
 
 After the v1.8 review (a newcomer's view, "a river must start and end somewhere", the other regions checked for bugs) the owner asked for every finding to be fixed, and set the game as phones only (Android and iPhone): new work for phones, the computer left working as it is. Approved: a workshop and a villager in each region; the kali from the east hill into the embung; phones first.
 

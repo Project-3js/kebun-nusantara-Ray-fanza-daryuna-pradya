@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CROPS, getCrop, harvestXp } from '../../src/config/crops';
 import { rainedOn } from '../../src/environment/environment';
-import { CARE_SPEEDUP, growthSeconds, isReady, isWatered, plotProgress, plotRemainingMs, plotStage, type Plot } from '../../src/farming/farming';
+import { COMPOST_SPEEDUP, WATER_SPEEDUP, growthSeconds, isReady, isWatered, plotProgress, plotRemainingMs, plotStage, type Plot } from '../../src/farming/farming';
 
 /**
  * v1.8: crops grow faster. The times were cut (short crops by about half, long ones to about a
- * third), and watering and compost each make a crop grow 15% faster.
+ * third), and watering and compost each made a crop grow 15% faster. v1.9.1: watering makes it
+ * grow 35% faster (compost stays 15%), so a watered corn is ready in about 40 seconds, and with
+ * compost too in half its time.
  */
 
 const corn = getCrop('corn')!;
@@ -28,20 +30,30 @@ const planted = (over: Partial<{ cropId: string; plantedAt: number; wateredAt: n
   state: { kind: 'planted', cropId: over.cropId ?? 'corn', plantedAt: over.plantedAt ?? T0, wateredAt: over.wateredAt ?? null, fertilized: over.fertilized ?? false },
 });
 
-describe('care makes crops grow faster (v1.8)', () => {
-  it('watering and compost each take 15% off the growing time', () => {
-    expect(CARE_SPEEDUP).toBe(0.15);
+describe('care makes crops grow faster (v1.8, watering stronger in v1.9.1)', () => {
+  it('watering takes 35% off the growing time, compost 15%, both half', () => {
+    expect(WATER_SPEEDUP).toBe(0.35);
+    expect(COMPOST_SPEEDUP).toBe(0.15);
     expect(growthSeconds(planted(), T0)).toBe(corn.growthDurationSec);
-    expect(growthSeconds(planted({ wateredAt: T0 }), T0)).toBeCloseTo(corn.growthDurationSec * 0.85);
+    expect(growthSeconds(planted({ wateredAt: T0 }), T0)).toBeCloseTo(corn.growthDurationSec * 0.65);
     expect(growthSeconds(planted({ fertilized: true }), T0)).toBeCloseTo(corn.growthDurationSec * 0.85);
-    expect(growthSeconds(planted({ wateredAt: T0, fertilized: true }), T0)).toBeCloseTo(corn.growthDurationSec * 0.7);
+    expect(growthSeconds(planted({ wateredAt: T0, fertilized: true }), T0)).toBeCloseTo(corn.growthDurationSec * 0.5);
   });
 
-  it('a crop with both is ready at 70% of its time, not before', () => {
+  it('corn: a minute, 39 seconds watered, 30 with compost too', () => {
+    expect(corn.growthDurationSec).toBe(60);
+    expect(growthSeconds(planted({ wateredAt: T0 }), T0)).toBeCloseTo(39);
+    expect(growthSeconds(planted({ wateredAt: T0, fertilized: true }), T0)).toBeCloseTo(30);
+  });
+
+  it('a crop with both is ready at half its time, not before', () => {
     const plot = planted({ wateredAt: T0, fertilized: true });
-    expect(isReady(plot, T0 + BASE * 0.7 - 50)).toBe(false);
-    expect(isReady(plot, T0 + BASE * 0.7)).toBe(true);
-    expect(plotRemainingMs(plot, T0)).toBeCloseTo(BASE * 0.7, -1);
+    expect(isReady(plot, T0 + BASE * 0.5 - 50)).toBe(false);
+    expect(isReady(plot, T0 + BASE * 0.5)).toBe(true);
+    expect(plotRemainingMs(plot, T0)).toBeCloseTo(BASE * 0.5, -1);
+    // Watered only, at 65%.
+    expect(isReady(planted({ wateredAt: T0 }), T0 + BASE * 0.65 - 50)).toBe(false);
+    expect(isReady(planted({ wateredAt: T0 }), T0 + BASE * 0.65)).toBe(true);
     // Without care it takes the full time.
     expect(isReady(planted(), T0 + BASE - 50)).toBe(false);
     expect(isReady(planted(), T0 + BASE)).toBe(true);
@@ -52,7 +64,9 @@ describe('care makes crops grow faster (v1.8)', () => {
     const dry = planted();
     expect(plotRemainingMs(dry, half)).toBeCloseTo(BASE / 2, -1);
     const wet = planted({ wateredAt: half });
-    expect(plotRemainingMs(wet, half)).toBeCloseTo(BASE * 0.35, -1);
+    expect(plotRemainingMs(wet, half)).toBeCloseTo(BASE * 0.15, -1);
+    // Watered past 65% of its time, it is ready at once.
+    expect(isReady(planted({ wateredAt: T0 + BASE * 0.7 }), T0 + BASE * 0.7)).toBe(true);
     // Progress over time, with water and then compost added along the way, only ever rises.
     let last = 0;
     for (let t = T0; t <= T0 + BASE; t += BASE / 40) {
@@ -68,13 +82,14 @@ describe('care makes crops grow faster (v1.8)', () => {
     const wetAt = raining();
     const plot = planted({ plantedAt: wetAt });
     expect(isWatered(plot, wetAt)).toBe(true);
-    expect(growthSeconds(plot, wetAt)).toBeCloseTo(corn.growthDurationSec * 0.85);
+    expect(growthSeconds(plot, wetAt)).toBeCloseTo(corn.growthDurationSec * 0.65);
   });
 
   it('the growth stage follows the faster growth', () => {
-    const at = T0 + BASE * 0.6;
+    const at = T0 + BASE * 0.42;
     expect(plotStage(planted(), at)).toBe('growing');
     expect(plotStage(planted({ wateredAt: T0, fertilized: true }), at)).toBe('mature');
+    expect(plotStage(planted({ wateredAt: T0, fertilized: true }), T0 + BASE * 0.5)).toBe('ready');
     expect(plotStage({ id: 'p', state: { kind: 'tilled' } }, at)).toBeNull();
   });
 

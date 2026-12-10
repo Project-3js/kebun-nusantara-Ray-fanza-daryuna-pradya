@@ -2,6 +2,19 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.9.1] — 2026-12-10 — Watering makes crops grow much faster (branch `feature/v1.9.1-siram`, on top of v1.9.0; with it every update from v1.1 on goes into `main`)
+
+Asked by the owner after a comparison: "a crop takes 50–60 seconds, watered 30–40 seconds". The growing times stay as v1.8 set them (corn a minute); watering now matters much more. Approved: "watering stronger".
+
+### Changed
+- **Watering makes a crop grow 35% faster** (was 15%). Compost stays at 15%; with both, a crop grows in half its time. Corn: 60 seconds, 39 watered, 30 watered and composted; strawberry 6 minutes, 3.9 watered, 3 with both; durian 30, 19.5, 15. Rain and the paddies' water count as watering, as before, so rice in flooded paddies grows in 2.6 minutes rather than 3.4.
+- The plot card, the thirsty-crop suggestion and the Guide's "Water and compost" give the new numbers ("Water it to grow 35% faster, compost adds 15%").
+- Harvest XP, prices, yields and the levelling pace stay as they were; coins per hour of active play rise by about a quarter, as crops come round sooner (docs/BALANCE.md, now also listing the v1.9 workshop goods).
+- Save schema unchanged (11): a crop already growing simply finishes sooner if it was watered.
+
+### Tests
+- `careSpeedup` checks 35% for watering, 15% for compost, half the time with both, corn at 60/39/30 seconds and a crop watered past 65% of its time ready at once; the birds test's young paddy is a third grown (it was half, which a flooded paddy now passes as ripening); the guide and plot-card texts give 35% and 50%.
+
 ## [1.9.0] — 2026-12-09 — Phones first; a workshop and a villager's day in each region; the kali (branch `feature/v1.9-wilayah`, on top of v1.8.0; not yet deployed)
 
 After the v1.8 review ("would someone who skipped the tutorial understand the game?", "a river must start and end somewhere", "check the other regions for bugs"), the owner asked for every finding to be fixed, and said the game is for Android and iPhone only: new work is designed and checked for phones, the computer keeps working as before. Approved: "a workshop and a villager in each region", "east hill → embung" for the kali, "phones first, computer left as it is".

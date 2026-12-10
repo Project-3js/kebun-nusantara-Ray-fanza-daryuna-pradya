@@ -21,7 +21,7 @@ Oil palm is excluded from the game entirely.
 
 ### Casual rules (Built)
 - Crops never die or wilt, however long the player is away.
-- Watering and compost are optional bonuses: each adds 1 produce and, since v1.8, makes the crop grow 15% faster (both: 30%), for its whole growth. Neither stacks: one watering and one compost per crop. Rain and the paddies' water count as watering.
+- Watering and compost are optional bonuses: each adds 1 produce and makes the crop grow faster for its whole growth: watering 35% (v1.9.1; 15% in v1.8), compost 15%, both together half the time (corn: 60 s, 39 s watered, 30 s with both). Neither stacks: one watering and one compost per crop. Rain and the paddies' water count as watering.
 - The watering can holds 10 waterings (v1.2), shown on the Water tool as a number and a water line (red at 0). Each watering by hand uses one; rain and hired workers don't. An empty can refuses to water and says where the well is; the well by the farmhouse fills it to the brim (the bucket goes down and comes up full while the farmer holds out the can). A new farm, and every farm updated from v1.1 or earlier, starts with a full can.
 - Harvest quality: normal (no care), good (one kind of care), premium (both). Quality is announced at harvest and its reward is the extra produce. Items are not split into quality grades, which keeps storage simple; that can be revisited during Phase 5 balancing.
 - A full backpack blocks a harvest but the crop stays ready in the field. Nothing is ever deleted silently.
@@ -268,7 +268,7 @@ A harvest is cheapest in the middle of its own season (panen raya, “Panen raya
 | Plantation crops | Coffee, Tea, Cacao, Vanilla |
 | Indonesian spices | Ginger, Turmeric, Lemongrass, Pepper, Cloves, Nutmeg |
 
-Growth times range from 1 minute (corn) to 30 minutes (durian); since v1.8 short crops take about half their earlier time and long ones about a third (corn 1, chili 2, tomato 3, rice 4, pineapple 10, mango 15, durian 30 minutes), and watering and compost each take 15% off. Harvest XP is the growing minutes (2 to 40); prices did not change. Rare varieties: Honey Pineapple (Nanas madu), Gayo Coffee (Kopi Gayo), Red Ginger (Jahe merah).
+Growth times range from 1 minute (corn) to 30 minutes (durian); since v1.8 short crops take about half their earlier time and long ones about a third (corn 1, chili 2, tomato 3, rice 4, pineapple 10, mango 15, durian 30 minutes), and watering takes 35% off (v1.9.1), compost 15%. Harvest XP is the growing minutes (2 to 40); prices did not change. Rare varieties: Honey Pineapple (Nanas madu), Gayo Coffee (Kopi Gayo), Red Ginger (Jahe merah).
 
 ## World
 
