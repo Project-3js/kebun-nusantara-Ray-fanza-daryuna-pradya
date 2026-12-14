@@ -6,6 +6,7 @@ import { countAcross, planTake, type LedgerOp } from '../inventory/ledger';
 import type { GameState, Order } from '../game/state';
 import { applyToState, ledgerMessage, ledgerOf, type EconomyResult } from './ledgerState';
 import { shopCrops } from './market';
+import { t } from '../i18n/i18n';
 
 /**
  * Order board. Orders only ever ask for things the player can actually make right now:
@@ -71,12 +72,12 @@ export function orderProgress(state: GameState, order: Order): Array<{ itemId: s
 /** Delivers from the backpack first, then the barn, and pays the reward, all at once. */
 export function deliverOrder(state: GameState, orderId: string, now: number): EconomyResult {
   const order = state.orders.active.find((o) => o.id === orderId);
-  if (!order) return { ok: false, message: 'That order is no longer on the board.' };
+  if (!order) return { ok: false, message: t('That order is no longer on the board.') };
   const ledger = ledgerOf(state);
   const ops: LedgerOp[] = [];
   for (const it of order.items) {
     const take = planTake(ledger, it.itemId, it.quantity, ['backpack', 'warehouse']);
-    if (!take) return { ok: false, message: `You need ${it.quantity} ${getItem(it.itemId)?.name.toLowerCase() ?? it.itemId}.` };
+    if (!take) return { ok: false, message: t('You need {quantity} {name}.', { quantity: it.quantity, name: t(getItem(it.itemId)?.name ?? it.itemId).toLowerCase() }) };
     ops.push(...take);
   }
   const paid = applyToState(state, ops, order.reward);
@@ -86,15 +87,15 @@ export function deliverOrder(state: GameState, orderId: string, now: number): Ec
     orders: { ...paid.state.orders, active: paid.state.orders.active.filter((o) => o.id !== orderId), refillAt: [...paid.state.orders.refillAt, now + ORDERS.refillAfterDeliveryMs] },
     stats: { ...paid.state.stats, ordersDelivered: paid.state.stats.ordersDelivered + 1 },
   };
-  return { ok: true, state: next, message: `${order.requester} paid ${order.reward} coins. Terima kasih!` };
+  return { ok: true, state: next, message: t("{requester} paid {reward} coins. Terima kasih!", { requester: order.requester, reward: order.reward }) };
 }
 
 /** Sets an order aside. There is no penalty; a new one arrives a little later. */
 export function discardOrder(state: GameState, orderId: string, now: number): EconomyResult {
-  if (!state.orders.active.some((o) => o.id === orderId)) return { ok: false, message: 'That order is no longer on the board.' };
+  if (!state.orders.active.some((o) => o.id === orderId)) return { ok: false, message: t('That order is no longer on the board.') };
   return {
     ok: true,
     state: { ...state, orders: { ...state.orders, active: state.orders.active.filter((o) => o.id !== orderId), refillAt: [...state.orders.refillAt, now + ORDERS.refillAfterDiscardMs] } },
-    message: 'Order set aside. A new one will be posted soon.',
+    message: t('Order set aside. A new one will be posted soon.'),
   };
 }

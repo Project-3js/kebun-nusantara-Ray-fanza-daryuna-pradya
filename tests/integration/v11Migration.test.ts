@@ -1,6 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { beforeV14 } from './v14Changes';
 import { TREE_SPECIES } from '../../src/config/nature';
 import { chopTree, treeStatus } from '../../src/nature/trees';
 import { clearWeed, weedStatus } from '../../src/nature/weeds';
@@ -21,7 +22,8 @@ describe('v1.0 → v1.1', () => {
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
     const s = loaded.state;
     const old = V10.data as Record<string, unknown>;
-    for (const key of Object.keys(old)) expect((s as unknown as Record<string, unknown>)[key], key).toEqual(old[key]);
+    const kept = beforeV14(s, (old.plots as unknown[]).length);
+    for (const key of Object.keys(old)) expect(kept[key], key).toEqual(old[key]);
     expect(s.nature).toEqual({ trees: {}, weeds: {} });
     expect(s.plots[0]!.state.kind).toBe('planted');
     // Saving again writes the current schema.

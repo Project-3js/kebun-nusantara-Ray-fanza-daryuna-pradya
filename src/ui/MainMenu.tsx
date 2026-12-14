@@ -2,23 +2,42 @@ import { useState, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 import { useUi } from '../app/uiStore';
 import { APP_VERSION, GAME_TITLE } from '../config/gameConfig';
+import { LANGUAGES, LANGUAGE_NAMES } from '../i18n/i18n';
 import { Dialog } from './Dialog';
 import { SettingsPanel } from './SettingsPanel';
 import { promptInstall } from '../pwa/registerServiceWorker';
+import { useT } from './useT';
 
-function timeAgo(ts: number | null): string | null {
+function timeAgo(ts: number | null, t: ReturnType<typeof useT>): string | null {
   if (!ts) return null;
   const mins = Math.round((Date.now() - ts) / 60000);
-  if (mins < 1) return 'Saved just now';
-  if (mins < 60) return `Saved ${mins} minute${mins === 1 ? '' : 's'} ago`;
+  if (mins < 1) return t('Saved just now');
+  if (mins < 60) return mins === 1 ? t('Saved 1 minute ago') : t('Saved {n} minutes ago', { n: mins });
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `Saved ${hours} hour${hours === 1 ? '' : 's'} ago`;
+  if (hours < 24) return hours === 1 ? t('Saved 1 hour ago') : t('Saved {n} hours ago', { n: hours });
   const days = Math.round(hours / 24);
-  return `Saved ${days} day${days === 1 ? '' : 's'} ago`;
+  return days === 1 ? t('Saved 1 day ago') : t('Saved {n} days ago', { n: days });
+}
+
+/** The language switch on the title screen, so a new player can change it before starting. */
+function LanguageSwitch(): ReactElement {
+  const { store, commands } = useGame();
+  const t = useT();
+  const current = useUi(store, (s) => s.settings.language);
+  return (
+    <div className="segmented menu__language" role="radiogroup" aria-label={t('Language')}>
+      {LANGUAGES.map((l) => (
+        <button key={l} role="radio" lang={l} aria-checked={current === l} className={current === l ? 'is-on' : ''} onClick={() => void commands.updateSettings({ language: l })}>
+          {LANGUAGE_NAMES[l]}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function MainMenu(): ReactElement {
   const { store, commands } = useGame();
+  const t = useT();
   const hasSave = useUi(store, (s) => s.hasSave);
   const saveProblem = useUi(store, (s) => s.saveProblem);
   const lastSavedAt = useUi(store, (s) => s.lastSavedAt);
@@ -45,54 +64,55 @@ export function MainMenu(): ReactElement {
   return (
     <div className="menu">
       <div className="menu__scrim" aria-hidden="true" />
+      <LanguageSwitch />
       <main className="menu__content">
         <h1 className="menu__title">
           <span>{titleTop}</span>
           <span>{titleBottom}</span>
         </h1>
-        <p className="menu__tagline">A tropical plantation, one plot at a time. Till the lowland soil, plant corn, chili and tomatoes, and watch them grow, even while you’re away.</p>
-        <nav className="menu__buttons" aria-label="Main menu">
+        <p className="menu__tagline">{t('A tropical plantation, one plot at a time. Till the lowland soil, plant corn, chili and tomatoes, and watch them grow, even while you’re away.')}</p>
+        <nav className="menu__buttons" aria-label={t('Main menu')}>
           <button className={`btn ${hasSave ? 'btn--primary' : 'btn--secondary'}`} disabled={!hasSave || busy} onClick={() => void start(() => commands.continueGame())}>
-            Continue
+            {t('Continue')}
           </button>
           <button className={`btn ${hasSave ? 'btn--secondary' : 'btn--primary'}`} disabled={busy} onClick={onNewGame}>
-            New game
+            {t('New game')}
           </button>
           <div className="menu__row">
             <button className="btn btn--quiet" onClick={() => setDialog('settings')}>
-              Settings
+              {t('Settings')}
             </button>
             <button className="btn btn--quiet" onClick={() => setDialog('about')}>
-              About
+              {t('About')}
             </button>
           </div>
         </nav>
-        {hasSave && lastSavedAt ? <p className="menu__meta">{timeAgo(lastSavedAt)}</p> : null}
+        {hasSave && lastSavedAt ? <p className="menu__meta">{timeAgo(lastSavedAt, t)}</p> : null}
         {(pwa.offlineReady || pwa.canInstall) && (
           <div className="menu__pwa">
-            {pwa.offlineReady && <span className="menu__meta">Ready to play offline</span>}
+            {pwa.offlineReady && <span className="menu__meta">{t('Ready to play offline')}</span>}
             {pwa.canInstall && (
               <button className="btn btn--quiet btn--small" onClick={() => void promptInstall()}>
-                Install app
+                {t('Install app')}
               </button>
             )}
           </div>
         )}
         {saveProblem && (
           <p className="menu__warning" role="status">
-            {saveProblem}
+            {t(saveProblem)}
           </p>
         )}
       </main>
 
       {dialog === 'confirm' && (
         <Dialog
-          title="Start a new farm?"
+          title={t('Start a new farm?')}
           onClose={() => setDialog('none')}
           actions={
             <>
               <button className="btn btn--secondary" onClick={() => setDialog('none')}>
-                Keep my farm
+                {t('Keep my farm')}
               </button>
               <button
                 className="btn btn--danger"
@@ -101,26 +121,24 @@ export function MainMenu(): ReactElement {
                   void start(() => commands.newGame());
                 }}
               >
-                Start new farm
+                {t('Start new farm')}
               </button>
             </>
           }
         >
-          <p>Your current farm will be replaced. This can’t be undone.</p>
+          <p>{t('Your current farm will be replaced. This can’t be undone.')}</p>
         </Dialog>
       )}
       {dialog === 'settings' && (
-        <Dialog title="Settings" onClose={() => setDialog('none')}>
+        <Dialog title={t('Settings')} onClose={() => setDialog('none')}>
           <SettingsPanel allowImport />
         </Dialog>
       )}
       {dialog === 'about' && (
-        <Dialog title={`About ${GAME_TITLE}`} onClose={() => setDialog('none')}>
-          <p>
-            A cozy 3D farming game set in an Indonesian tropical plantation. This early build covers the first farming loop: tilling, planting, watering, composting and harvesting in the Tropical Lowland.
-          </p>
-          <p>Highland coffee and tea, the spice garden, the fruit orchard, markets and workers are planned for later updates.</p>
-          <p className="hint">Version {APP_VERSION}. All 3D models and sounds are generated in code for this game. Typeface: Plus Jakarta Sans by Tokotype, SIL Open Font License.</p>
+        <Dialog title={t('About {title}', { title: GAME_TITLE })} onClose={() => setDialog('none')}>
+          <p>{t('A cozy 3D farming game set in an Indonesian tropical plantation. Grow crops in four regions, from the lowland fields to highland coffee and tea, the spice garden and the fruit orchard.')}</p>
+          <p>{t('Sell at the market, fill village orders, make sambal and flour, keep hens and goats, hire helpers, chop wood, and rest in the farmhouse at night. Your farm keeps growing while the game is closed.')}</p>
+          <p className="hint">{t('Version {version}. All 3D models and sounds are generated in code for this game. Typeface: Plus Jakarta Sans by Tokotype, SIL Open Font License.', { version: APP_VERSION })}</p>
         </Dialog>
       )}
     </div>

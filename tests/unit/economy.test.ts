@@ -61,7 +61,7 @@ describe('catalog for the economy', () => {
 describe('market', () => {
   it('sells from the backpack first, then the barn, and pays in the same step', () => {
     const s = state({ backpack: bag({ corn: 3 }), warehouse: { level: 1, storage: bag({ corn: 4 }, 16) } });
-    const next = ok(sellItem(s, 'corn', 5));
+    const next = ok(sellItem(s, 'corn', 5, T0));
     expect(countItem(next.backpack, 'corn')).toBe(0);
     expect(countItem(next.warehouse.storage, 'corn')).toBe(2);
     expect(next.coins).toBe(STARTING_COINS + 5 * getItem('corn')!.sellPrice);
@@ -70,20 +70,20 @@ describe('market', () => {
 
   it('refuses to sell more than the player has, or unsellable items, changing nothing', () => {
     const s = state({ backpack: bag({ corn: 3, 'seed-corn': 4 }) });
-    expect(sellItem(s, 'corn', 4).ok).toBe(false);
-    expect(sellItem(s, 'seed-corn', 1).ok).toBe(false);
-    expect(sellItem(s, 'corn', 0).ok).toBe(false);
-    expect(sellItem(s, 'corn', -2).ok).toBe(false);
+    expect(sellItem(s, 'corn', 4, T0).ok).toBe(false);
+    expect(sellItem(s, 'seed-corn', 1, T0).ok).toBe(false);
+    expect(sellItem(s, 'corn', 0, T0).ok).toBe(false);
+    expect(sellItem(s, 'corn', -2, T0).ok).toBe(false);
     expect(s.coins).toBe(STARTING_COINS);
   });
 
   it('lists only items that sell', () => {
     const s = state({ backpack: bag({ corn: 3, 'seed-corn': 4 }) });
-    expect(sellableItems(s).map((v) => v.itemId)).toEqual(['corn']);
+    expect(sellableItems(s, T0).map((v) => v.itemId)).toEqual(['corn']);
   });
 
   it('sells seeds for crops the player can grow at their level, plus compost', () => {
-    expect(shopItems(createNewGameState(T0)).map((v) => v.itemId).sort()).toEqual(['fertilizer', 'seed-chili', 'seed-corn', 'seed-tomato']);
+    expect(shopItems(createNewGameState(T0)).map((v) => v.itemId).sort()).toEqual(['fertilizer', 'seed-chili', 'seed-corn', 'seed-rice', 'seed-tomato']);
   });
 
   it('buys into the backpack, falls back to the barn, and never overdraws', () => {
@@ -149,8 +149,9 @@ describe('order board', () => {
 
   it('only asks for items the player can obtain right now', () => {
     const base = createNewGameState(T0);
-    const growable = new Set(['corn', 'chili', 'tomato']);
-    expect(new Set(orderableItems(base))).toEqual(new Set(['corn', 'chili', 'tomato', 'corn-flour', 'chili-powder']));
+    const growable = new Set(['corn', 'chili', 'tomato', 'rice']);
+    // v1.4: rice from the paddies, and beras from the mill.
+    expect(new Set(orderableItems(base))).toEqual(new Set(['corn', 'chili', 'tomato', 'rice', 'corn-flour', 'chili-powder', 'rice-grain']));
     const withKitchen = { ...base, buildings: base.buildings.map((b) => ({ ...b, owned: true })) };
     const pool = orderableItems(withKitchen);
     for (let seq = 1; seq <= 300; seq++) {

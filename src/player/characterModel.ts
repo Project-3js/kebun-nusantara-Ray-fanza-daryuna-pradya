@@ -18,7 +18,13 @@ const STRAW = '#ddb86b';
 const STRAW_DARK = '#b08a45';
 const DARK = '#3a2a1c';
 
-export type ToolVisual = 'none' | 'hoe' | 'can' | 'seeds' | 'fertilizer' | 'axe' | 'sickle';
+export type ToolVisual = 'none' | 'hoe' | 'can' | 'seeds' | 'fertilizer' | 'axe' | 'sickle' | 'broom' | 'ladle' | 'basket';
+
+/**
+ * Things villagers carry besides a tool in the right hand (v1.6): a sack on the shoulder, a
+ * banana leaf held over the head against the rain, a bowl of rice in the left hand.
+ */
+export type CarryVisual = 'none' | 'sack' | 'leaf' | 'bowl';
 
 export interface CharacterRig {
   root: THREE.Group;
@@ -31,8 +37,12 @@ export interface CharacterRig {
   legR: THREE.Group;
   toolSocket: THREE.Group;
   tools: Record<Exclude<ToolVisual, 'none'>, THREE.Mesh>;
+  /** Things carried (v1.6), each hidden until used. */
+  carries: Record<Exclude<CarryVisual, 'none'>, THREE.Mesh>;
   /** Takes the hat off (for lying in bed) or puts it back on. */
   setHatVisible(visible: boolean): void;
+  /** The kind of hat (a caping comes off to eat; a kerudung or peci stays on). */
+  hat: NpcLook['hat'];
 }
 
 function limb(cache: AssetCache, key: string, build: () => THREE.BufferGeometry, x: number, y: number): THREE.Group {
@@ -163,13 +173,61 @@ export function buildCharacter(cache: AssetCache, look: NpcLook = FARMER_LOOK, k
       paint(new THREE.CylinderGeometry(0.025, 0.028, 0.32, 6), '#8a5a34', { position: [0, -0.02, 0.06], rotation: [Math.PI / 2, 0, 0] }),
       paint(new THREE.TorusGeometry(0.14, 0.014, 3, 12, Math.PI * 1.1), '#c9d2d8', { position: [0, 0.02, 0.32], rotation: [0, Math.PI / 2, 0] }),
     ])),
+    // v1.6: a sapu lidi (a broom of palm-leaf ribs), a cooking ladle and a woven basket.
+    broom: toolMesh('tool:broom', () => mergeParts([
+      paint(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 5), '#b08a45', { position: [0, -0.05, 0.12], rotation: [Math.PI / 2 + 0.9, 0, 0] }),
+      paint(new THREE.ConeGeometry(0.16, 0.7, 7, 1, true), '#d8c07a', { position: [0, -0.42, 0.48], rotation: [Math.PI / 2 + 0.9 + Math.PI, 0, 0] }),
+      paint(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 6), '#8a5a34', { position: [0, -0.2, 0.26], rotation: [Math.PI / 2 + 0.9, 0, 0] }),
+    ])),
+    ladle: toolMesh('tool:ladle', () => mergeParts([
+      paint(new THREE.CylinderGeometry(0.015, 0.015, 0.36, 5), '#8a5a34', { position: [0, -0.04, 0.16], rotation: [Math.PI / 2 + 0.5, 0, 0] }),
+      paint(new THREE.BoxGeometry(0.09, 0.015, 0.09), '#9aa3a8', { position: [0, -0.15, 0.32], rotation: [0.5, 0, 0] }),
+    ])),
+    basket: toolMesh('tool:basket', () => mergeParts([
+      paint(new THREE.CylinderGeometry(0.17, 0.13, 0.18, 9, 1, true), '#c9a35a', { position: [0, -0.2, 0.04] }),
+      paint(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 9), '#a8864f', { position: [0, -0.29, 0.04] }),
+      paint(new THREE.TorusGeometry(0.16, 0.012, 3, 10, Math.PI), '#a8864f', { position: [0, -0.1, 0.04], rotation: [0, Math.PI / 2, 0] }),
+      paint(new THREE.IcosahedronGeometry(0.06, 0), '#d2361f', { position: [0.05, -0.12, 0.06] }),
+      paint(new THREE.IcosahedronGeometry(0.06, 0), '#f2c230', { position: [-0.05, -0.12, 0.0] }),
+      paint(new THREE.IcosahedronGeometry(0.055, 0), '#6aa83e', { position: [0, -0.1, 0.1] }),
+    ])),
+  };
+
+  // The left hand holds a bowl; the shoulder takes a sack; a banana leaf goes over the head.
+  const leftSocket = new THREE.Group();
+  leftSocket.position.set(0, -0.58, 0.02);
+  armL.add(leftSocket);
+  const carryMesh = (key: string, parent: THREE.Object3D, build: () => THREE.BufferGeometry): THREE.Mesh => {
+    const m = new THREE.Mesh(cache.geometry(key, build), mat);
+    m.castShadow = true;
+    m.visible = false;
+    parent.add(m);
+    return m;
+  };
+  const carries = {
+    bowl: carryMesh('carry:bowl', leftSocket, () => mergeParts([
+      paint(new THREE.CylinderGeometry(0.11, 0.06, 0.07, 9), '#f6f2e8', { position: [0, -0.02, 0.1] }),
+      paint(new THREE.SphereGeometry(0.09, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), '#fbfaf4', { position: [0, 0.01, 0.1], scale: [1, 0.6, 1] }),
+      paint(new THREE.BoxGeometry(0.05, 0.03, 0.04), '#c9822f', { position: [0.04, 0.05, 0.12] }),
+    ])),
+    sack: carryMesh('carry:sack', body, () => mergeParts([
+      paint(new THREE.IcosahedronGeometry(0.2, 1), '#f1ece0', { position: [0.25, 1.48, -0.02], scale: [0.8, 0.68, 1.6] }),
+      paint(new THREE.CylinderGeometry(0.04, 0.06, 0.08, 6), '#d9cfb6', { position: [0.25, 1.48, 0.32], rotation: [Math.PI / 2, 0, 0] }),
+      paint(new THREE.BoxGeometry(0.02, 0.1, 0.2), '#b8ab8c', { position: [0.25, 1.62, -0.05] }),
+    ])),
+    leaf: carryMesh('carry:leaf', head, () => mergeParts([
+      // A broad leaf over the head (above a peci or a kerudung), held up by its stem.
+      paint(new THREE.SphereGeometry(0.5, 10, 4, 0, Math.PI * 2, 0, 0.55), '#4f9a35', { position: [-0.06, 0.38, 0.02], scale: [1.2, 0.55, 0.78] }),
+      paint(new THREE.BoxGeometry(0.03, 0.03, 1.12), '#7fb24a', { position: [-0.06, 0.63, 0.02] }),
+      paint(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 5), '#6a8f3a', { position: [-0.22, 0.47, 0.1], rotation: [0, 0, 0.5] }),
+    ])),
   };
 
   const setHatVisible = (visible: boolean): void => {
     headMesh.geometry = visible ? hatted : cache.geometry(`char:${key}:head:bare`, () => headParts(false));
   };
 
-  return { root, body, torso, head, armL, armR, legL, legR, toolSocket, tools, setHatVisible };
+  return { root, body, torso, head, armL, armR, legL, legR, toolSocket, tools, carries, setHatVisible, hat: look.hat };
 }
 
 /** The farmer's woven caping on its own, resting on its brim (for a hat set down). */

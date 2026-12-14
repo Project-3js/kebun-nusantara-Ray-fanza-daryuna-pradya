@@ -5,21 +5,22 @@ import { playerLevel } from '../progression/progression';
 import { summarize } from '../inventory/inventory';
 import type { GameState } from '../game/state';
 import { applyToState, ledgerMessage, ledgerOf, type EconomyResult } from './ledgerState';
+import { t } from '../i18n/i18n';
+import { dayPrice, marketPrice, type DayPrice } from './prices';
 
 /** Direct selling and the seed shop at the market stall. */
 
-export interface SellableView {
-  itemId: string;
-  price: number;
+export interface SellableView extends DayPrice {
   inBackpack: number;
   inWarehouse: number;
 }
 
-export function sellableItems(state: GameState): SellableView[] {
+/** Everything the player could sell, at today's prices (v1.4). */
+export function sellableItems(state: GameState, now: number): SellableView[] {
   const ids = new Set([...summarize(state.backpack), ...summarize(state.warehouse.storage)].map((s) => s.itemId));
   const ledger = ledgerOf(state);
   return [...ids]
-    .map((itemId) => ({ itemId, price: getItem(itemId)?.sellPrice ?? 0, inBackpack: countAcross(ledger, itemId, ['backpack']), inWarehouse: countAcross(ledger, itemId, ['warehouse']) }))
+    .map((itemId) => ({ ...dayPrice(itemId, now), inBackpack: countAcross(ledger, itemId, ['backpack']), inWarehouse: countAcross(ledger, itemId, ['warehouse']) }))
     .filter((v) => v.price > 0);
 }
 
@@ -35,31 +36,34 @@ export function shopItems(state: GameState): Array<{ itemId: string; price: numb
   return [...seeds, FERTILIZER_ITEM_ID].map((itemId) => ({ itemId, price: getItem(itemId)?.buyPrice ?? 0 })).filter((v) => v.price > 0);
 }
 
-/** Sells from the backpack first, then the barn, and adds coins in the same transaction. */
-export function sellItem(state: GameState, itemId: string, quantity: number, from: readonly StorageId[] = ['backpack', 'warehouse']): EconomyResult {
+/**
+ * Sells from the backpack first, then the barn, at the price of the day of `now`, and adds
+ * coins in the same transaction.
+ */
+export function sellItem(state: GameState, itemId: string, quantity: number, now: number, from: readonly StorageId[] = ['backpack', 'warehouse']): EconomyResult {
   const item = getItem(itemId);
-  if (!item || item.sellPrice <= 0) return { ok: false, message: 'The market doesn’t buy that.' };
-  if (!Number.isInteger(quantity) || quantity <= 0) return { ok: false, message: 'That amount isn’t valid.' };
+  if (!item || item.sellPrice <= 0) return { ok: false, message: t('The market doesn’t buy that.') };
+  if (!Number.isInteger(quantity) || quantity <= 0) return { ok: false, message: t('That amount isn’t valid.') };
   const ops = planTake(ledgerOf(state), itemId, quantity, from);
-  if (!ops) return { ok: false, message: `You don’t have ${quantity} ${item.name.toLowerCase()}.` };
-  const earned = item.sellPrice * quantity;
+  if (!ops) return { ok: false, message: t("You don’t have {quantity} {name}.", { quantity, name: t(item.name).toLowerCase() }) };
+  const earned = marketPrice(itemId, now) * quantity;
   const r = applyToState(state, ops, earned);
   if (!r.ok) return { ok: false, message: ledgerMessage(r.result.error, r.result.storage, r.result.itemId) };
-  return { ok: true, state: { ...r.state, stats: { ...r.state.stats, sold: r.state.stats.sold + quantity } }, message: `Sold ${quantity} ${item.name.toLowerCase()} for ${earned} coins.` };
+  return { ok: true, state: { ...r.state, stats: { ...r.state.stats, sold: r.state.stats.sold + quantity } }, message: t("Sold {quantity} {name} for {earned} coins.", { quantity, name: t(item.name).toLowerCase(), earned }) };
 }
 
 /** Buys into the backpack, or into the barn if the backpack has no room. */
 export function buyItem(state: GameState, itemId: string, quantity: number): EconomyResult {
   const offer = shopItems(state).find((s) => s.itemId === itemId);
   const item = getItem(itemId);
-  if (!offer || !item) return { ok: false, message: 'The shop doesn’t sell that.' };
-  if (!Number.isInteger(quantity) || quantity <= 0) return { ok: false, message: 'That amount isn’t valid.' };
+  if (!offer || !item) return { ok: false, message: t('The shop doesn’t sell that.') };
+  if (!Number.isInteger(quantity) || quantity <= 0) return { ok: false, message: t('That amount isn’t valid.') };
   const cost = offer.price * quantity;
-  if (state.coins < cost) return { ok: false, message: `That costs ${cost} coins.` };
+  if (state.coins < cost) return { ok: false, message: t("That costs {cost} coins.", { cost }) };
   for (const destination of ['backpack', 'warehouse'] as const) {
     const r = applyToState(state, [{ storage: destination, itemId, delta: quantity }], -cost);
-    if (r.ok) return { ok: true, state: r.state, message: `Bought ${quantity} ${item.name.toLowerCase()}${destination === 'warehouse' ? ' (sent to the barn)' : ''}.` };
+    if (r.ok) return { ok: true, state: r.state, message: destination === 'warehouse' ? t('Bought {quantity} {name} (sent to the barn).', { quantity, name: t(item.name).toLowerCase() }) : t('Bought {quantity} {name}.', { quantity, name: t(item.name).toLowerCase() }) };
     if (r.result.error !== 'no-space') return { ok: false, message: ledgerMessage(r.result.error, r.result.storage, r.result.itemId) };
   }
-  return { ok: false, message: 'There’s no room in your backpack or the barn.' };
+  return { ok: false, message: t('There’s no room in your backpack or the barn.') };
 }

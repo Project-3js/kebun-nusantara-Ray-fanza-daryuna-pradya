@@ -115,9 +115,20 @@ describe('SaveManager (IndexedDB)', () => {
 
   it('stores settings and sanitizes bad values', async () => {
     const m = manager();
-    expect(await m.loadSettings()).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 1, invertCameraY: false, masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false });
-    const custom = { graphicsQuality: 'low' as const, cameraSensitivity: 1.4, invertCameraY: true, masterVolume: 0.3, ambienceVolume: 0.5, muted: true, showStats: true };
+    expect(await m.loadSettings()).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 1, invertCameraY: false, masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false, language: 'id', placeLabels: true, hints: true, hintsSeen: [] });
+    const custom = { graphicsQuality: 'low' as const, cameraSensitivity: 1.4, invertCameraY: true, masterVolume: 0.3, ambienceVolume: 0.5, muted: true, showStats: true, language: 'en' as const, placeLabels: false, hints: false, hintsSeen: ['place:barn', 'thing:tree'] };
     await m.saveSettings(custom);
     expect(await m.loadSettings()).toEqual(custom);
+  });
+
+  it('settings saved before v1.8 keep everything and get labels and tips on (no save schema change)', async () => {
+    const m = manager();
+    const before = { graphicsQuality: 'low', cameraSensitivity: 1.2, invertCameraY: true, masterVolume: 0.4, ambienceVolume: 0.6, muted: false, showStats: false, language: 'en' };
+    await m.saveSettings(before as never);
+    expect(await m.loadSettings()).toEqual({ ...before, placeLabels: true, hints: true, hintsSeen: [] });
+    // Bad tip records are cleaned up, not trusted.
+    await m.saveSettings({ ...before, placeLabels: 'yes', hints: 0, hintsSeen: ['place:barn', 'place:barn', 7, '', 'x'.repeat(80)] } as never);
+    expect(await m.loadSettings()).toMatchObject({ placeLabels: true, hints: true, hintsSeen: ['place:barn'] });
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(10);
   });
 });

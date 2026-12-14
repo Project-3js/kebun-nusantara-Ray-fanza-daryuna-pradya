@@ -89,16 +89,16 @@ describe('sleeping advances every system through the shared simulation step', ()
 
   it('crops grow and are ready on waking', () => {
     // A farm without workers, so nothing but time touches the plots. A night (22:00 to
-    // 06:00) is 8 game hours, which is 8 real minutes: corn (90 s) is ready on waking,
-    // cassava (15 min) is not yet.
+    // 06:00) is 8 game hours, which is 8 real minutes: corn (1 min) is ready on waking,
+    // pineapple (10 min since v1.8) is not yet.
     const plant = (cropId: string) => ({ ...createNewGameState(now), plots: createNewGameState(now).plots.map((p, i) => (i < 2 ? { id: p.id, state: { kind: 'planted' as const, cropId, plantedAt: now, wateredAt: null, fertilized: false } } : p)) });
     const corn = plant('corn');
     expect(corn.plots.slice(0, 2).every((p) => !isReady(p, now))).toBe(true);
     const slept = advanceSimulation(corn, wakeAt).state;
     expect(slept.plots.slice(0, 2).every((p) => isReady(p, wakeAt))).toBe(true);
-    const cassava = advanceSimulation(plant('cassava'), wakeAt).state;
-    expect(cassava.plots[0]!.state.kind === 'planted' && !isReady(cassava.plots[0]!, wakeAt)).toBe(true);
-    expect(isReady(cassava.plots[0]!, now + getCrop('cassava')!.growthDurationSec * 1000)).toBe(true);
+    const pineapple = advanceSimulation(plant('pineapple'), wakeAt).state;
+    expect(pineapple.plots[0]!.state.kind === 'planted' && !isReady(pineapple.plots[0]!, wakeAt)).toBe(true);
+    expect(isReady(pineapple.plots[0]!, now + getCrop('pineapple')!.growthDurationSec * 1000)).toBe(true);
   });
 
   it('production queues finish', () => {
@@ -163,10 +163,10 @@ describe('rain while sleeping waters crops', () => {
     }
     expect(night, 'a rainy night exists within 400 game days').not.toBeNull();
     const plantedAt = night!;
-    // Sweet potato takes 10 minutes: it finishes a little after waking.
-    const plot = { id: 'plot-0-0', state: { kind: 'planted' as const, cropId: 'sweet-potato', plantedAt, wateredAt: null, fertilized: false } };
+    // Pineapple takes 10 minutes (v1.8): it finishes a little after waking.
+    const plot = { id: 'plot-0-0', state: { kind: 'planted' as const, cropId: 'pineapple', plantedAt, wateredAt: null, fertilized: false } };
     const wake = plantedAt + msUntilWake(plantedAt);
-    const ready = plantedAt + getCrop('sweet-potato')!.growthDurationSec * 1000;
+    const ready = plantedAt + getCrop('pineapple')!.growthDurationSec * 1000;
     expect(ready).toBeGreaterThan(wake);
     expect(isWatered(plot, plantedAt)).toBe(false);
     expect(isWatered(plot, wake)).toBe(true);

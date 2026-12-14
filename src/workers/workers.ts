@@ -5,12 +5,14 @@ import { workerSlots } from '../config/progression';
 import { getRecipe } from '../config/production';
 import { MAX_CATCH_UP_ROUNDS, WORKER_KINDS, WORKER_LEVELS, WORKER_NAMES, KEEP_OPTIONS, type WorkerKind } from '../config/workers';
 import { harvestPlot, isReady, plantPlot, waterPlot } from '../farming/farming';
+import { keepsDucks } from '../livestock/animals';
 import { countItem, summarize } from '../inventory/inventory';
 import { applyToState, type EconomyResult } from '../economy/ledgerState';
 import { sellItem } from '../economy/market';
 import { advanceAll, collectProducts, getBuildingState, levelOf, queueRecipe } from '../economy/production';
 import type { GameState, WorkerState } from '../game/state';
 import { playerLevel } from '../progression/progression';
+import { t } from '../i18n/i18n';
 
 /**
  * Semi-automatic workers. Each worker does a round of work every interval, only on its
@@ -46,12 +48,12 @@ function replaceWorker(state: GameState, worker: WorkerState): GameState {
 
 export function hireWorker(state: GameState, kind: WorkerKind, now: number): EconomyResult {
   const def = WORKER_KINDS.find((k) => k.kind === kind);
-  if (!def) return { ok: false, message: 'Unknown kind of worker.' };
+  if (!def) return { ok: false, message: t('Unknown kind of worker.') };
   const max = maxWorkers(state);
-  if (max === 0) return { ok: false, message: 'Hiring opens at level 3.' };
-  if (state.workers.list.length >= max) return { ok: false, message: 'All worker places are taken. Higher levels add more.' };
+  if (max === 0) return { ok: false, message: t('Hiring opens at level 3.') };
+  if (state.workers.list.length >= max) return { ok: false, message: t('All worker places are taken. Higher levels add more.') };
   const paid = applyToState(state, [], -def.hireCost);
-  if (!paid.ok) return { ok: false, message: `Hiring costs ${def.hireCost} coins.` };
+  if (!paid.ok) return { ok: false, message: t("Hiring costs {hireCost} coins.", { hireCost: def.hireCost }) };
   const seq = state.workers.seq + 1;
   const worker: WorkerState = {
     id: `worker-${seq}`,
@@ -65,7 +67,7 @@ export function hireWorker(state: GameState, kind: WorkerKind, now: number): Eco
     lastRoundAt: now,
     rounds: 0,
   };
-  return { ok: true, state: { ...paid.state, workers: { list: [...paid.state.workers.list, worker], seq } }, message: `${worker.name} joined your farm as a ${def.title.toLowerCase()}.` };
+  return { ok: true, state: { ...paid.state, workers: { list: [...paid.state.workers.list, worker], seq } }, message: t("{name} joined your farm as a {title}.", { name: t(worker.name), title: t(def.title).toLowerCase() }) };
 }
 
 export function validAssignments(state: GameState, kind: WorkerKind): string[] {
@@ -76,32 +78,32 @@ export function validAssignments(state: GameState, kind: WorkerKind): string[] {
 
 export function assignWorker(state: GameState, workerId: string, assignment: string | null, now: number): EconomyResult {
   const w = state.workers.list.find((x) => x.id === workerId);
-  if (!w) return { ok: false, message: 'Unknown worker.' };
-  if (assignment !== null && !validAssignments(state, w.kind).includes(assignment)) return { ok: false, message: 'They can’t work there.' };
+  if (!w) return { ok: false, message: t('Unknown worker.') };
+  if (assignment !== null && !validAssignments(state, w.kind).includes(assignment)) return { ok: false, message: t('They can’t work there.') };
   // Rounds count from the moment of assignment; idle time never builds up a backlog.
   const next: WorkerState = { ...w, assignment, lastRoundAt: now, recipeId: w.kind === 'production' && assignment !== w.assignment ? null : w.recipeId };
-  return { ok: true, state: replaceWorker(state, next), message: assignment === null ? `${w.name} is taking a break.` : `${w.name} has a new job.` };
+  return { ok: true, state: replaceWorker(state, next), message: assignment === null ? t('{name} is taking a break.', { name: w.name }) : t('{name} has a new job.', { name: w.name }) };
 }
 
 export function setWorkerOptions(state: GameState, workerId: string, patch: { replant?: boolean; recipeId?: string | null; keep?: number }): EconomyResult {
   const w = state.workers.list.find((x) => x.id === workerId);
-  if (!w) return { ok: false, message: 'Unknown worker.' };
+  if (!w) return { ok: false, message: t('Unknown worker.') };
   if (patch.recipeId !== undefined && patch.recipeId !== null) {
     const recipe = getRecipe(patch.recipeId);
-    if (!recipe || recipe.buildingId !== w.assignment) return { ok: false, message: 'That recipe isn’t made there.' };
+    if (!recipe || recipe.buildingId !== w.assignment) return { ok: false, message: t('That recipe isn’t made there.') };
   }
-  if (patch.keep !== undefined && !KEEP_OPTIONS.includes(patch.keep)) return { ok: false, message: 'Choose one of the keep amounts.' };
-  return { ok: true, state: replaceWorker(state, { ...w, ...patch }), message: 'Instructions updated.' };
+  if (patch.keep !== undefined && !KEEP_OPTIONS.includes(patch.keep)) return { ok: false, message: t('Choose one of the keep amounts.') };
+  return { ok: true, state: replaceWorker(state, { ...w, ...patch }), message: t('Instructions updated.') };
 }
 
 export function upgradeWorker(state: GameState, workerId: string): EconomyResult {
   const w = state.workers.list.find((x) => x.id === workerId);
-  if (!w) return { ok: false, message: 'Unknown worker.' };
+  if (!w) return { ok: false, message: t('Unknown worker.') };
   const cost = workerLevel(w).upgradeCost;
-  if (cost === null || w.level >= WORKER_LEVELS.length) return { ok: false, message: `${w.name} is already a master.` };
+  if (cost === null || w.level >= WORKER_LEVELS.length) return { ok: false, message: t("{name} is already a master.", { name: t(w.name) }) };
   const paid = applyToState(state, [], -cost);
-  if (!paid.ok) return { ok: false, message: `Training costs ${cost} coins.` };
-  return { ok: true, state: replaceWorker(paid.state, { ...w, level: w.level + 1 }), message: `${w.name} is now level ${w.level + 1}.` };
+  if (!paid.ok) return { ok: false, message: t("Training costs {cost} coins.", { cost }) };
+  return { ok: true, state: replaceWorker(paid.state, { ...w, level: w.level + 1 }), message: t("{name} is now level {level}.", { name: t(w.name), level: w.level + 1 }) };
 }
 
 // ---------------------------------------------------------------- work rounds
@@ -114,7 +116,7 @@ function fieldRound(state: GameState, w: WorkerState, t: number, report: WorkRep
     if (budget <= 0) break;
     if (!isReady(plot, t) || plot.state.kind !== 'planted') continue;
     const cropId = plot.state.cropId;
-    const harvested = harvestPlot(plot, s.warehouse.storage, t);
+    const harvested = harvestPlot(plot, s.warehouse.storage, t, { ducks: keepsDucks(s) });
     if (!harvested.ok) return s; // barn full: pause until there is room
     let nextPlot = harvested.plot;
     let barn = harvested.backpack;
@@ -169,7 +171,6 @@ function productionRound(state: GameState, w: WorkerState, t: number, report: Wo
 }
 
 function warehouseRound(state: GameState, w: WorkerState, t: number, report: WorkReport): GameState {
-  void t;
   let s = state;
   let budget = workerLevel(w).capacity * 10;
   for (const stack of summarize(s.warehouse.storage)) {
@@ -180,7 +181,8 @@ function warehouseRound(state: GameState, w: WorkerState, t: number, report: Wor
     if (surplus <= 0) continue;
     const qty = Math.min(surplus, budget);
     const before = s.coins;
-    const sold = sellItem(s, stack.itemId, qty, ['warehouse']);
+    // At the price of the day the round falls on, also during an offline catch-up.
+    const sold = sellItem(s, stack.itemId, qty, t, ['warehouse']);
     if (!sold.ok) continue;
     s = sold.state;
     report.sold += qty;
@@ -227,27 +229,27 @@ export function runWorkers(state: GameState, now: number): { state: GameState; r
 
 /** A short status line for the worker hut panel. */
 export function workerStatus(state: GameState, w: WorkerState, now: number): string {
-  if (!w.assignment) return 'Waiting for a job';
+  if (!w.assignment) return t('Waiting for a job');
   const barnFree = state.warehouse.storage.capacity - state.warehouse.storage.stacks.length;
   if (w.kind === 'field') {
     const plots = state.plots.filter((p) => slotFor(p.id)?.region === w.assignment);
     const ready = plots.filter((p) => isReady(p, now)).length;
     const thirsty = plots.filter((p) => p.state.kind === 'planted' && p.state.wateredAt === null && !isReady(p, now)).length;
     const planted = plots.filter((p) => p.state.kind === 'planted').length;
-    if (ready > 0 && barnFree === 0) return 'Paused: the barn is full';
-    if (planted === 0) return 'Nothing planted in this region yet';
-    return ready || thirsty ? `${ready} to harvest, ${thirsty} to water` : 'Tending the crops';
+    if (ready > 0 && barnFree === 0) return t('Paused: the barn is full');
+    if (planted === 0) return t('Nothing planted in this region yet');
+    return ready || thirsty ? t('{ready} to harvest, {thirsty} to water', { ready, thirsty }) : t('Tending the crops');
   }
   if (w.kind === 'production') {
     const b = getBuildingState(state, w.assignment);
-    if (!b) return 'Building not found';
-    if (b.storage.stacks.length > 0 && barnFree === 0) return 'Paused: the barn is full';
-    if (!w.recipeId) return 'Collecting only (choose a recipe to keep making)';
+    if (!b) return t('Building not found');
+    if (b.storage.stacks.length > 0 && barnFree === 0) return t('Paused: the barn is full');
+    if (!w.recipeId) return t('Collecting only (choose a recipe to keep making)');
     const recipe = getRecipe(w.recipeId)!;
     const missing = recipe.inputs.find((i) => countItem(state.warehouse.storage, i.itemId) < i.quantity);
-    if (missing && b.queue.length === 0) return `Waiting for ${getCrop(missing.itemId)?.displayName.toLowerCase() ?? getItem(missing.itemId)?.name.toLowerCase()} in the barn`;
-    return `Making ${getItem(recipe.output.itemId)?.name.toLowerCase()}`;
+    if (missing && b.queue.length === 0) return t('Waiting for {item} in the barn', { item: t(getCrop(missing.itemId)?.displayName ?? getItem(missing.itemId)?.name ?? missing.itemId).toLowerCase() });
+    return t('Making {item}', { item: t(getItem(recipe.output.itemId)?.name ?? recipe.output.itemId).toLowerCase() });
   }
   const surplus = summarize(state.warehouse.storage).some((x) => ['produce', 'product'].includes(getItem(x.itemId)?.kind ?? '') && x.quantity > w.keep);
-  return surplus ? `Selling anything above ${w.keep}` : `Nothing above ${w.keep} to sell`;
+  return surplus ? t('Selling anything above {n}', { n: w.keep }) : t('Nothing above {n} to sell', { n: w.keep });
 }

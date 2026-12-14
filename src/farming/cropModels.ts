@@ -154,6 +154,31 @@ function tree(parts: Parts, crop: CropDefinition, scale: number, withProduce: bo
   }
 }
 
+/**
+ * One hill of rice (v1.4): thin upright blades, taller as it grows; when ripe the blades turn
+ * straw-gold and heavy panicles droop from the top.
+ */
+function riceClump(parts: Parts, crop: CropDefinition, stage: GrowthStage, rng: () => number): void {
+  const scale = stage === 'seed' ? 0.22 : stage === 'sprout' ? 0.38 : stage === 'growing' ? 0.6 : stage === 'mature' ? 0.85 : 1;
+  const ripe = stage === 'ready';
+  const blades = stage === 'seed' ? 3 : stage === 'sprout' ? 5 : 8;
+  const colour = ripe ? '#c8b448' : stage === 'mature' ? '#5f9e38' : crop.visual.foliage;
+  const h = crop.visual.height * scale;
+  for (let i = 0; i < blades; i++) {
+    leaf(parts, colour, h * (0.75 + rng() * 0.35), 0.035, 1.25 + rng() * 0.2, (i / blades) * Math.PI * 2 + rng() * 0.5, 0, rng, 0.18);
+  }
+  if (!ripe) return;
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + rng();
+    const tip = { x: Math.cos(a) * 0.12, y: h * 0.86, z: Math.sin(a) * 0.12 };
+    parts.push(paint(new THREE.CylinderGeometry(0.008, 0.01, h * 0.9, 3), '#b8a23e', { position: [tip.x / 2, h * 0.45, tip.z / 2], rotation: [Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25] }));
+    for (let k = 0; k < 5; k++) {
+      const f = k / 4;
+      parts.push(paint(new THREE.SphereGeometry(0.03, 4, 3), crop.visual.produce, { position: [tip.x * (1 + f * 1.3), tip.y - f * f * 0.22, tip.z * (1 + f * 1.3)], scale: [1, 1.5, 1] }));
+    }
+  }
+}
+
 function plant(parts: Parts, crop: CropDefinition, stage: GrowthStage, rng: () => number): void {
   if (stage === 'seed') return seedStage(parts, rng);
   if (stage === 'sprout') return sproutStage(parts, rng);
@@ -182,9 +207,27 @@ const OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [0.45, 0.45],
 ];
 
+/** Rice is planted in rows of hills, four by four in a paddy. */
+const RICE_GRID = [-0.69, -0.23, 0.23, 0.69];
+
 export function buildCropGeometry(crop: CropDefinition, stage: GrowthStage): THREE.BufferGeometry {
   const rng = createRng(crop.id.length * 131 + stage.length * 17);
   const all: Parts = [];
+  if (crop.visual.archetype === 'paddy') {
+    for (const ox of RICE_GRID) {
+      for (const oz of RICE_GRID) {
+        const parts: Parts = [];
+        riceClump(parts, crop, stage, rng);
+        const yaw = rng() * Math.PI * 2;
+        for (const p of parts) {
+          p.rotateY(yaw);
+          p.translate(ox + (rng() - 0.5) * 0.06, 0, oz + (rng() - 0.5) * 0.06);
+          all.push(p);
+        }
+      }
+    }
+    return mergeParts(all);
+  }
   if (crop.visual.archetype === 'tree') {
     // One tree per slot; saplings use the small seed and sprout models, scaled up.
     plant(all, crop, stage, rng);

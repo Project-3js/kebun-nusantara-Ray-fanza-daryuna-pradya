@@ -47,7 +47,8 @@ describe('economy persistence (IndexedDB)', () => {
     if (loaded.status !== 'ok') throw new Error(`load failed: ${JSON.stringify(loaded)}`);
     const s = loaded.state;
     expect(s.coins).toBe(STARTING_COINS);
-    expect(s.backpack.stacks).toEqual([{ itemId: 'corn', quantity: 7 }, { itemId: 'seed-corn', quantity: 4 }, { itemId: 'fertilizer', quantity: 2 }]);
+    // v1.4 adds four rice seedlings for the new paddies.
+    expect(s.backpack.stacks).toEqual([{ itemId: 'corn', quantity: 7 }, { itemId: 'seed-corn', quantity: 4 }, { itemId: 'fertilizer', quantity: 2 }, { itemId: 'seed-rice', quantity: 4 }]);
     expect(s.plots[0]!.state).toEqual({ kind: 'planted', cropId: 'corn', plantedAt: T0, wateredAt: T0 + 1, fertilized: false });
     expect(s.plots[1]!.state).toEqual({ kind: 'tilled' });
     expect(s.player).toEqual({ x: 1, z: 2, facing: 0.5 });
@@ -70,7 +71,7 @@ describe('economy persistence (IndexedDB)', () => {
     const r = applyDeltas(createContainer(12), [{ itemId: 'corn', delta: 30 }, { itemId: 'chili', delta: 10 }, { itemId: 'tomato', delta: 10 }]);
     if (!r.ok) throw new Error(r.error);
     s = { ...s, backpack: r.container, coins: 400 };
-    s = must(sellItem(s, 'corn', 6));
+    s = must(sellItem(s, 'corn', 6, T0));
     s = must(moveItems(s, 'corn', 9, 'backpack', 'warehouse'));
     s = must(buildFacility(s, 'sambal-kitchen'));
     s = must(queueRecipe(s, 'corn-mill', 'corn-flour', T0));

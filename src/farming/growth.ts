@@ -1,4 +1,6 @@
+import { SEASON_YIELD_BONUS } from '../config/seasons';
 import type { CropDefinition, GrowthStage } from '../config/crops';
+import { t } from '../i18n/i18n';
 
 /**
  * Growth is a pure function of timestamps. Nothing here depends on frame time or running
@@ -37,10 +39,13 @@ export interface HarvestOutcome {
   seedItemId: string;
   seedQuantity: number;
   quality: HarvestQuality;
+  /** Grain the birds ate before the harvest (v1.7). */
+  lostToBirds?: number;
 }
 
-export function harvestOutcome(crop: CropDefinition, care: { watered: boolean; fertilized: boolean }): HarvestOutcome {
-  const bonus = (care.watered ? crop.care.wateredYieldBonus : 0) + (care.fertilized ? crop.care.fertilizedYieldBonus : 0);
+/** What a harvest gives. A crop planted in its season (v1.4) gives one more. */
+export function harvestOutcome(crop: CropDefinition, care: { watered: boolean; fertilized: boolean; inSeason?: boolean }): HarvestOutcome {
+  const bonus = (care.watered ? crop.care.wateredYieldBonus : 0) + (care.fertilized ? crop.care.fertilizedYieldBonus : 0) + (care.inSeason ? SEASON_YIELD_BONUS : 0);
   const quality: HarvestQuality = care.watered && care.fertilized ? 'premium' : care.watered || care.fertilized ? 'good' : 'normal';
   return {
     produceItemId: crop.id,
@@ -56,7 +61,7 @@ export function formatDuration(ms: number): string {
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s.toString().padStart(2, '0')}s`;
-  return `${s}s`;
+  if (h > 0) return t('{h}h {m}m', { h, m });
+  if (m > 0) return t('{m}m {s}s', { m, s: s.toString().padStart(2, '0') });
+  return t('{s}s', { s });
 }

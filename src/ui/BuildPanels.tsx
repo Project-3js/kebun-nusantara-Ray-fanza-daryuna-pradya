@@ -3,22 +3,27 @@ import { useGame } from '../app/GameContext';
 import { useUi, type PanelView } from '../app/uiStore';
 import { formatDuration } from '../farming/growth';
 import { CoinIcon } from './icons';
+import { useLanguage, useT } from './useT';
+import { mark } from '../i18n/i18n';
 
 const CATEGORY: Array<['animal' | 'decoration' | 'path', string]> = [
-  ['animal', 'Animals'],
-  ['decoration', 'Decor'],
-  ['path', 'Paths & fences'],
+  ['animal', mark('Animals')],
+  ['decoration', mark('Decor')],
+  ['path', mark('Paths & fences')],
 ];
 
 export function BuildPanel({ view }: { view: Extract<PanelView, { kind: 'build' }> }): ReactElement {
-  const { commands } = useGame();
+  const { commands, store } = useGame();
+  const t = useT();
+  const touch = useUi(store, (s) => s.inputDevice === 'touch');
+  const english = useLanguage() === 'en';
   const [tab, setTab] = useState<'animal' | 'decoration' | 'path'>('animal');
   return (
     <div className="build">
-      <div className="segmented segmented--three" role="tablist" aria-label="Build categories">
+      <div className="segmented segmented--three" role="tablist" aria-label={t('Build categories')}>
         {CATEGORY.map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -29,22 +34,22 @@ export function BuildPanel({ view }: { view: Extract<PanelView, { kind: 'build' 
             <li key={o.kind} className={`build__card${o.locked ? ' is-locked' : ''}`}>
               <span className="row__name">
                 {o.name}
-                {o.localName && <span className="row__local">{o.localName}</span>}
+                {english && o.localName && <span className="row__local">{o.localName}</span>}
               </span>
               <span className="build__meta">
                 {o.size}
-                {o.materials ? `, needs ${o.materials}` : ''}
-                {o.stored > 0 ? `, ${o.stored} stored` : ''}
+                {o.materials ? `, ${t('needs {materials}', { materials: o.materials })}` : ''}
+                {o.stored > 0 ? `, ${t('{n} stored', { n: o.stored })}` : ''}
               </span>
               {o.locked ? (
-                <span className="hint">Level {o.unlockLevel}</span>
+                <span className="hint">{t('Level {level}', { level: o.unlockLevel })}</span>
               ) : (
-                <button className="chip-button chip-button--strong" disabled={!o.affordable} onClick={() => commands.startPlacement(o.kind)} aria-label={`Place ${o.name}`}>
+                <button className="chip-button chip-button--strong" disabled={!o.affordable} onClick={() => commands.startPlacement(o.kind)} aria-label={t('Place {name}', { name: o.name })}>
                   {o.stored > 0 ? (
-                    'Place (free)'
+                    t('Place (free)')
                   ) : (
                     <>
-                      Place <CoinIcon size={14} /> {o.cost}
+                      {t('Place')} <CoinIcon size={14} /> {o.cost}
                     </>
                   )}
                 </button>
@@ -52,58 +57,58 @@ export function BuildPanel({ view }: { view: Extract<PanelView, { kind: 'build' 
             </li>
           ))}
       </ul>
-      <p className="hint">Walk to move the outline, press R or the turn button to rotate, and E or Place to build. Green means it fits.</p>
+      <p className="hint">
+        {touch
+          ? t('Drag on the screen to move the outline, Turn to rotate, and Place to build. Green means it fits.')
+          : t('Walk or click the ground to move the outline, drag it to slide it, R or Turn to rotate, and E or Place to build. Green means it fits.')}
+      </p>
     </div>
   );
 }
 
 export function StructurePanel({ view }: { view: Extract<PanelView, { kind: 'structure' }> }): ReactElement {
   const { commands, store } = useGame();
+  const t = useT();
+  const english = useLanguage() === 'en';
   const coins = useUi(store, (s) => s.coins);
   const hungry = view.animals.filter((a) => a.status === 'hungry').length;
   return (
     <div className="structure">
-      {view.localName && <p className="npc__role">{view.localName}</p>}
+      {english && view.localName && <p className="npc__role">{view.localName}</p>}
       {view.isHouse && (
         <>
           <section className="fsection">
             <div className="fsection__head">
-              <h3>
-                {view.animalName}s
-              </h3>
-              <span className="fsection__aside">
-                {view.animals.length} of {view.capacity}
-              </span>
+              <h3>{t('{name}s', { name: view.animalName ?? '' })}</h3>
+              <span className="fsection__aside">{t('{current} of {target}', { current: view.animals.length, target: view.capacity })}</span>
             </div>
             <ul className="animals">
               {view.animals.map((a, i) => (
                 <li key={i} className={`animal animal--${a.status}`}>
-                  <span className="animal__status">{a.status === 'hungry' ? 'Hungry' : a.status === 'waiting' ? 'Done, waiting for room' : `${formatDuration(a.remainingMs)} left`}</span>
+                  <span className="animal__status">{a.status === 'hungry' ? t('Hungry') : a.status === 'waiting' ? t('Done, waiting for room') : t('{time} left', { time: formatDuration(a.remainingMs) })}</span>
                   <div className="progress">
                     <div className="progress__fill" style={{ width: `${Math.round(a.progress * 100)}%` }} />
                   </div>
                 </li>
               ))}
-              {view.animals.length === 0 && <li className="hint">No animals yet.</li>}
+              {view.animals.length === 0 && <li className="hint">{t('No animals yet.')}</li>}
             </ul>
             <div className="button-row">
               <button className="btn btn--primary btn--small" disabled={hungry === 0 || (view.feedHave ?? 0) === 0} onClick={() => commands.feedAnimals(view.id)}>
-                Feed {hungry > 0 ? hungry : ''} ({view.feedName}: {view.feedHave})
+                {hungry > 0 ? t('Feed {n} ({feed}: {have})', { n: hungry, feed: view.feedName ?? '', have: view.feedHave ?? 0 }) : t('Feed ({feed}: {have})', { feed: view.feedName ?? '', have: view.feedHave ?? 0 })}
               </button>
               <button className="btn btn--secondary btn--small" disabled={view.animals.length >= view.capacity || coins < (view.animalPrice ?? 0)} onClick={() => commands.buyAnimal(view.id)}>
-                Buy a {view.animalName?.toLowerCase()} for {view.animalPrice}
+                {t('Buy a {animal} for {price}', { animal: view.animalName?.toLowerCase() ?? '', price: view.animalPrice ?? 0 })}
               </button>
             </div>
           </section>
           <section className="fsection">
             <div className="fsection__head">
-              <h3>Ready to collect</h3>
-              <span className="fsection__aside">
-                {view.storageUsed} of {view.storageItems}
-              </span>
+              <h3>{t('Ready to collect')}</h3>
+              <span className="fsection__aside">{t('{current} of {target}', { current: view.storageUsed, target: view.storageItems })}</span>
             </div>
             {view.storage.length === 0 ? (
-              <p className="hint">Eggs and milk wait here.</p>
+              <p className="hint">{t('Eggs and milk wait here.')}</p>
             ) : (
               <div className="button-row">
                 {view.storage.map((i) => (
@@ -112,34 +117,32 @@ export function StructurePanel({ view }: { view: Extract<PanelView, { kind: 'str
                   </span>
                 ))}
                 <button className="btn btn--primary btn--small" onClick={() => commands.collectAnimals(view.id, 'backpack')}>
-                  Collect to backpack
+                  {t('Collect to backpack')}
                 </button>
                 <button className="btn btn--secondary btn--small" onClick={() => commands.collectAnimals(view.id, 'warehouse')}>
-                  Send to barn
+                  {t('Send to barn')}
                 </button>
               </div>
             )}
           </section>
           <div className="upgrade">
-            <span>
-              Level {view.level} of {view.maxLevel}
-            </span>
+            <span>{t('Level {level} of {max}', { level: view.level, max: view.maxLevel })}</span>
             {view.upgradeCost !== null ? (
               <button className="btn btn--secondary btn--small" disabled={coins < view.upgradeCost} onClick={() => commands.upgradeHouse(view.id)}>
-                More room for {view.upgradeCost}
+                {t('More room for {cost}', { cost: view.upgradeCost })}
               </button>
             ) : (
-              <span className="hint">Fully upgraded</span>
+              <span className="hint">{t('Fully upgraded')}</span>
             )}
           </div>
         </>
       )}
       <div className="button-row">
         <button className="btn btn--secondary btn--small" onClick={() => commands.startMove(view.id)}>
-          Move
+          {t('Move')}
         </button>
-        <button className="btn btn--quiet btn--small" disabled={!view.canStore} onClick={() => commands.storeStructure(view.id)} title={view.canStore ? undefined : 'Empty it first'}>
-          Put away
+        <button className="btn btn--quiet btn--small" disabled={!view.canStore} onClick={() => commands.storeStructure(view.id)} title={view.canStore ? undefined : t('Empty it first')}>
+          {t('Put away')}
         </button>
       </div>
     </div>

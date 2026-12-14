@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GraphicsQuality } from '../game/state';
 import { skyBodies, type Direction } from '../environment/environment';
 import { glowTexture } from './glowTexture';
+import { onLanguageChange, t } from '../i18n/i18n';
 
 export interface QualityProfile {
   name: 'high' | 'balanced' | 'low';
@@ -123,7 +124,8 @@ export class GameRenderer {
     this.renderer = new THREE.WebGLRenderer({ antialias: quality.name !== 'low', powerPreference: 'high-performance' });
     this.canvas = this.renderer.domElement;
     this.canvas.className = 'game-canvas';
-    this.canvas.setAttribute('aria-label', 'Farm view');
+    this.canvas.setAttribute('aria-label', t('Farm view'));
+    onLanguageChange(() => this.canvas.setAttribute('aria-label', t('Farm view')));
     container.appendChild(this.canvas);
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;

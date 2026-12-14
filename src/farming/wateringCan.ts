@@ -3,6 +3,8 @@
  * filled at the well by the farmhouse. Rain and hired workers water crops without it.
  */
 
+import { t } from '../i18n/i18n';
+
 export interface WateringCan {
   /** Waterings left, 0…CAN_CAPACITY. */
   water: number;
@@ -28,12 +30,12 @@ export type FillResult = { ok: true; can: WateringCan; added: number; message: s
 
 /** Fills the can to the brim at the well. A full can is left as it is. */
 export function fillCan(can: WateringCan): FillResult {
-  if (can.water >= CAN_CAPACITY) return { ok: false, message: CAN_FULL_MESSAGE };
-  return { ok: true, can: fullCan(), added: CAN_CAPACITY - can.water, message: `Watering can filled (${CAN_CAPACITY}/${CAN_CAPACITY}).` };
+  if (can.water >= CAN_CAPACITY) return { ok: false, message: t(CAN_FULL_MESSAGE) };
+  return { ok: true, can: fullCan(), added: CAN_CAPACITY - can.water, message: t('Watering can filled ({n}/{max}).', { n: CAN_CAPACITY, max: CAN_CAPACITY }) };
 }
 
 /** Uses one watering's worth, or refuses when the can is empty. */
 export function pourWater(can: WateringCan): { ok: true; can: WateringCan } | { ok: false; message: string } {
-  if (can.water <= 0) return { ok: false, message: CAN_EMPTY_MESSAGE };
+  if (can.water <= 0) return { ok: false, message: t(CAN_EMPTY_MESSAGE) };
   return { ok: true, can: { water: can.water - 1 } };
 }

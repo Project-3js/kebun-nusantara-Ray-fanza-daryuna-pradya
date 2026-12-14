@@ -4,6 +4,7 @@ import { getStructure } from '../config/structures';
 import { applyToState } from '../economy/ledgerState';
 import type { GameState } from '../game/state';
 import { footprint } from '../structures/placement';
+import { t } from '../i18n/i18n';
 
 /**
  * Weed clearing (v1.1). One sickle swing clears a patch and gives its materials, all at
@@ -38,18 +39,18 @@ export type ClearResult = { ok: true; state: GameState; message: string } | { ok
 
 export function clearWeed(state: GameState, id: string, now: number): ClearResult {
   const patch = getWeedPatch(id);
-  if (!patch) return { ok: false, message: 'There is nothing to clear there.' };
+  if (!patch) return { ok: false, message: t('There is nothing to clear there.') };
   const status = weedStatus(state, id, now);
-  if (status.kind !== 'grown') return { ok: false, message: 'This ground is already clear.' };
+  if (status.kind !== 'grown') return { ok: false, message: t('This ground is already clear.') };
   const species = WEED_SPECIES[patch.species];
   const paid = applyToState(
     state,
     species.rewards.map((r) => ({ storage: 'backpack' as const, itemId: r.itemId, delta: r.quantity })),
   );
-  if (!paid.ok) return { ok: false, message: 'Your backpack is full. Make room before clearing.' };
+  if (!paid.ok) return { ok: false, message: t('Your backpack is full. Make room before clearing.') };
   const next: GameState = { ...paid.state, nature: { ...paid.state.nature, weeds: { ...paid.state.nature.weeds, [id]: { clearedAt: now } } } };
   const got = species.rewards.map((r) => `${r.quantity} ${getItem(r.itemId)?.name.toLowerCase() ?? r.itemId}`).join(' and ');
-  return { ok: true, state: next, message: `Cleared the ${species.localName.toLowerCase()}. You got ${got}.` };
+  return { ok: true, state: next, message: t("Cleared the {localName}. You got {got}.", { localName: t(species.localName).toLowerCase(), got }) };
 }
 
 /** Standing patches block building; cleared ground is free to build on. */

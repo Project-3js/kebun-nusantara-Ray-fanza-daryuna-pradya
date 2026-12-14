@@ -1,0 +1,493 @@
+{
+  "slot": "main",
+  "schemaVersion": 10,
+  "appVersion": "1.8.0",
+  "savedAt": 1796787364870,
+  "checksum": "d3157436",
+  "data": {
+    "createdAt": 1796787351442,
+    "lastSeenAt": 1796787364870,
+    "playTimeSec": 8.166400000000003,
+    "player": {
+      "x": 4,
+      "z": -98,
+      "facing": 1.2
+    },
+    "coins": 3300,
+    "backpack": {
+      "capacity": 12,
+      "stacks": [
+        {
+          "itemId": "seed-corn",
+          "quantity": 6
+        },
+        {
+          "itemId": "seed-chili",
+          "quantity": 4
+        },
+        {
+          "itemId": "seed-tomato",
+          "quantity": 4
+        },
+        {
+          "itemId": "seed-rice",
+          "quantity": 4
+        },
+        {
+          "itemId": "fertilizer",
+          "quantity": 4
+        }
+      ]
+    },
+    "warehouse": {
+      "level": 1,
+      "storage": {
+        "capacity": 16,
+        "stacks": []
+      }
+    },
+    "plots": [
+      {
+        "id": "plot-0-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-0-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-0-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-0-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-1-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-1-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-1-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-1-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-2-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-2-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-2-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-2-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "lowland-tree-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "lowland-tree-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "lowland-tree-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "lowland-tree-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-4",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-5",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-tree-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-tree-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-tree-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-tree-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-tree-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-tree-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "paddy-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "paddy-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "paddy-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "paddy-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "paddy-4",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "paddy-5",
+        "state": {
+          "kind": "wild"
+        }
+      }
+    ],
+    "buildings": [
+      {
+        "id": "corn-mill",
+        "owned": true,
+        "level": 1,
+        "queue": [],
+        "storage": {
+          "capacity": 10,
+          "stacks": [],
+          "maxItems": 6
+        }
+      },
+      {
+        "id": "sambal-kitchen",
+        "owned": false,
+        "level": 1,
+        "queue": [],
+        "storage": {
+          "capacity": 10,
+          "stacks": [],
+          "maxItems": 6
+        }
+      }
+    ],
+    "orders": {
+      "active": [
+        {
+          "id": "order-1",
+          "requester": "Pak Made",
+          "items": [
+            {
+              "itemId": "rice-grain",
+              "quantity": 1
+            },
+            {
+              "itemId": "tomato",
+              "quantity": 3
+            }
+          ],
+          "reward": 69,
+          "createdAt": 1796787351442
+        },
+        {
+          "id": "order-2",
+          "requester": "Pak Yohanes",
+          "items": [
+            {
+              "itemId": "tomato",
+              "quantity": 6
+            },
+            {
+              "itemId": "rice-grain",
+              "quantity": 2
+            },
+            {
+              "itemId": "rice",
+              "quantity": 5
+            }
+          ],
+          "reward": 176,
+          "createdAt": 1796787351442
+        },
+        {
+          "id": "order-3",
+          "requester": "Ci Mei",
+          "items": [
+            {
+              "itemId": "corn-flour",
+              "quantity": 1
+            }
+          ],
+          "reward": 41,
+          "createdAt": 1796787351442
+        }
+      ],
+      "refillAt": [],
+      "seq": 3
+    },
+    "jobSeq": 0,
+    "xp": 5200,
+    "levelRewardsClaimed": 14,
+    "regions": [
+      "tropical-lowland",
+      "highland-plantation",
+      "spice-garden",
+      "fruit-orchard"
+    ],
+    "quests": {
+      "mainIndex": 0,
+      "mainProgress": 0,
+      "side": [],
+      "sideDone": [],
+      "daily": {
+        "day": "2026-12-09",
+        "items": [
+          {
+            "id": "daily-plant",
+            "progress": 0,
+            "claimed": false
+          },
+          {
+            "id": "daily-forage",
+            "progress": 0,
+            "claimed": false
+          },
+          {
+            "id": "daily-collect",
+            "progress": 0,
+            "claimed": false
+          }
+        ]
+      }
+    },
+    "workers": {
+      "list": [],
+      "seq": 0
+    },
+    "exploration": {
+      "discovered": [],
+      "forage": {}
+    },
+    "structures": [
+      {
+        "id": "structure-1",
+        "kind": "chicken-coop",
+        "gx": 6,
+        "gz": -104,
+        "rot": 0,
+        "house": {
+          "level": 2,
+          "animals": [
+            {
+              "fedAt": null
+            },
+            {
+              "fedAt": null
+            },
+            {
+              "fedAt": null
+            }
+          ],
+          "storage": {
+            "capacity": 6,
+            "stacks": [
+              {
+                "itemId": "egg",
+                "quantity": 4
+              }
+            ],
+            "maxItems": 12
+          }
+        }
+      },
+      {
+        "id": "structure-2",
+        "kind": "wood-fence",
+        "gx": 30,
+        "gz": 16,
+        "rot": 0
+      },
+      {
+        "id": "structure-3",
+        "kind": "stone-path",
+        "gx": -20,
+        "gz": 14,
+        "rot": 0
+      }
+    ],
+    "structureSeq": 3,
+    "storedStructures": {},
+    "backpackLevel": 1,
+    "nature": {
+      "trees": {},
+      "weeds": {}
+    },
+    "clockOffsetMs": 0,
+    "wateringCan": {
+      "water": 10
+    },
+    "selectedTool": "auto",
+    "selectedSeedCropId": "corn",
+    "tutorial": {
+      "status": "skipped",
+      "stepIndex": 0,
+      "seen": [
+        "pause"
+      ]
+    },
+    "stats": {
+      "tilled": 0,
+      "planted": 0,
+      "watered": 0,
+      "fertilized": 0,
+      "harvested": 0,
+      "sold": 0,
+      "ordersDelivered": 0,
+      "produced": 0,
+      "foraged": 0,
+      "discovered": 0,
+      "questsClaimed": 0
+    }
+  }
+}

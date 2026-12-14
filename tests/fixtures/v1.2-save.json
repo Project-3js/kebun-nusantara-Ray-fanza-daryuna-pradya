@@ -1,0 +1,411 @@
+{
+  "slot": "main",
+  "schemaVersion": 7,
+  "appVersion": "1.2.0",
+  "savedAt": 1796278267558,
+  "checksum": "5e2df758",
+  "data": {
+    "createdAt": 1796278252974,
+    "lastSeenAt": 1796278267558,
+    "playTimeSec": 10.899699999999978,
+    "player": {
+      "x": -1.9,
+      "z": 4.2094655378269525,
+      "facing": -2.8650916764520173e-16
+    },
+    "coins": 60,
+    "backpack": {
+      "capacity": 12,
+      "stacks": [
+        {
+          "itemId": "seed-corn",
+          "quantity": 5
+        },
+        {
+          "itemId": "seed-chili",
+          "quantity": 4
+        },
+        {
+          "itemId": "seed-tomato",
+          "quantity": 4
+        },
+        {
+          "itemId": "fertilizer",
+          "quantity": 4
+        }
+      ]
+    },
+    "warehouse": {
+      "level": 1,
+      "storage": {
+        "capacity": 16,
+        "stacks": []
+      }
+    },
+    "plots": [
+      {
+        "id": "plot-0-0",
+        "state": {
+          "kind": "planted",
+          "cropId": "corn",
+          "plantedAt": 1796278257284,
+          "wateredAt": null,
+          "fertilized": false
+        }
+      },
+      {
+        "id": "plot-0-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-0-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-0-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-1-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-1-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-1-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-1-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-2-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-2-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-2-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "plot-2-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "lowland-tree-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "lowland-tree-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "lowland-tree-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "lowland-tree-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-4",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "highland-5",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-3",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-tree-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "spice-tree-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-tree-0",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-tree-1",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-tree-2",
+        "state": {
+          "kind": "wild"
+        }
+      },
+      {
+        "id": "orchard-tree-3",
+        "state": {
+          "kind": "wild"
+        }
+      }
+    ],
+    "buildings": [
+      {
+        "id": "corn-mill",
+        "owned": true,
+        "level": 1,
+        "queue": [],
+        "storage": {
+          "capacity": 10,
+          "stacks": [],
+          "maxItems": 6
+        }
+      },
+      {
+        "id": "sambal-kitchen",
+        "owned": false,
+        "level": 1,
+        "queue": [],
+        "storage": {
+          "capacity": 10,
+          "stacks": [],
+          "maxItems": 6
+        }
+      }
+    ],
+    "orders": {
+      "active": [
+        {
+          "id": "order-1",
+          "requester": "Pak Made",
+          "items": [
+            {
+              "itemId": "corn-flour",
+              "quantity": 1
+            },
+            {
+              "itemId": "chili",
+              "quantity": 3
+            }
+          ],
+          "reward": 79,
+          "createdAt": 1796278252974
+        },
+        {
+          "id": "order-2",
+          "requester": "Pak Yohanes",
+          "items": [
+            {
+              "itemId": "tomato",
+              "quantity": 6
+            },
+            {
+              "itemId": "corn-flour",
+              "quantity": 2
+            },
+            {
+              "itemId": "chili",
+              "quantity": 5
+            }
+          ],
+          "reward": 233,
+          "createdAt": 1796278252974
+        },
+        {
+          "id": "order-3",
+          "requester": "Ci Mei",
+          "items": [
+            {
+              "itemId": "corn-flour",
+              "quantity": 1
+            }
+          ],
+          "reward": 41,
+          "createdAt": 1796278252974
+        }
+      ],
+      "refillAt": [],
+      "seq": 3
+    },
+    "jobSeq": 0,
+    "xp": 2,
+    "levelRewardsClaimed": 1,
+    "regions": [
+      "tropical-lowland"
+    ],
+    "quests": {
+      "mainIndex": 0,
+      "mainProgress": 0,
+      "side": [],
+      "sideDone": [],
+      "daily": {
+        "day": "2026-12-03",
+        "items": [
+          {
+            "id": "daily-forage",
+            "progress": 0,
+            "claimed": false
+          },
+          {
+            "id": "daily-deliver",
+            "progress": 0,
+            "claimed": false
+          },
+          {
+            "id": "daily-earn",
+            "progress": 0,
+            "claimed": false
+          }
+        ]
+      }
+    },
+    "workers": {
+      "list": [],
+      "seq": 0
+    },
+    "exploration": {
+      "discovered": [],
+      "forage": {}
+    },
+    "structures": [],
+    "structureSeq": 0,
+    "storedStructures": {},
+    "backpackLevel": 1,
+    "nature": {
+      "trees": {},
+      "weeds": {}
+    },
+    "clockOffsetMs": 0,
+    "wateringCan": {
+      "water": 10
+    },
+    "selectedTool": "auto",
+    "selectedSeedCropId": "corn",
+    "tutorial": {
+      "status": "active",
+      "stepIndex": 4,
+      "seen": [
+        "tilled",
+        "planted",
+        "moved",
+        "camera"
+      ]
+    },
+    "stats": {
+      "tilled": 1,
+      "planted": 1,
+      "watered": 0,
+      "fertilized": 0,
+      "harvested": 0,
+      "sold": 0,
+      "ordersDelivered": 0,
+      "produced": 0,
+      "foraged": 0,
+      "discovered": 0,
+      "questsClaimed": 0
+    }
+  }
+}
