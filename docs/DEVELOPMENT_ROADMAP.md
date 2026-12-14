@@ -1,8 +1,35 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-10.
+Last updated: 2026-12-14.
 
-## Current: v1.9.1 — Watering makes crops grow much faster (branch `feature/v1.9.1-siram`, on top of v1.9; with it every update from v1.1 on goes into `main`)
+## Current: v1.10 — From the QA notes: a clearer start, each tool explained, brighter nights, seed choice in sight, fishing (branch `feature/v1.10-mancing`, on top of v1.9.1)
+
+A QA round on an older build listed six problems: the screen too full, the way forward unclear, little variety, the tools unexplained, nights too dark, no choice of seeds. Approved: fix all six; fishing for the new activity.
+
+### Implemented
+1. The quest card carries the next step with Show it; idle suggestions glow in it instead of opening a tip; smaller cards on phones (TD-86).
+2. Each tool explains itself on first use, on a long press and in the Guide (TD-87).
+3. Brighter nights, with a setting (TD-88).
+4. Seeds opens the seed list at once (TD-89).
+5. Fishing: three landings, eight fish, a float, a reel, five fish a landing a day, the Journal's Fish tab, a daily quest and two villager jobs; save schema 12 (TD-90).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| The next step is always shown with the quest, with Show it | Browser-tested | `e2e/v110.spec.ts`, `e2e/v18.spec.ts` |
+| Every tool is explained (first use, long press, Guide) | Browser-tested | `e2e/v110.spec.ts` |
+| Nights brighter, with a setting kept | Browser-tested; screenshots inspected | `e2e/v110.spec.ts`, `tests/integration/saveManager.test.ts`; TESTING.md |
+| The seed list opens from Seeds and says where to buy more | Browser-tested | `e2e/v110.spec.ts` |
+| Fishing from cast to Journal; a missed fish; reeling in; walking away | Unit- and browser-tested | `tests/unit/fishing.test.ts`, `e2e/v110.spec.ts` |
+| Landings on ground nothing can be built on; the farmer can stand on and leave each | Unit-tested | `tests/unit/fishing.test.ts` |
+| Saves from v1.9.1 load (schema 12) | Integration- and browser-tested | `tests/integration/v110Migration.test.ts` (a real v1.9.1 save), `e2e/v110.spec.ts` |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (emulation in Chromium only).
+- Fishing has no sound of its own yet (it reuses the swish and harvest sounds).
+
+## v1.9.1 — Watering makes crops grow much faster (done; branch `feature/v1.9.1-siram`, on top of v1.9)
 
 Asked for by the owner after a comparison ("50–60 seconds, watered 30–40"). Approved: "watering stronger" rather than every crop at about a minute.
 

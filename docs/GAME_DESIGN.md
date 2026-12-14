@@ -348,6 +348,17 @@ A spring at the foot of the east hills feeds a stream into the embung; in the ra
 ### Phones first
 The game is made for phones (TD-78). The season pill explains itself on a tap; the Guide states the goal ("Your goal") and the controls; the touch controls appear once after skipping the tutorial; a place's name never covers the farmer.
 
+## From the QA notes (v1.10)
+
+### A clear next step, a lighter screen
+The quest card shows the main quest and, under it, the next step with Show it (ready crops to harvest, thirsty crops, the night, an empty can, where to start, what to do while crops grow). It replaced the bigger quest card and the suggestion tips beside it; after a while with nothing done, the card glows. On phones the cards are smaller and step aside while fishing (TD-86).
+
+### Tools explained, seeds in sight, brighter nights
+Each tool says what it is for the first time it is chosen, again on a long press, and in the Guide's Controls tab (TD-87). Seeds opens the list of seeds at once, says more are sold at the market, and closes when tapping elsewhere (TD-89). Nights are lit by a brighter moon unless "Brighter nights" is turned off (TD-88).
+
+### Fishing
+Three landings: the embung (carp, tilapia, rare gourami by day; catfish at night), the kali from the spring (wader by day, eel at night, rare river prawn), the southern kali in the rainy season (snakehead, wader, eel, catfish). Cast with the action button, wait 3–7 s for the float to bob, strike within 1.8 s, then stop the needle in the green zone (smaller and faster for rare fish). Five fish per landing per farm day. Fish sell for 10–70 coins and give 3–10 XP; the Journal's Fish tab is the collection. A daily quest (catch 3 fish) and two villager jobs (catfish for Mbok Ijah's pecel lele, carp for Kang Asep's ikan bakar) (TD-90).
+
 ## Languages (v1.3)
 
 Bahasa Indonesia is the default; English is one tap away on the title screen and in Settings. The choice is a device setting (remembered on the device), applies at once, also in the middle of play, and covers everything including the signs drawn in the world. Regional names the game already used (lumbung, warung, sambal, wedang jahe, Nanas Madu, Kopi Gayo) stay as they are.

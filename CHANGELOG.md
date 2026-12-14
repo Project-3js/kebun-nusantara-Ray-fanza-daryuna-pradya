@@ -2,6 +2,42 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.10.0] — 2026-12-14 — From the QA notes: a clearer start, each tool explained, brighter nights, seed choice in sight, and fishing (branch `feature/v1.10-mancing`, on top of v1.9.1)
+
+A QA round on an older build found six things. Checked against v1.9.1: the flow was mostly covered already (tutorial, Guide, quests), the rest was not. v1.10 covers all six. Approved: "do it all", and fishing for the new activity (recommended over daily orders, which the order board already gives, or daily events).
+
+### Changed: a lighter HUD (QA 1) and a clear next step (QA 2)
+- **The quest card says what to do next.** One small card holds the main quest (title, goal, progress) and, under it, the next step ("➜ 12 crops are ready: harvest them") with Show it. It replaced the bigger quest card *and* the suggestion tips that popped up beside it after a while doing nothing; now the card glows instead.
+- Only a first meeting with a place or a thing still opens a tip of its own.
+- On phones: the plot card and the tips are smaller and the toolbar a little tighter, so more of the farm shows; while fishing the side cards step aside.
+
+### Added: every tool explained (QA 4)
+- The first time each tool is chosen, a line above the toolbar says what it is for (the hoe tills a grassy plot so it can be planted; the sickle clears weeds for fiber; …). Holding a tool's button shows it again; on a computer, hovering does.
+- The Guide's Controls tab lists all seven tools with what each does.
+
+### Changed: brighter nights (QA 5)
+- A brighter moon and sky light at night: fields, paths and buildings stay readable. Settings → "Brighter nights" (on by default) turns it back to the darker look. By day nothing changes.
+
+### Changed: the seed choice in plain sight (QA 6)
+- The list of seeds has always been there, but only on a second tap of Seeds. Now Seeds opens it at once ("Which seeds to plant?"), the button shows a ▾, the list says more kinds are sold at the market stall, and a tap anywhere else closes it.
+
+### Added: fishing (QA 3)
+- Three fishing landings: by the embung, on the kali from the spring, and on the southern kali (which only has water in the rainy season). Stand on one and tap the action button to cast; when the float bobs ("A bite! Strike now!"), tap to strike; then tap when the needle is in the green zone. A late strike lets the fish take the bait (the line goes out again); a needle outside the green, or no tap, lets it get away.
+- Eight fish: carp, tilapia, gourami (rare) and, at night, catfish in the embung; wader, eel (at night) and river prawn (rare) in the kali; snakehead in the southern kali in the rainy season. Rare fish have a smaller green zone and a faster needle.
+- Each landing gives 5 fish a day (it fills again the next morning), so fishing adds to farming rather than replacing it. Fish sell at the market (10 to 70 coins), go into the barn with the harvest, and give a little XP.
+- The Journal has a Fish tab: every fish, found or still a silhouette, with where and when it bites.
+- A daily quest "Gone fishing" (catch 3 fish), and two villager jobs: Mbok Ijah wants 3 catfish for pecel lele, Kang Asep 2 carp for ikan bakar. The Guide lists fishing; while crops grow, the next step can be to go fishing.
+
+### Save
+- **Schema 11 → 12** (explicit, tested with a real save written by the v1.9.1 build): a fishing record (nothing caught yet, every landing full of fish) is added. Nothing else changes; the landings stand on ground where nothing could ever be built, so no building is moved.
+- Settings get "Brighter nights" (on); settings saved before keep everything else.
+- A save from v1.10 cannot be opened by v1.9.1.
+
+### Tests
+- Unit: fishing (the landings are dry and free of buildings, trees and plots, and the farmer can stand on and leave each; what bites by water, hour and season; common fish more often than rare; the reel's needle and zone; a whole session: wait, bite, strike, catch, miss, too late, got away, reeled in; landing a fish: backpack, collection, five a day per landing, a full backpack; schema 12); labels; settings.
+- Integration: a real v1.9.1 save loads with nothing caught and saves as schema 12.
+- End-to-end (`e2e/v110.spec.ts`, computer and phone): fishing at the embung from cast to Journal; reeling in and walking away; the next step in the quest card, the seed list and a tool's explanation; brighter nights setting; the v1.9.1 save. The v1.8 tips test now finds the suggestion in the quest card.
+
 ## [1.9.1] — 2026-12-10 — Watering makes crops grow much faster (branch `feature/v1.9.1-siram`, on top of v1.9.0; with it every update from v1.1 on goes into `main`)
 
 Asked by the owner after a comparison: "a crop takes 50–60 seconds, watered 30–40 seconds". The growing times stay as v1.8 set them (corn a minute); watering now matters much more. Approved: "watering stronger".
