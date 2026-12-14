@@ -39,6 +39,8 @@ function eventAmount(objective: Objective, e: GameEvent): number {
       return e.type === 'discover' ? 1 : 0;
     case 'forage':
       return e.type === 'forage' ? 1 : 0;
+    case 'fish':
+      return e.type === 'fish' && (!objective.fishId || objective.fishId === e.fishId) ? 1 : 0;
     default:
       return 0;
   }
@@ -125,6 +127,8 @@ export function describeObjective(objective: Objective): string {
       return t('Discover hidden places');
     case 'forage':
       return t('Forage');
+    case 'fish':
+      return objective.fishId ? t('Catch {item}', { item: item(objective.fishId) }) : t('Catch fish');
     case 'reach-level':
       return t('Reach level {level}', { level: objective.level });
     case 'own-building':

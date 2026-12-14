@@ -26,7 +26,7 @@ export function moveItems(state: GameState, itemId: string, quantity: number, fr
  * Stores every harvest and product from the backpack in the barn. Seeds and compost stay
  * in the backpack. Moves as much as fits, in one transaction.
  */
-export function storeHarvest(state: GameState, kinds: readonly ItemKind[] = ['produce', 'product', 'material']): EconomyResult {
+export function storeHarvest(state: GameState, kinds: readonly ItemKind[] = ['produce', 'product', 'material', 'fish']): EconomyResult {
   let target = state.warehouse.storage;
   const ops: LedgerOp[] = [];
   let moved = 0;

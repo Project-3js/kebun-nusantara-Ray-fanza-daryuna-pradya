@@ -3,6 +3,7 @@ import { FACILITY_SITES, WORKSHOP_IDS } from './layout';
 import { REGION_DAYS, regionWays } from '../npc/regionDay';
 import { kaliKeepOut } from './kali';
 import { naturalHeight } from './terrain';
+import { FISHING_SPOTS } from '../config/fishing';
 
 /**
  * Ground kept clear of scenery after it has been scattered (v1.9). A plant standing here is
@@ -48,6 +49,18 @@ for (const id of Object.keys(REGION_DAYS)) {
   const keep = kaliKeepOut(naturalHeight);
   for (const c of keep.band) CLEARINGS.push({ x: c.x, z: c.z, all: c.bank + 0.4, big: Math.max(c.bank + 1.8, c.reach) });
   for (const a of keep.approach) CLEARINGS.push({ x: a.x, z: a.z, all: 0, big: 1.8 });
+}
+
+// The fishing landings (v1.10): the plank landing on the ground, room around it and nothing tall
+// between the farmer and the float.
+for (const f of FISHING_SPOTS) {
+  CLEARINGS.push({ x: f.stand.x, z: f.stand.z, all: 1.0, big: 3.2 });
+  CLEARINGS.push({ x: (f.stand.x + f.bob.x) / 2, z: (f.stand.z + f.bob.z) / 2, all: 0, big: 1.6 });
+  // Behind the farmer, where the camera looks from, so no frond hangs in front of the view.
+  const dx = f.stand.x - f.bob.x;
+  const dz = f.stand.z - f.bob.z;
+  const d = Math.hypot(dx, dz);
+  CLEARINGS.push({ x: f.stand.x + (dx / d) * 3.5, z: f.stand.z + (dz / d) * 3.5, all: 0, big: 3.0 });
 }
 
 /** Whether a scattered plant at (x, z) is left out; `big` for trees, bushes and rocks. */

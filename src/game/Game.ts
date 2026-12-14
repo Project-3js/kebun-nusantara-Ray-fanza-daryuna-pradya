@@ -105,11 +105,16 @@ import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState
 import { dueFirstVisit, guidePlaces, visibleLabels, type GuidePlace } from '../guide/places';
 import { guideActivities, placeHint, suggestion, thingHint, type Advice } from '../guide/advice';
 import { PlaceLabels, type ScreenBox } from '../rendering/PlaceLabels';
+import { FISHING, FISHING_SPOTS, getFish, getFishingSpot } from '../config/fishing';
+import { FishingController } from '../fishing/FishingController';
+import { fishLeft, landFish, spotHasWater } from '../fishing/fishing';
 
 /** Seconds without doing anything before the game suggests what to do next (v1.8). */
 export const IDLE_SUGGEST_S = 35;
 /** What sits over the game, where no place's name should hide half under (v1.9). */
-const HUD_COVERS = '.hud__left > *, .hud__right > *, .topbar > *, .hud__bottom > *, .joystick, .action-touch, .coach__card, .env-tip';
+/** Nothing skipped: the next step is always the most useful one (v1.10). */
+const NO_SKIP: ReadonlySet<string> = new Set();
+const HUD_COVERS = '.hud__left > *, .hud__right > *, .topbar > *, .hud__bottom > *, .joystick, .action-touch, .coach__card, .env-tip, .fishing-cue, .fishing-bar';
 /** Marks the touch controls as shown once (v1.9), with the tips seen. */
 export const CONTROLS_SEEN = 'controls:touch';
 /** At least this long between two suggestions, and before one is repeated. */
@@ -389,16 +394,19 @@ export class Game implements GameCommands {
       ...DISCOVERIES.map((d) => ({ id: `discovery:${d.id}`, kind: 'discovery' as const, x: d.x, z: d.z, reach: 2.8 })),
       ...FORAGE_SPOTS.map((f) => ({ id: `forage:${f.id}`, kind: 'forage' as const, x: f.x, z: f.z, reach: 2.1 })),
       ...NPCS.map((n) => ({ id: `npc:${n.id}`, kind: 'npc' as const, x: n.home.x, z: n.home.z, reach: 2.6 })),
+      // v1.10: the fishing landings; the farmer stands on one to fish.
+      ...FISHING_SPOTS.map((f) => ({ id: `fishing:${f.id}`, kind: 'fishing' as const, x: f.stand.x, z: f.stand.z, reach: 1.7, stand: f.stand, bias: 0.6 })),
       // The bed inside the farmhouse, reachable only from up in the house (v1.1).
       { id: 'bed', kind: 'bed' as const, ...bedCentre(), reach: 1.9, level: 'house' as const },
       // Inside each walk-in building, its panel opens from the shelves, machine or table (v1.5).
       ...this.world.buildings.map((b) => ({ id: `interior:${b.id}`, kind: 'facility' as const, ...b.interiorTargetWorld(), level: b.id, opens: b.id, wide: true })),
     ];
     for (const prop of this.world.props) prop.mesh.userData.targetId = prop.id;
+    for (const [id, m] of this.world.fishing.markers) m.userData.targetId = `fishing:${id}`;
     this.world.farmhouse.bed.userData.targetId = 'bed';
     const facilityPickables = Object.values(this.world.facilities.visuals).map((v) => v.root);
     const interiorPickables = this.world.buildings.map((b) => b.interior);
-    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh), ...facilityPickables, ...this.world.regionProps.pickables, ...this.world.npcs.pickables, this.world.farmhouse.bed, ...interiorPickables]);
+    this.interaction = new InteractionSystem(targets, [...this.plots.pickables, ...this.world.props.map((p) => p.mesh), ...facilityPickables, ...this.world.regionProps.pickables, ...this.world.npcs.pickables, this.world.farmhouse.bed, ...interiorPickables, ...this.world.fishing.markers.values()]);
     this.npcTargets = targets.filter((t) => t.kind === 'npc');
 
     this.camera = new CameraRig(1);
@@ -666,6 +674,7 @@ export class Game implements GameCommands {
       this.interact();
     }
     this.updateChop(dt, input.interactHeld, manual);
+    this.updateFishing(now, manual);
     this.updateTutorialGuide(now);
     this.updateHints(dt, now, focus?.kind ?? null);
   }
@@ -675,6 +684,11 @@ export class Game implements GameCommands {
   interact(): void {
     if (this.mode !== 'playing' || !this.state) return;
     this.lastActivityAt = this.elapsed;
+    // v1.10: while fishing, the action button is the rod.
+    if (this.fishingCtl.run) {
+      this.pressFishing();
+      return;
+    }
     if (this.player.isBusy) {
       this.queuedInteract = true;
       return;
@@ -713,6 +727,7 @@ export class Game implements GameCommands {
     else if (target.kind === 'well') this.interactWell();
     else if (target.kind === 'pump') this.interactPump();
     else if (target.kind === 'rope') this.pullRope();
+    else if (target.kind === 'fishing') this.startFishing(target.id.slice('fishing:'.length));
     this.publishHud(this.clock.now());
   }
 
@@ -858,6 +873,122 @@ export class Game implements GameCommands {
   }
 
   /** The tali kaleng (v1.7): the cans rattle across the paddies and any birds there fly off. */
+  // ---------------------------------------------------------------- fishing (v1.10)
+
+  private fishingViewCache: UiSnapshot['fishing'] = null;
+  /** Why the last session ended (for tests). */
+  private fishingEnded = '';
+
+  /** The fishing view for the HUD, kept while it says the same. */
+  private fishingView(): UiSnapshot['fishing'] {
+    const run = this.fishingCtl.run;
+    const prev = this.fishingViewCache;
+    if (!run) this.fishingViewCache = null;
+    else if (!prev || prev.phase !== run.phase || prev.reelStart !== run.reelStart || prev.zone !== run.zone) {
+      this.fishingViewCache = { phase: run.phase, zone: run.zone, period: run.fish ? FISHING.reel[run.fish.rarity].period : 1, reelStart: run.reelStart, reelTime: FISHING.reelTime };
+    }
+    return this.fishingViewCache;
+  }
+
+  /** Casts from a fishing spot's landing. */
+  private startFishing(spotId: string): void {
+    const s = this.state;
+    const spot = getFishingSpot(spotId);
+    if (!s || !spot) return;
+    const now = this.clock.now();
+    if (!spotHasWater(spot.water, now)) {
+      this.toast(t('The southern kali only runs in the rainy season.'), 'info');
+      return;
+    }
+    if (fishLeft(s, spot.id, now) <= 0) {
+      this.toast(t('No more fish bite here today. Try another spot, or come back tomorrow.'), 'info');
+      return;
+    }
+    this.interaction.cancelAutoMove(true);
+    // Onto the landing, facing the water.
+    const facing = Math.atan2(spot.bob.x - spot.stand.x, spot.bob.z - spot.stand.z);
+    this.player.place(spot.stand.x, spot.stand.z, facing, this.world.heightAt(spot.stand.x, spot.stand.z));
+    this.player.setTool('rod');
+    this.fishingCtl.start(spot, this.elapsed);
+    this.audio?.playEffect('swish');
+    this.publishHud(now);
+  }
+
+  /** The action button while fishing. */
+  private pressFishing(): void {
+    const run = this.fishingCtl.run;
+    if (!run) return;
+    const fishName = run.fish ? t(run.fish.name).toLowerCase() : '';
+    const r = this.fishingCtl.press(performance.now());
+    this.fishingEnded = r ?? '';
+    if (r === 'reeled-in') {
+      this.endFishing();
+      this.toast(t('You reel in your line.'), 'info');
+    } else if (r === 'strike') {
+      this.audio?.playEffect('swish');
+    } else if (r === 'missed') {
+      this.endFishing();
+      this.toast(t('The {fish} got away!', { fish: fishName }), 'warning');
+    } else if (r === 'caught') this.landCatch(run.spot.id, run.fish!.id);
+    this.publishHud(this.clock.now());
+  }
+
+  private landCatch(spotId: string, fishId: string): void {
+    if (!this.state) return;
+    const now = this.clock.now();
+    const res = landFish(this.state, spotId, fishId, now);
+    if (!res.ok) {
+      this.endFishing();
+      this.toast(res.message, 'warning');
+      return;
+    }
+    this.state = res.state;
+    this.progress(res.events);
+    this.markDirty(true);
+    this.audio?.playEffect('harvest');
+    const name = t(getFish(fishId)!.name);
+    this.toast(res.first ? t('You caught: {fish}! A new fish for your Journal.', { fish: name }) : t('You caught: {fish}!', { fish: name }), 'success');
+    // The line goes out again while the spot has fish today.
+    const spot = getFishingSpot(spotId)!;
+    if (fishLeft(this.state, spotId, now) > 0) this.fishingCtl.start(spot, this.elapsed);
+    else {
+      this.endFishing();
+      this.toast(t('That was the last fish here today.'), 'info');
+    }
+  }
+
+  private endFishing(): void {
+    this.fishingCtl.stop();
+    this.world.fishing.showCast(null);
+    if (this.state) this.player.setTool(TOOL_VISUAL[this.state.selectedTool]);
+  }
+
+  /** The bite, the late strike and the fish that gets away; the line and float. */
+  private updateFishing(now: number, manual: boolean): void {
+    const run = this.fishingCtl.run;
+    if (!run) return;
+    const away = Math.hypot(this.player.position.x - run.spot.stand.x, this.player.position.z - run.spot.stand.z) > 0.9;
+    if (manual || away || this.panel !== null || this.placing || this.sleepSeq || this.mode !== 'playing') {
+      this.fishingEnded = manual ? 'moved' : away ? 'away' : 'busy';
+      this.endFishing();
+      return;
+    }
+    const tick = this.fishingCtl.tick(this.elapsed, performance.now(), now);
+    if (tick === 'bite') {
+      this.audio?.playEffect('swish');
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(80);
+    } else if (tick === 'late') this.toast(t('Too slow: the fish took the bait. The line is out again.'), 'info');
+    else if (tick === 'escaped') {
+      const name = run.fish ? t(run.fish.name).toLowerCase() : '';
+      this.endFishing();
+      this.toast(t('The {fish} got away!', { fish: name }), 'warning');
+      return;
+    }
+    this.player.rig.rodTip.getWorldPosition(this.rodTipAt);
+    this.bobAt.set(run.spot.bob.x, this.world.fishingWaterY(run.spot), run.spot.bob.z);
+    this.world.fishing.showCast({ tip: this.rodTipAt, bob: this.bobAt, biting: run.phase === 'bite', time: this.elapsed });
+  }
+
   private pullRope(): void {
     if (this.ropeCooldown > 0) return;
     this.ropeCooldown = 1.2;
@@ -1047,7 +1178,9 @@ export class Game implements GameCommands {
       this.labels.hide();
       return;
     }
-    const show = visibleLabels(this.places, this.player.position, lit);
+    // v1.10: the landing being fished from needs no name over the farmer's head.
+    const fishingAt = this.fishingCtl.run ? `fishing:${this.fishingCtl.run.spot.id}` : null;
+    const show = visibleLabels(this.places, this.player.position, lit).filter((s) => s.id !== fishingAt);
     this.labels.update(this.camera.camera, this.viewW, this.viewH, this.settings.placeLabels ? show : show.filter((s) => s.id === lit), lit, this.farmerBox(), this.hudBoxes());
   }
 
@@ -1579,6 +1712,32 @@ export class Game implements GameCommands {
       /** v1.8: the place labels on screen, the tip showing, and a way to skip the wait for a suggestion. */
       labels: () => this.labels?.shownIds() ?? [],
       hint: () => this.hint && { id: this.hint.id, kind: this.hint.kind, text: this.hint.text, placeId: this.hint.placeId },
+      // v1.10: fishing, for end-to-end tests.
+      fishing: () => {
+        const run = this.fishingCtl.run;
+        if (!run) return { ended: this.fishingEnded };
+        return { spot: run.spot.id, phase: run.phase, fish: run.fish?.id ?? null, zone: run.zone, period: run.fish ? FISHING.reel[run.fish.rarity].period : null, reelStart: run.reelStart };
+      },
+      fishCaught: () => (this.state ? { ...this.state.fishing.caught } : {}),
+      /** The fish bites now (no waiting in tests). */
+      fishBite: () => {
+        const run = this.fishingCtl.run;
+        if (run && run.phase === 'wait') run.until = this.elapsed;
+      },
+      /**
+       * Presses the action button with the needle at the middle of the green zone (or, with
+       * `hit` false, at the far left, outside it): the reel's clock is set so the needle is there
+       * now, as a slow test machine can't time a tap to the frame.
+       */
+      fishAim: (hit = true): string | null => {
+        const run = this.fishingCtl.run;
+        if (!run || run.phase !== 'reel' || !run.zone || !run.fish) return null;
+        const period = FISHING.reel[run.fish.rarity].period;
+        const at = hit ? (run.zone.from + run.zone.to) / 2 : 0;
+        run.reelStart = performance.now() - (at * period * 1000) / 2;
+        this.interact();
+        return this.fishingCtl.run?.phase ?? 'ended';
+      },
       idle: () => {
         this.lastActivityAt = -Infinity;
         this.lastSuggestAt = -Infinity;
@@ -1926,6 +2085,12 @@ export class Game implements GameCommands {
   private readonly npcPoint = new THREE.Vector3();
   private readonly labelPoint = new THREE.Vector3();
   private hudBoxAt = -Infinity;
+  /** Fishing (v1.10): the session at a spot, and where the line runs. */
+  private readonly fishingCtl = new FishingController();
+  private readonly rodTipAt = new THREE.Vector3();
+  private readonly bobAt = new THREE.Vector3();
+  private nextStepAt = -1;
+  private nextStepView: UiSnapshot['nextStep'] = null;
   private hudBoxCache: ScreenBox[] = [];
 
   /** Whether the camera can see a point of the farm (villagers only skip ahead where it can't). */
@@ -2416,6 +2581,17 @@ export class Game implements GameCommands {
 
   // ---------------------------------------------------------------- HUD
 
+  /** The next step (v1.10), worked out once a second and kept while it says the same. */
+  private nextStepFor(s: GameState, now: number): UiSnapshot['nextStep'] {
+    if (this.elapsed - this.nextStepAt < 1 && this.nextStepAt >= 0) return this.nextStepView;
+    this.nextStepAt = this.elapsed;
+    const next = this.settings.hints && s.tutorial.status !== 'active' ? suggestion(s, now, NO_SKIP) : null;
+    const view = this.nextStepView;
+    if (!next) this.nextStepView = null;
+    else if (!view || view.id !== next.id || view.text !== next.text || view.placeId !== next.placeId) this.nextStepView = { id: next.id, text: next.text, placeId: next.placeId };
+    return this.nextStepView;
+  }
+
   private publishHud(now: number): void {
     const s = this.state;
     if (!s) return;
@@ -2497,6 +2673,21 @@ export class Game implements GameCommands {
         ? { label: t("Make compost from 4 {name}", { name: t(c.name).toLowerCase() }), tool: null, enabled: true }
         : { label: t('Compost bin'), tool: null, enabled: false, reason: t('Bring 4 of any one crop to make compost.') };
     }
+    // v1.10: fishing. While a line is out, the button is the rod whatever is in front.
+    const run = this.fishingCtl.run;
+    if (run) {
+      prompt =
+        run.phase === 'wait'
+          ? { label: t('Reel in'), tool: null, enabled: true }
+          : run.phase === 'bite'
+            ? { label: t('Strike!'), tool: null, enabled: true, urgent: true }
+            : { label: t('Tap when the needle is in the green!'), tool: null, enabled: true, urgent: true };
+    } else if (focus?.kind === 'fishing') {
+      const spot = getFishingSpot(focus.id.slice('fishing:'.length));
+      if (spot && !spotHasWater(spot.water, now)) prompt = { label: t('Fish here'), tool: null, enabled: false, reason: t('The southern kali only runs in the rainy season.') };
+      else if (spot && fishLeft(s, spot.id, now) <= 0) prompt = { label: t('Fish here'), tool: null, enabled: false, reason: t('No more fish bite here today. Try another spot, or come back tomorrow.') };
+      else prompt = { label: t('Fish here'), tool: null, enabled: true };
+    }
 
     const backpack = itemsView(s.backpack);
     const seedOptions = availableSeeds(s.backpack).map((c) => ({ cropId: c.id, name: t(c.displayName), quantity: countItem(s.backpack, c.seed.itemId), color: c.visual.produce }));
@@ -2533,6 +2724,8 @@ export class Game implements GameCommands {
       ...this.progressView(s),
       regionName: t(getRegion(regionAt(this.player.position.x, this.player.position.z))?.name ?? 'Tropical Lowland'),
       tracker: mainQuestView(s),
+      nextStep: this.nextStepFor(s, now),
+      fishing: this.fishingView(),
       journalBadge: claimableCount(s),
       env: this.envView(now),
       placing: this.placing ? { name: t(getStructure(this.placing.kind)?.name ?? ''), valid: this.placing.valid, reason: this.placing.reason, moving: this.placing.moveId !== null, anchored: this.placing.anchor !== null } : null,
@@ -2913,6 +3106,7 @@ export class Game implements GameCommands {
     this.audio?.setVolumes(this.settings.masterVolume, this.settings.ambienceVolume, this.settings.muted);
     this.camera.sensitivity = this.settings.cameraSensitivity;
     this.camera.invertY = this.settings.invertCameraY;
+    if (this.renderer) this.renderer.brightNights = this.settings.brightNights;
     if (this.renderer) {
       const isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
       const q = resolveQuality(this.settings.graphicsQuality, isTouch, window.devicePixelRatio || 1);

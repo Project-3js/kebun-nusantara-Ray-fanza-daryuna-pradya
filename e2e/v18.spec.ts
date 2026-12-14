@@ -144,7 +144,11 @@ test('skipping the tutorial: keep tips and the field shows the way; or skip ever
   // skipping; on a slow machine play time runs behind the clock, so the test doesn't wait for it.)
   await debug(page, (d) => d.idle());
   await expect.poll(async () => (await debug(page, (d) => d.hint()))?.id, { timeout: 20_000 }).toBe('start');
-  await expect(tip(page)).toContainText('Start farming: till a plot in the field with the hoe');
+  // v1.10: a suggestion is the quest card's next step (it glows), not a tip of its own.
+  const next = page.getByLabel('Current quest').locator('.tracker__next');
+  await expect(next).toContainText('Start farming: till a plot in the field with the hoe');
+  await expect(page.getByLabel('Current quest')).toHaveClass(/is-nudge/);
+  await expect(tip(page)).toHaveCount(0);
 
   // Replay the tutorial and skip everything this time: tips go off (place names stay).
   await press(isMobile, page.getByRole('button', { name: 'Pause' }));

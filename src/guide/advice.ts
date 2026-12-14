@@ -9,6 +9,7 @@ import { claimableCount } from '../game/worldView';
 import { mark, t } from '../i18n/i18n';
 import { summarize, usedSlots } from '../inventory/inventory';
 import type { GuidePlace } from './places';
+import { fishLeft } from '../fishing/fishing';
 
 /**
  * What the game tells a player who skipped the tutorial, or forgot it (v1.8): a short word
@@ -110,6 +111,8 @@ export function suggestion(state: GameState, now: number, skip: ReadonlySet<stri
     add('wait-orders', t('While crops grow: see what villagers want at the order board.'), 'order-board');
     add('wait-talk', t('While crops grow: talk to the villagers. Some have jobs for you.'), 'warung');
     if (produce.some((s) => s.quantity >= 4)) add('wait-compost', t('While crops grow: make compost from 4 of any crop at the compost bin.'), 'compost-bin');
+    // v1.10: fishing at the embung.
+    if (fishLeft(state, 'embung', now) > 0) add('wait-fish', t('While crops grow: go fishing at the landing by the embung.'), 'fishing:embung');
   }
   return out[0] ?? null;
 }
@@ -137,6 +140,7 @@ export function guideActivities(state: GameState, touch: boolean): GuideActivity
     { id: 'weeds', title: t('Clear weeds'), how: pick(t('Pick the sickle (7) and press E by a weed patch. Weeds give fiber.'), t('Pick the sickle and tap the action button by a weed patch. Weeds give fiber.')), done: Object.keys(state.nature.weeds).length > 0 },
     { id: 'rice', title: t('Grow rice'), how: t('Plant rice in the sawah. In the dry season, start the water pump first. When birds come for the rice, pull the tali kaleng.'), done: null },
     { id: 'orders', title: t('Fill orders'), how: t('The order board lists what villagers want. Deliver it for coins and XP.'), done: s.ordersDelivered > 0 },
+    { id: 'fish', title: t('Go fishing'), how: pick(t('Stand on a landing by the embung or the kali and press E to cast. When the float bobs, press E to strike, then again when the needle is in the green.'), t('Stand on a landing by the embung or the kali and tap the action button to cast. When the float bobs, tap to strike, then again when the needle is in the green.')), done: Object.keys(state.fishing.caught).length > 0 },
     { id: 'goods', title: t('Make goods'), how: t('The mill and the sambal kitchen turn your harvest into goods worth more. Each new region has a workshop of its own to build.'), done: s.produced > 0 },
     { id: 'villagers', title: t('Talk to villagers'), how: t('Villagers go about their day around the village. Talk to them for news and jobs.'), done: state.quests.side.length > 0 || state.quests.sideDone.length > 0 },
     { id: 'build', title: t('Build'), how: t('The hammer at the top builds coops, pens, torches and paths.'), done: state.structures.length > 0 },

@@ -11,13 +11,16 @@ import { EMBUNG_LEVEL, POND_COLLIDER, PUMP, ROPE_POST, Sawah } from './sawah';
 import { buildStructures } from './structures';
 import { Farmhouse, farmhouseColliders, farmhouseFloorAt } from './farmhouse';
 import { capingGeometry } from '../player/characterModel';
-import { buildTerrain, buildWater, terrainHeight } from './terrain';
+import { buildTerrain, buildWater, naturalHeight, terrainHeight } from './terrain';
+import { levelAt, nearKali } from './kali';
 import { buildVegetation, type VegetationSet } from './vegetation';
 import { constrainToWorld } from './walkable';
 import { freeze } from '../rendering/adaptiveResolution';
 import type { WalkInBuilding } from './walkIn';
 import { buildWarung, warungColliders, warungPlayerColliders } from './warung';
 import { buildKali, type KaliSet } from './kaliView';
+import { buildFishingSpots, type FishingView } from './fishingView';
+import type { FishingSpot } from '../config/fishing';
 
 export interface PropTarget {
   id: 'seed-crate' | 'compost-bin' | 'well' | 'pump' | 'rope';
@@ -49,6 +52,8 @@ export class World {
   private readonly water: THREE.Mesh;
   /** The kali (v1.9): the spring stream into the embung and the spill out of it. */
   readonly kali: KaliSet;
+  /** The fishing spots' landings, and the line and float while fishing (v1.10). */
+  readonly fishing: FishingView;
   private readonly terrain: THREE.Mesh;
   private readonly staticColliders: Collider[];
   /** The same for villagers: the market's counter instead of the whole stall (v1.6). */
@@ -77,7 +82,8 @@ export class World {
     this.farmhouse = new Farmhouse(cache, capingGeometry);
     this.sawah = new Sawah(cache);
     this.warung = buildWarung(cache);
-    this.root.add(terrain, this.water, this.kali.group, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group, this.sawah.group, this.warung);
+    this.fishing = buildFishingSpots(cache, (x, z) => this.heightAt(x, z));
+    this.root.add(terrain, this.water, this.kali.group, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group, this.sawah.group, this.warung, this.fishing.group);
     // The sambal kitchen's walls only stand once it is built (setExtraColliders, 'kitchen').
     const fixedBuildings = this.buildings.filter((b) => b.id !== 'sambal-kitchen');
     const shared = [...structures.colliders, ...farmhouseColliders(), ...fixedBuildings.flatMap((b) => b.colliders), ...this.vegetation.colliders, ...this.kali.colliders];
@@ -213,6 +219,14 @@ export class World {
     this.facilities.updateDetail(x, z);
     // v1.9: the kali lies in the lowland basin; from the regions behind the hills it can't be seen.
     this.kali.group.visible = Math.hypot(x, z) < 90;
+    this.fishing.group.visible = this.kali.group.visible;
+  }
+
+  /** The water's surface where a fishing spot's float lands (v1.10). */
+  fishingWaterY(spot: FishingSpot): number {
+    if (spot.water === 'embung') return this.embungLevel;
+    const k = nearKali(spot.bob.x, spot.bob.z, naturalHeight);
+    return k ? levelAt(k.id, k.s, naturalHeight) : this.heightAt(spot.bob.x, spot.bob.z);
   }
 
   update(time: number, dt: number): void {

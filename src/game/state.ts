@@ -7,6 +7,7 @@ import type { Plot, ToolId } from '../farming/farming';
 import { fullCan, type WateringCan } from '../farming/wateringCan';
 import { applyDeltas, createContainer, type Container } from '../inventory/inventory';
 import { createTutorialState, type TutorialState } from '../tutorial/tutorial';
+import { createFishingState, type FishingState } from '../fishing/fishing';
 
 export interface ProductionJob {
   /** Unique, never reused: makes completion idempotent. */
@@ -167,6 +168,8 @@ export interface GameState {
   selectedSeedCropId: string | null;
   tutorial: TutorialState;
   stats: GameStats;
+  /** Fishing (v1.10, schema 12): the fish caught, and what each spot has given today. */
+  fishing: FishingState;
 }
 
 /** Slot capacity of every production storage; the binding limit is `storageItems`. */
@@ -230,6 +233,7 @@ export function createNewGameState(now: number): GameState {
     selectedSeedCropId: 'corn',
     tutorial: createTutorialState(),
     stats: emptyStats(),
+    fishing: createFishingState(),
   };
 }
 
@@ -254,6 +258,8 @@ export interface GameSettings {
   hints: boolean;
   /** Tips already given once on this device (v1.8), so they aren't repeated. */
   hintsSeen: string[];
+  /** Nights lit by a brighter moon, so the farm stays easy to see (v1.10; on unless turned off). */
+  brightNights: boolean;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -268,4 +274,5 @@ export const DEFAULT_SETTINGS: GameSettings = {
   placeLabels: true,
   hints: true,
   hintsSeen: [],
+  brightNights: true,
 };

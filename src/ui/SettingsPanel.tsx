@@ -132,6 +132,10 @@ export function SettingsPanel({ allowImport = false }: { allowImport?: boolean }
         </div>
         <p className="hint">{t('Lower quality runs smoother on older phones. Changes to plant density apply the next time you open the game.')}</p>
       </fieldset>
+      <label className="toggle">
+        <input type="checkbox" checked={settings.brightNights} onChange={(e) => void commands.updateSettings({ brightNights: e.target.checked })} />
+        <span>{t('Brighter nights')}</span>
+      </label>
       <label className="field">
         <span className="field__label">
           {t('Camera speed')} <output>{Math.round(settings.cameraSensitivity * 100)}%</output>

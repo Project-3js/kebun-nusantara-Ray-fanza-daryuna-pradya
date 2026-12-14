@@ -206,10 +206,10 @@ describe('checksums and settings', () => {
 
   it('sanitizes settings and falls back to defaults', () => {
     // v1.8: place names and tips are on unless turned off; no tip seen yet.
-    const audio = { masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false, language: 'id', placeLabels: true, hints: true, hintsSeen: [] };
+    const audio = { masterVolume: 0.7, ambienceVolume: 0.8, muted: false, showStats: false, language: 'id', placeLabels: true, hints: true, hintsSeen: [], brightNights: true };
     expect(sanitizeSettings(null)).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 1, invertCameraY: false, ...audio });
     expect(sanitizeSettings({ graphicsQuality: 'ultra', cameraSensitivity: 99, invertCameraY: 'yes', masterVolume: 7, muted: 'no' })).toEqual({ graphicsQuality: 'auto', cameraSensitivity: 2, invertCameraY: false, ...audio, masterVolume: 1 });
-    expect(sanitizeSettings({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en' })).toEqual({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en', placeLabels: true, hints: true, hintsSeen: [] });
+    expect(sanitizeSettings({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en' })).toEqual({ graphicsQuality: 'low', cameraSensitivity: 0.8, invertCameraY: true, masterVolume: 0.2, ambienceVolume: 0, muted: true, showStats: true, language: 'en', placeLabels: true, hints: true, hintsSeen: [], brightNights: true });
     // Settings saved before v1.3 (no language) or with an unknown one get Bahasa Indonesia.
     expect(sanitizeSettings({ language: 'fr' }).language).toBe('id');
     // v1.8 fields: kept when valid, defaults otherwise; the list of tips seen is cleaned and bounded.

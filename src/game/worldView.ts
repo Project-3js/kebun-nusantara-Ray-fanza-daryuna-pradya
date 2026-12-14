@@ -24,6 +24,7 @@ import { isPaddy, isReady } from '../farming/farming';
 import { seasonAt, dayPhase } from '../environment/environment';
 import { usedSlots } from '../inventory/inventory';
 import { facilityActivity } from './economyView';
+import { FISH } from '../config/fishing';
 
 /** Pure builders for the Phase 3 panels: journal, gates, villagers and the worker hut. */
 
@@ -84,6 +85,7 @@ export function journalView(state: GameState, now: number): PanelView {
     discoveries: DISCOVERIES.map((d) => ({ id: d.id, name: state.exploration.discovered.includes(d.id) ? t(d.name) : t('Undiscovered place'), region: t(getRegion(d.region)?.name ?? d.region), found: state.exploration.discovered.includes(d.id) })),
     level: lp.level,
     nextUnlock: nextUnlock(lp.level),
+    fish: FISH.map((f) => ({ id: f.id, name: t(f.name), caught: state.fishing.caught[f.id] ?? 0, hint: t(f.hint), rarity: f.rarity, price: f.sellPrice })),
   };
 }
 

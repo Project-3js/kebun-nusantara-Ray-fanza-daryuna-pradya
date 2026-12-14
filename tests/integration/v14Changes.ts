@@ -24,11 +24,19 @@ function withoutGift(c: Container): Container | null {
  * sambal kitchen; checks that they were added, not built and empty.
  */
 export function beforeV19(state: object): Record<string, unknown> {
-  const s = { ...(state as Record<string, unknown>) };
+  const s = beforeV110(state);
   const buildings = s.buildings as Array<{ id: string; owned: boolean; level: number; queue: unknown[]; storage: Container }>;
   expect(buildings.slice(2).map((b) => b.id)).toEqual(['tea-house', 'spice-shed', 'fruit-kitchen']);
   expect(buildings.slice(2).every((b) => !b.owned && b.level === 1 && b.queue.length === 0 && b.storage.stacks.length === 0)).toBe(true);
   s.buildings = buildings.slice(0, 2);
+  return s;
+}
+
+/** The loaded state without v1.10's fishing (schema 12); checks that nothing is caught yet. */
+export function beforeV110(state: object): Record<string, unknown> {
+  const s = { ...(state as Record<string, unknown>) };
+  expect(s.fishing).toEqual({ caught: {}, day: -1, bySpot: {} });
+  delete s.fishing;
   return s;
 }
 

@@ -104,7 +104,7 @@ describe('main quests', () => {
 describe('side quests', () => {
   it('are offered by their villager when requirements are met', () => {
     const s = createNewGameState(T0);
-    expect(sideQuestsOffered(s, 'mbok-ijah').map((q) => q.id)).toEqual(['side-ijah-tomato']);
+    expect(sideQuestsOffered(s, 'mbok-ijah').map((q) => q.id)).toEqual(['side-ijah-tomato', 'side-ijah-lele']);
     expect(sideQuestsOffered(s, 'pak-made')).toEqual([]);
   });
 
@@ -180,6 +180,7 @@ describe('daily quests', () => {
   });
 
   it('only uses objectives that are possible in the starting farm', () => {
-    for (const d of DAILY_POOL) expect(['harvest', 'water', 'plant', 'earn', 'deliver', 'collect', 'forage']).toContain(d.objective.kind);
+    // v1.10: fishing too (the embung and its spot are there from the start).
+    for (const d of DAILY_POOL) expect(['harvest', 'water', 'plant', 'earn', 'deliver', 'collect', 'forage', 'fish']).toContain(d.objective.kind);
   });
 });

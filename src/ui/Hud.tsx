@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useGame } from '../app/GameContext';
 import { useUi, type UiSnapshot, type UiStore } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
+import { needleAt } from '../fishing/fishing';
 import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, GuideIcon, HammerIcon, JournalIcon, MoonIcon, PauseIcon, RainIcon, RotateArrowIcon, SunIcon, TipIcon, ToolIcon, AutoIcon, RainySeasonIcon, DrySeasonIcon } from './icons';
 import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
@@ -11,8 +12,8 @@ import { SEASON_ABOUT, SEASON_NAMES } from '../config/seasons';
 import { useT } from './useT';
 import { swallowGhostClick } from '../input/ghostClick';
 import { mark } from '../i18n/i18n';
+import { TOOL_HELP, TOOL_LABEL, toolHintKey } from './toolHelp';
 
-const TOOL_LABEL: Record<ToolId, string> = { auto: mark('Auto'), hoe: mark('Hoe'), seeds: mark('Seeds'), can: mark('Water'), fertilizer: mark('Compost'), axe: mark('Axe'), sickle: mark('Sickle') };
 
 function TopBar(): ReactElement {
   const { store, commands } = useGame();
@@ -164,23 +165,49 @@ function StatsOverlay(): ReactElement | null {
   );
 }
 
+/**
+ * The quest and what to do next, in one small card (v1.10: it replaced the bigger quest card and
+ * the suggestion tips that popped up beside it, so the screen stays clearer and the next step is
+ * always there). After a while with nothing done, the card nudges instead of a new tip appearing.
+ */
 function QuestTracker(): ReactElement | null {
   const { store, commands } = useGame();
   const q = useUi(store, (s) => s.tracker);
   const tutorial = useUi(store, (s) => s.tutorial);
+  const next = useUi(store, (s) => s.nextStep);
+  const hint = useUi(store, (s) => s.hint);
   const t = useT();
-  if (!q || tutorial) return null;
+  const nudge = hint?.kind === 'suggest';
+  const step = nudge ? hint : next;
+  if (tutorial || (!q && !step)) return null;
   return (
-    <section className={`panel tracker${q.done ? ' is-ready' : ''}`} aria-label={t('Current quest')}>
-      <p className="tutorial__step">{t('Main quest')}</p>
-      <h2 className="tracker__title">{q.title}</h2>
-      <p className="tracker__obj">
-        {q.objective} <strong>{q.current}/{q.target}</strong>
-      </p>
-      {q.done && (
+    <section className={`panel tracker${q?.done ? ' is-ready' : ''}${nudge ? ' is-nudge' : ''}`} aria-label={t('Current quest')}>
+      {q && (
+        <p className="tracker__quest">
+          <span className="tracker__kicker">{t('Main quest')}</span> <b className="tracker__title">{q.title}</b> · {q.objective} <strong>{q.current}/{q.target}</strong>
+        </p>
+      )}
+      {q?.done ? (
         <button className="btn btn--primary btn--small" onClick={() => commands.claimMainQuest(q.id)}>
           {t('Claim reward')}
         </button>
+      ) : (
+        step && (
+          <div className="tracker__next" aria-live="polite">
+            <p>
+              <span className="tracker__arrow" aria-hidden="true">
+                ➜
+              </span>
+              <span className="sr-only">{t('Next step')}: </span>
+              {step.text}
+            </p>
+            {step.placeId && (
+              <button className="btn btn--secondary btn--small" onClick={(e) => { e.currentTarget.blur(); commands.showPlace(step.placeId!); }}>
+                {t('Show it')}
+              </button>
+            )}
+          </div>
+        )
       )}
     </section>
   );
@@ -236,11 +263,46 @@ function Toolbar(): ReactElement {
   const t = useT();
   const [pickerOpen, setPickerOpen] = useState(false);
   const seed = seeds.find((s) => s.cropId === selectedSeed) ?? seeds[0];
+  const wrap = useRef<HTMLDivElement>(null);
+  const settings = useUi(store, (s) => s.settings);
+  // v1.10: what a tool is for, the first time it is chosen and on a long press.
+  const [tip, setTip] = useState<ToolId | null>(null);
+  const press = useRef<{ timer: number; long: boolean }>({ timer: 0, long: false });
+  useEffect(() => {
+    if (!tip) return;
+    const timer = window.setTimeout(() => setTip(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [tip]);
+  const explainOnce = (id: ToolId): void => {
+    const key = toolHintKey(id);
+    if (!settings.hints || settings.hintsSeen.includes(key)) {
+      setTip(null);
+      return;
+    }
+    setTip(id);
+    void commands.updateSettings({ hintsSeen: [...settings.hintsSeen, key] });
+  };
+  const helpText = (id: ToolId): string => t(TOOL_HELP[id].text, { n: TOOL_HELP[id].n ?? 0 });
+  // v1.10: the seed list closes when the player touches anything else.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const away = (e: PointerEvent): void => {
+      if (wrap.current && e.target instanceof Node && !wrap.current.contains(e.target)) setPickerOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [pickerOpen]);
 
   return (
-    <div className="toolbar-wrap">
+    <div className="toolbar-wrap" ref={wrap}>
+      {tip && !(tip === 'seeds' && pickerOpen) && (
+        <div className="panel tool-tip" role="status">
+          <b>{tip === 'seeds' && seed ? seed.name : t(TOOL_LABEL[tip])}</b> {helpText(tip)}
+        </div>
+      )}
       {pickerOpen && (
         <div className="panel seed-picker" role="menu" aria-label={t('Choose seeds')}>
+          <p className="seed-picker__title">{t('Which seeds to plant?')}</p>
           {seeds.length === 0 && <p className="hint">{t('No seeds. Take free corn seeds from the crate by the gate.')}</p>}
           {seeds.map((s) => (
             <button
@@ -258,6 +320,7 @@ function Toolbar(): ReactElement {
               <span className="seed-option__qty">{s.quantity}</span>
             </button>
           ))}
+          <p className="seed-picker__more">{t('More kinds of seeds are sold at the market stall.')}</p>
         </div>
       )}
       <div className="toolbar" role="toolbar" aria-label={t('Tools')} data-tour="toolbar">
@@ -269,18 +332,49 @@ function Toolbar(): ReactElement {
               className={`tool${active ? ' is-on' : ''}`}
               aria-pressed={active}
               aria-label={id === 'seeds' && seed ? t('Seeds: {name}', { name: seed.name }) : id === 'can' ? t('Water: {n} of {max} left', { n: canWater, max: canCapacity }) : t(TOOL_LABEL[id])}
+              aria-haspopup={id === 'seeds' ? 'menu' : undefined}
+              aria-expanded={id === 'seeds' ? pickerOpen : undefined}
+              title={device === 'desktop' ? helpText(id) : undefined}
+              onPointerDown={() => {
+                press.current.long = false;
+                window.clearTimeout(press.current.timer);
+                press.current.timer = window.setTimeout(() => {
+                  press.current.long = true;
+                  setPickerOpen(false);
+                  setTip(id);
+                }, 500);
+              }}
+              onPointerUp={() => window.clearTimeout(press.current.timer)}
+              onPointerLeave={() => window.clearTimeout(press.current.timer)}
+              onPointerCancel={() => window.clearTimeout(press.current.timer)}
+              onContextMenu={(e) => e.preventDefault()}
               onClick={() => {
-                if (id === 'seeds' && active) setPickerOpen((o) => !o);
-                else {
-                  commands.setTool(id);
-                  setPickerOpen(id === 'seeds' && seeds.length > 1 && pickerOpen);
+                // A long press only explains the tool.
+                if (press.current.long) {
+                  press.current.long = false;
+                  return;
                 }
+                // v1.10: choosing Seeds opens the list of seeds at once, so the choice is seen.
+                if (id === 'seeds') {
+                  if (!active) commands.setTool(id);
+                  setPickerOpen((o) => (active ? !o : true));
+                } else {
+                  commands.setTool(id);
+                  setPickerOpen(false);
+                }
+                if (!active) explainOnce(id);
+                else setTip(null);
               }}
             >
               {device === 'desktop' && <span className="tool__key">{i + 1}</span>}
               {id === 'auto' ? <AutoIcon size={22} /> : <ToolIcon tool={id} size={22} />}
               <span className="tool__label">{id === 'seeds' && seed ? seed.name : t(TOOL_LABEL[id])}</span>
               {id === 'seeds' && <span className="tool__badge" style={seed ? { background: seed.color } : undefined}>{seed?.quantity ?? 0}</span>}
+              {id === 'seeds' && (
+                <span className="tool__more" aria-hidden="true">
+                  ▾
+                </span>
+              )}
               {id === 'fertilizer' && <span className="tool__badge tool__badge--soil">{fertilizer}</span>}
               {id === 'can' && (
                 <>
@@ -398,7 +492,7 @@ function ActionControl(): ReactElement | null {
       <div className="action-touch">
         {prompt?.reason && !prompt.enabled && <p className="action-touch__reason">{prompt.reason}</p>}
         <span className="action-ring-wrap" data-tour="action">
-          <button className={`action-button${prompt?.enabled ? ' is-ready' : ''}${hold ? ' is-hold' : ''}`} disabled={!prompt?.enabled} aria-label={prompt ? prompt.label : t('Nothing to do here')} {...buttonHold}>
+          <button className={`action-button${prompt?.enabled ? ' is-ready' : ''}${hold ? ' is-hold' : ''}${prompt?.urgent ? ' is-urgent' : ''}`} disabled={!prompt?.enabled} aria-label={prompt ? prompt.label : t('Nothing to do here')} {...buttonHold}>
             <ToolIcon tool={prompt?.tool ?? null} size={34} />
           </button>
           {hold && <ChopProgress store={store} done={hold.done} total={hold.total} variant="ring" />}
@@ -410,7 +504,7 @@ function ActionControl(): ReactElement | null {
 
   if (!prompt) return walking ? <div className="prompt prompt--quiet">{t('Walking…')}</div> : null;
   return (
-    <div className={`prompt${prompt.enabled ? '' : ' is-disabled'}${hold ? ' prompt--hold' : ''}`} role="status" data-tour="action">
+    <div className={`prompt${prompt.enabled ? '' : ' is-disabled'}${hold ? ' prompt--hold' : ''}${prompt.urgent ? ' prompt--urgent' : ''}`} role="status" data-tour="action">
       {prompt.enabled && <kbd>{hold ? t('Hold E') : 'E'}</kbd>}
       <ToolIcon tool={prompt.tool} size={18} />
       <span className="prompt__label">{prompt.label}</span>
@@ -421,6 +515,42 @@ function ActionControl(): ReactElement | null {
           <button className="prompt__press" aria-label={t('{action}: press and hold', { action: prompt.label })} {...promptHold} />
         </>
       )}
+    </div>
+  );
+}
+
+/** Fishing (v1.10): what to wait for, the bite, and the reel's bar with its green zone. */
+function FishingBar(): ReactElement | null {
+  const { store } = useGame();
+  const f = useUi(store, (s) => s.fishing);
+  const t = useT();
+  const needle = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!f || f.phase !== 'reel') return;
+    let raf = 0;
+    const step = (): void => {
+      const x = needleAt((performance.now() - f.reelStart) / 1000, f.period);
+      if (needle.current) needle.current.style.left = `${x * 100}%`;
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [f]);
+  if (!f) return null;
+  if (f.phase !== 'reel' || !f.zone) {
+    return (
+      <div className={`fishing-cue${f.phase === 'bite' ? ' is-bite' : ''}`} role="status">
+        {f.phase === 'bite' ? t('A bite! Strike now!') : t('Wait for the float to bob…')}
+      </div>
+    );
+  }
+  return (
+    <div className="fishing-bar" role="status" aria-label={t('Reel it in')}>
+      <p>{t('Tap when the needle is in the green!')}</p>
+      <div className="fishing-bar__track">
+        <span className="fishing-bar__zone" style={{ left: `${f.zone.from * 100}%`, width: `${(f.zone.to - f.zone.from) * 100}%` }} />
+        <span ref={needle} className="fishing-bar__needle" />
+      </div>
     </div>
   );
 }
@@ -505,7 +635,8 @@ function HintChip(): ReactElement | null {
   const hint = useUi(store, (s) => s.hint);
   const busy = useUi(store, tipHidden);
   const t = useT();
-  if (!hint || busy) return null;
+  // v1.10: suggestions are the quest card's next step; only first meetings pop up here.
+  if (!hint || busy || hint.kind === 'suggest') return null;
   return (
     <aside key={hint.id} className={`hint-chip hint-chip--${hint.kind}`} aria-label={t('Tip')} aria-live="polite">
       <span className="hint-chip__icon" aria-hidden="true">
@@ -532,9 +663,12 @@ export function Hud(): ReactElement {
   const placing = useUi(store, (s) => s.placing);
   const sleeping = useUi(store, (s) => s.sleeping);
   // On a touch screen a tip sits where the quest card is; the card steps aside meanwhile.
-  const tip = useUi(store, (s) => s.hint !== null && !tipHidden(s));
+  // v1.10: suggestions live in the quest card, so only a first-meeting tip takes its place.
+  const tip = useUi(store, (s) => s.hint !== null && s.hint.kind === 'first' && !tipHidden(s));
+  // v1.10: while fishing, the cards step aside for the float and the reel.
+  const fishing = useUi(store, (s) => s.fishing !== null);
   return (
-    <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}${tip ? ' hud--tip' : ''}`}>
+    <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}${tip ? ' hud--tip' : ''}${fishing ? ' hud--fishing' : ''}`}>
       {/* Also while placing: the joystick walks the farmer, a finger elsewhere moves the building. */}
       {device === 'touch' && <Joystick />}
       <TopBar />
@@ -546,6 +680,7 @@ export function Hud(): ReactElement {
         <PlotCard />
       </div>
       <Toasts />
+      <FishingBar />
       {!placing && (
         <div className="hud__bottom">
           <Toolbar />

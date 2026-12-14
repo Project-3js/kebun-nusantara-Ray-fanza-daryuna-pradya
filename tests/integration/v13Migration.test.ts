@@ -30,7 +30,7 @@ describe('v1.2 → v1.3 → v1.4 (schemas 8 and 9: the guided tutorial, the padd
     // Every field but the tutorial's step number (and v1.4's paddies and seedlings) is exactly as saved.
     const kept = beforeV14(state, (old.plots as unknown[]).length);
     for (const key of Object.keys(old)) if (key !== 'tutorial') expect(kept[key], key).toEqual(old[key]);
-    expect(Object.keys(state).sort()).toEqual(Object.keys(old).sort());
+    expect(Object.keys(state).sort()).toEqual([...Object.keys(old), 'fishing'].sort());
     expect(state.tutorial.status).toBe('active');
     expect(state.tutorial.seen).toEqual(old.tutorial.seen);
     // The player was about to water: first the new explanation of the tools, then watering.

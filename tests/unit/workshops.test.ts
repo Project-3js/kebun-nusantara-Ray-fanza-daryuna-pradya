@@ -117,7 +117,7 @@ describe('schema 10 → 11 (v1.9)', () => {
   });
 
   it('adds the three workshops, not built, after the mill and the sambal kitchen', () => {
-    expect(SCHEMA_VERSION).toBe(11);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(11);
     const before = v10([]);
     const out = migrate(before, 10);
     expect(out.ok).toBe(true);

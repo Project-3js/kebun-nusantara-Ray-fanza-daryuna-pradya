@@ -3,6 +3,9 @@ import { useGame } from '../app/GameContext';
 import type { GuideTab, PanelView } from '../app/uiStore';
 import { mark } from '../i18n/i18n';
 import { useT } from './useT';
+import { TOOLS } from '../farming/farming';
+import { AutoIcon, ToolIcon } from './icons';
+import { TOOL_HELP, TOOL_LABEL } from './toolHelp';
 
 /** What each numbered part of the touch screen does (v1.9), matching the little map. */
 const TOUCH_CONTROLS = [
@@ -10,7 +13,7 @@ const TOUCH_CONTROLS = [
   { n: 2, title: mark('The view'), how: mark('Drag one finger to turn the camera. Pinch with two fingers to zoom in or out.') },
   { n: 3, title: mark('Tap things'), how: mark('Tap a field, a tree, a villager or a building: the farmer walks there. Tap it again to use it.') },
   { n: 4, title: mark('Big button'), how: mark('Does what is written under it. Hold it to chop a tree.') },
-  { n: 5, title: mark('Tools'), how: mark('Auto picks the right step for you, or choose a tool yourself.') },
+  { n: 5, title: mark('Tools'), how: mark('Auto picks the right step for you, or choose a tool yourself (each one is explained below). Hold a tool to see what it is for.') },
   { n: 6, title: mark('Top buttons'), how: mark('Guide, Build, Journal, Backpack and Pause.') },
 ] as const;
 
@@ -54,18 +57,42 @@ function TouchMap(): ReactElement {
   );
 }
 
+/** Every tool with what it is for (v1.10). */
+function Tools(): ReactElement {
+  const t = useT();
+  return (
+    <>
+      <h3 className="guide__sub">{t('What each tool does')}</h3>
+      <ul className="ctl-tools">
+        {TOOLS.map((id) => (
+          <li key={id}>
+            {id === 'auto' ? <AutoIcon size={24} /> : <ToolIcon tool={id} size={24} />}
+            <div>
+              <h3>{t(TOOL_LABEL[id])}</h3>
+              <p>{t(TOOL_HELP[id].text, { n: TOOL_HELP[id].n ?? 0 })}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function Controls({ touch }: { touch: boolean }): ReactElement {
   const t = useT();
   if (!touch) {
     return (
-      <dl className="ctl-keys">
-        {KEY_CONTROLS.map((k) => (
-          <div key={k.keys}>
-            <dt>{t(k.keys)}</dt>
-            <dd>{t(k.how)}</dd>
-          </div>
-        ))}
-      </dl>
+      <>
+        <dl className="ctl-keys">
+          {KEY_CONTROLS.map((k) => (
+            <div key={k.keys}>
+              <dt>{t(k.keys)}</dt>
+              <dd>{t(k.how)}</dd>
+            </div>
+          ))}
+        </dl>
+        <Tools />
+      </>
     );
   }
   return (
@@ -84,6 +111,7 @@ function Controls({ touch }: { touch: boolean }): ReactElement {
           </li>
         ))}
       </ol>
+      <Tools />
     </div>
   );
 }

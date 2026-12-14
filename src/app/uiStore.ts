@@ -27,6 +27,19 @@ export interface PromptView {
   reason?: string;
   /** A press-and-hold action (chopping), with its saved progress so far. */
   hold?: { done: number; total: number };
+  /** Needs doing now (a fish biting, v1.10): the button pulses. */
+  urgent?: boolean;
+}
+
+/** Fishing in progress (v1.10): the reel's bar moves in real time from `reelStart`. */
+export interface FishingView {
+  phase: 'wait' | 'bite' | 'reel';
+  zone: { from: number; to: number } | null;
+  /** Seconds for the needle across and back. */
+  period: number;
+  /** performance.now() when the needle set off. */
+  reelStart: number;
+  reelTime: number;
 }
 
 /** The axe swing in progress while chopping is held: progress grows to `to` over `ms`. */
@@ -212,6 +225,8 @@ export type PanelView =
       discoveries: Array<{ id: string; name: string; region: string; found: boolean }>;
       level: number;
       nextUnlock: { level: number; items: string[] } | null;
+      /** v1.10: every fish, with how many were caught (0: not yet, shown as a silhouette). */
+      fish: Array<{ id: string; name: string; caught: number; hint: string; rarity: 'common' | 'uncommon' | 'rare'; price: number }>;
     }
   | {
       kind: 'gate';
@@ -371,6 +386,9 @@ export interface UiSnapshot {
    * next. `placeId`: the Show button turns the camera there.
    */
   hint: { id: string; text: string; placeId: string | null; kind: 'first' | 'suggest' } | null;
+  /** What to do next, always shown with the quest (v1.10); null when tips are off or in the tutorial. */
+  nextStep: { id: string; text: string; placeId: string | null } | null;
+  fishing: FishingView | null;
   /** Set only while a chop swing is under way; cleared when it lands or stops. */
   chopSwing: ChopSwingView | null;
   /** Going to bed or getting up ('settling': controls inert) or asleep (night falls). */
@@ -416,6 +434,8 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   stats: null,
   wake: null,
   hint: null,
+  nextStep: null,
+  fishing: null,
   chopSwing: null,
   sleeping: 'none',
   panel: null,

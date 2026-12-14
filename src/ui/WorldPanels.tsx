@@ -3,6 +3,7 @@ import { useGame } from '../app/GameContext';
 import type { PanelView, QuestView } from '../app/uiStore';
 import { formatDuration } from '../farming/growth';
 import { useT } from './useT';
+import { ItemIcon } from './ItemIcon';
 
 function Progress({ q }: { q: QuestView }): ReactElement {
   const t = useT();
@@ -81,16 +82,19 @@ function QuestCard({ q, onClaim, extra }: { q: QuestView; onClaim?: () => void; 
 export function JournalPanel({ view }: { view: Extract<PanelView, { kind: 'journal' }> }): ReactElement {
   const { commands } = useGame();
   const t = useT();
-  const [tab, setTab] = useState<'main' | 'side' | 'daily' | 'places'>('main');
+  const [tab, setTab] = useState<'main' | 'side' | 'daily' | 'places' | 'fish'>('main');
+  const caught = view.fish.filter((f) => f.caught > 0).length;
   const tabs: Array<[typeof tab, string]> = [
     ['main', t('Main')],
     ['side', t('Side ({n})', { n: view.side.length })],
     ['daily', t('Daily')],
     ['places', t('Places')],
+    // v1.10: the fish caught so far.
+    ['fish', t('Fish {n}/{total}', { n: caught, total: view.fish.length })],
   ];
   return (
     <div className="journal">
-      <div className="segmented segmented--four" role="tablist" aria-label={t('Journal')}>
+      <div className="segmented segmented--five" role="tablist" aria-label={t('Journal')}>
         {tabs.map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
             {label}
@@ -122,6 +126,27 @@ export function JournalPanel({ view }: { view: Extract<PanelView, { kind: 'journ
               }
             />
           ))}
+        </div>
+      )}
+      {tab === 'fish' && (
+        <div className="stack">
+          <p className="hint">{t('Fish at the landings by the embung and the kali: cast, wait for the float to bob, strike, then stop the needle in the green.')}</p>
+          <ul className="fish-list">
+            {view.fish.map((f) => (
+              <li key={f.id} className={`fish-list__item${f.caught > 0 ? '' : ' is-unknown'}`}>
+                <span className="fish-list__icon">
+                  <ItemIcon itemId={f.id} size={34} />
+                </span>
+                <div>
+                  <h3>
+                    {f.caught > 0 ? f.name : '???'} {f.rarity !== 'common' && <span className={`fish-list__rarity is-${f.rarity}`}>{f.rarity === 'rare' ? t('Rare') : t('Uncommon')}</span>}
+                  </h3>
+                  <p>{f.hint}</p>
+                  {f.caught > 0 && <p className="fish-list__count">{t('Caught {n} · {price} coins each', { n: f.caught, price: f.price })}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {tab === 'daily' && (

@@ -13,6 +13,8 @@ export type Objective =
   | { kind: 'deliver'; count: number }
   | { kind: 'discover'; count: number }
   | { kind: 'forage'; count: number }
+  /** v1.10: fish landed (of one kind, if set). */
+  | { kind: 'fish'; count: number; fishId?: string }
   | { kind: 'reach-level'; level: number }
   | { kind: 'own-building'; buildingId: string }
   | { kind: 'hire'; count: number }
@@ -77,6 +79,9 @@ export const SIDE_QUESTS: readonly SideQuestDefinition[] = [
   // v1.4: rice. Kang Asep fills the village lumbung with gabah; Mbok Ijah cooks with beras.
   { id: 'side-asep-gabah', giver: 'kang-asep', minLevel: 1, region: 'tropical-lowland', title: 'Gabah for the village lumbung', description: 'Kang Asep asks for 10 unhulled rice for the village lumbung.', objective: { kind: 'bring', itemId: 'rice', count: 10 }, reward: { coins: 45, xp: 30, items: [{ itemId: 'fertilizer', quantity: 2 }] } },
   { id: 'side-ijah-beras', giver: 'mbok-ijah', minLevel: 2, region: 'tropical-lowland', title: 'Rice for the warung', description: 'Mbok Ijah needs 6 milled rice. No rice, no meal!', objective: { kind: 'bring', itemId: 'rice-grain', count: 6 }, reward: { coins: 90, xp: 45 } },
+  // v1.10: fish for the warung (pecel lele, ikan bakar).
+  { id: 'side-ijah-lele', giver: 'mbok-ijah', minLevel: 1, region: 'tropical-lowland', title: 'Pecel lele tonight', description: 'Mbok Ijah wants 3 catfish for pecel lele. They bite at the embung at night.', objective: { kind: 'bring', itemId: 'lele', count: 3 }, reward: { coins: 90, xp: 35 } },
+  { id: 'side-asep-mas', giver: 'kang-asep', minLevel: 1, region: 'tropical-lowland', title: 'Ikan bakar for the family', description: 'Kang Asep would like 2 carp from the embung for ikan bakar.', objective: { kind: 'bring', itemId: 'ikan-mas', count: 2 }, reward: { coins: 50, xp: 25 } },
   { id: 'side-asep-forage', giver: 'kang-asep', minLevel: 2, region: 'tropical-lowland', title: 'Living off the land', description: 'Forage wild food 3 times. Kang Asep says the hills are generous.', objective: { kind: 'forage', count: 3 }, reward: { coins: 30, xp: 30 } },
   { id: 'side-ijah-sambal', giver: 'mbok-ijah', minLevel: 2, region: 'tropical-lowland', requiresBuilding: 'sambal-kitchen', title: 'A proper sambal', description: 'Bring Mbok Ijah 2 tomato sambal.', objective: { kind: 'bring', itemId: 'sambal', count: 2 }, reward: { coins: 120, xp: 50 } },
   { id: 'side-ijah-cassava', giver: 'mbok-ijah', minLevel: 3, region: 'tropical-lowland', title: 'Getuk for the festival', description: 'Mbok Ijah needs 6 cassava to make getuk.', objective: { kind: 'bring', itemId: 'cassava', count: 6 }, reward: { coins: 90, xp: 40 } },
@@ -107,6 +112,7 @@ export const DAILY_POOL: readonly QuestDefinition[] = [
   { id: 'daily-deliver', title: 'Neighbourly', description: 'Deliver 1 order.', objective: { kind: 'deliver', count: 1 }, reward: { coins: 30, xp: 25 } },
   { id: 'daily-collect', title: 'Fresh from the mill', description: 'Collect 2 products.', objective: { kind: 'collect', count: 2 }, reward: { coins: 25, xp: 20 } },
   { id: 'daily-forage', title: 'Wild gifts', description: 'Forage 2 times.', objective: { kind: 'forage', count: 2 }, reward: { coins: 20, xp: 15 } },
+  { id: 'daily-fish', title: 'Gone fishing', description: 'Catch 3 fish at the embung or the kali.', objective: { kind: 'fish', count: 3 }, reward: { coins: 25, xp: 20 } },
 ];
 
 export const DAILY_COUNT = 3;

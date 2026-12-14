@@ -21,12 +21,14 @@ import { BACKPACK_LEVELS, STRUCTURES, getStructure } from '../config/structures'
 import type { PlacedStructure } from '../game/state';
 import { validatePlacement } from '../structures/placement';
 import { migrateTo11 } from './v11';
+import { getFish, getFishingSpot } from '../config/fishing';
+import type { FishingState } from '../fishing/fishing';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES } from '../config/nature';
 import { fullCan, isValidCan } from '../farming/wateringCan';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 /** Rice seedlings every farm gets with the paddies (v1.4), to try them straight away. */
 export const PADDY_GIFT = { itemId: 'seed-rice', quantity: 4 } as const;
@@ -159,6 +161,8 @@ export const MIGRATIONS: MigrationTable = {
    * to the world: anything built in the way is moved aside or put away (see v11.ts).
    */
   10: (d) => migrateTo11(d),
+  /** v11 → v12 (v1.10): fishing. Nothing caught yet, and every spot full of fish. */
+  11: (d) => ({ ...d, fishing: { caught: {}, day: -1, bySpot: {} } }),
 };
 
 /** A container from saved data, if it is a sound one (the full check comes after migrating). */
@@ -589,11 +593,13 @@ export function validateGameState(input: unknown): Validation<GameState> {
 
   const tutorial = validateTutorial(input.tutorial, errors);
 
+  const fishing = validateFishing(input.fishing, errors);
+
   const st = input.stats;
   const statKeys = ['tilled', 'planted', 'watered', 'fertilized', 'harvested', 'sold', 'ordersDelivered', 'produced', 'foraged', 'discovered', 'questsClaimed'] as const;
   if (!isRecord(st) || !statKeys.every((k) => Number.isInteger(st[k]) && (st[k] as number) >= 0)) errors.push('stats are invalid');
 
-  if (errors.length || !isRecord(p) || !backpack || !tutorial || !isRecord(st) || !warehouse || !buildings || !orders || !regions || !quests || !workers || !exploration || !structures || !nature) return { ok: false, errors };
+  if (errors.length || !fishing || !isRecord(p) || !backpack || !tutorial || !isRecord(st) || !warehouse || !buildings || !orders || !regions || !quests || !workers || !exploration || !structures || !nature) return { ok: false, errors };
 
   const value = {
       createdAt: input.createdAt as number,
@@ -636,12 +642,39 @@ export function validateGameState(input: unknown): Validation<GameState> {
         discovered: st.discovered as number,
         questsClaimed: st.questsClaimed as number,
       },
+      fishing,
   } satisfies GameState;
   for (const placed of value.structures) {
     const check = validatePlacement(value, placed.kind, placed.gx, placed.gz, placed.rot, { ignoreId: placed.id });
     if (!check.ok) return { ok: false, errors: [`structure ${placed.id}: ${check.reason}`] };
   }
   return { ok: true, value };
+}
+
+/** Fishing (v1.10): counts of known fish and spots, whole and not negative. */
+function validateFishing(input: unknown, errors: string[]): FishingState | null {
+  if (!isRecord(input) || !isRecord(input.caught) || !isRecord(input.bySpot) || !Number.isInteger(input.day)) {
+    errors.push('fishing is invalid');
+    return null;
+  }
+  const count = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+  const caught: Record<string, number> = {};
+  for (const [id, n] of Object.entries(input.caught)) {
+    if (!getFish(id) || !count(n)) {
+      errors.push(`fishing: bad catch ${id}`);
+      return null;
+    }
+    caught[id] = n;
+  }
+  const bySpot: Record<string, number> = {};
+  for (const [id, n] of Object.entries(input.bySpot)) {
+    if (!getFishingSpot(id) || !count(n)) {
+      errors.push(`fishing: bad spot ${id}`);
+      return null;
+    }
+    bySpot[id] = n;
+  }
+  return { caught, day: input.day as number, bySpot };
 }
 
 const QUALITIES: readonly GraphicsQuality[] = ['auto', 'high', 'balanced', 'low'];
@@ -667,6 +700,8 @@ export function sanitizeSettings(input: unknown): GameSettings {
     hintsSeen: Array.isArray(input.hintsSeen)
       ? [...new Set(input.hintsSeen.filter((h): h is string => typeof h === 'string' && h.length > 0 && h.length <= 64))].slice(0, MAX_HINTS_SEEN)
       : [],
+    // v1.10: settings saved before have none, so nights start bright.
+    brightNights: typeof input.brightNights === 'boolean' ? input.brightNights : DEFAULT_SETTINGS.brightNights,
   };
 }
 

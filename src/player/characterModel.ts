@@ -18,7 +18,7 @@ const STRAW = '#ddb86b';
 const STRAW_DARK = '#b08a45';
 const DARK = '#3a2a1c';
 
-export type ToolVisual = 'none' | 'hoe' | 'can' | 'seeds' | 'fertilizer' | 'axe' | 'sickle' | 'broom' | 'ladle' | 'basket';
+export type ToolVisual = 'none' | 'hoe' | 'can' | 'seeds' | 'fertilizer' | 'axe' | 'sickle' | 'broom' | 'ladle' | 'basket' | 'rod';
 
 /**
  * Things villagers carry besides a tool in the right hand (v1.6): a sack on the shoulder, a
@@ -37,6 +37,8 @@ export interface CharacterRig {
   legR: THREE.Group;
   toolSocket: THREE.Group;
   tools: Record<Exclude<ToolVisual, 'none'>, THREE.Mesh>;
+  /** The tip of the fishing rod (v1.10), where the line hangs from. */
+  rodTip: THREE.Object3D;
   /** Things carried (v1.6), each hidden until used. */
   carries: Record<Exclude<CarryVisual, 'none'>, THREE.Mesh>;
   /** Takes the hat off (for lying in bed) or puts it back on. */
@@ -191,7 +193,16 @@ export function buildCharacter(cache: AssetCache, look: NpcLook = FARMER_LOOK, k
       paint(new THREE.IcosahedronGeometry(0.06, 0), '#f2c230', { position: [-0.05, -0.12, 0.0] }),
       paint(new THREE.IcosahedronGeometry(0.055, 0), '#6aa83e', { position: [0, -0.1, 0.1] }),
     ])),
+    // v1.10: a bamboo fishing rod, held forward and up.
+    rod: toolMesh('tool:rod', () => mergeParts([
+      paint(new THREE.CylinderGeometry(0.012, 0.026, 2.0, 5), '#c9a85a', { position: [0, 0.515, 0.875], rotation: [Math.PI / 2 - 0.6, 0, 0] }),
+      paint(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 6), '#6e4a2c', { position: [0, 0.03, 0.1], rotation: [Math.PI / 2 - 0.6, 0, 0] }),
+      paint(new THREE.TorusGeometry(0.05, 0.012, 4, 8), '#9aa3a8', { position: [0, 0.2, 0.33], rotation: [0, Math.PI / 2, 0] }),
+    ])),
   };
+  const rodTip = new THREE.Object3D();
+  rodTip.position.set(0, 1.08, 1.7);
+  toolSocket.add(rodTip);
 
   // The left hand holds a bowl; the shoulder takes a sack; a banana leaf goes over the head.
   const leftSocket = new THREE.Group();
@@ -227,7 +238,7 @@ export function buildCharacter(cache: AssetCache, look: NpcLook = FARMER_LOOK, k
     headMesh.geometry = visible ? hatted : cache.geometry(`char:${key}:head:bare`, () => headParts(false));
   };
 
-  return { root, body, torso, head, armL, armR, legL, legR, toolSocket, tools, carries, setHatVisible, hat: look.hat };
+  return { root, body, torso, head, armL, armR, legL, legR, toolSocket, tools, rodTip, carries, setHatVisible, hat: look.hat };
 }
 
 /** The farmer's woven caping on its own, resting on its brim (for a hat set down). */

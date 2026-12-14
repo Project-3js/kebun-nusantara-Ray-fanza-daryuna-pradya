@@ -3729,3 +3729,371 @@ input[type='range'] {
   font-size: 13.5px;
   color: var(--ink-soft);
 }
+
+/* ---------- v1.10: seed choice in plain sight ---------- */
+.tool__more {
+  position: absolute;
+  left: 5px;
+  top: 3px;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.75;
+}
+
+.seed-picker__title {
+  margin: 2px 4px 4px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.seed-picker__more {
+  margin: 4px 4px 2px;
+  max-width: 240px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.tool-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  max-width: min(340px, 90vw);
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.ctl-tools {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ctl-tools li {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  align-items: start;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.ctl-tools h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.ctl-tools p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.guide__sub {
+  margin: 16px 0 0;
+  font-size: 15px;
+}
+
+/* ---------- v1.10: a lighter HUD ---------- */
+/* The quest and the next step share one small card. */
+.tracker {
+  padding: 8px 12px;
+}
+
+.tracker__quest {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.tracker__quest .tracker__title {
+  font-size: inherit;
+  color: var(--ink);
+}
+
+.tracker__kicker {
+  margin-right: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--daun);
+}
+
+.tracker__next {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.tracker__next p {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tracker__arrow {
+  margin-right: 4px;
+  color: var(--daun);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.tracker__next .btn {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+.tracker.is-ready .btn {
+  margin-top: 6px;
+  pointer-events: auto;
+}
+
+/* After a while with nothing done, the next step glows for a moment. */
+.tracker.is-nudge {
+  border-left-color: var(--kunyit);
+  animation: tracker-nudge 1.2s ease-in-out 2;
+}
+
+@keyframes tracker-nudge {
+  50% {
+    box-shadow: 0 0 0 4px rgba(242, 178, 51, 0.45), var(--shadow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tracker.is-nudge {
+    animation: none;
+  }
+}
+
+/* Phones: smaller cards and tools, so more of the farm shows. */
+.hud--touch .hud__left {
+  width: min(280px, 37vw);
+}
+
+.hud--touch .plot-card {
+  padding: 8px 11px;
+  max-width: min(230px, 32vw);
+}
+
+.hud--touch .plot-card__title {
+  font-size: 14.5px;
+}
+
+.hud--touch .plot-card__detail {
+  font-size: 12px;
+}
+
+.hud--touch .plot-card .chips {
+  margin-top: 5px;
+  gap: 4px;
+}
+
+.hud--touch .plot-card .chip {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.hud--touch .plot-card .progress {
+  margin-top: 5px;
+  height: 6px;
+}
+
+/* The seed list and a tool's note open over any tip. */
+.hud__bottom:has(.seed-picker, .tool-tip) {
+  z-index: 6;
+}
+
+/* A first-meeting tip takes less room on a phone. */
+.hud--touch .hint-chip {
+  width: min(330px, 42vw);
+  padding: 8px 10px;
+}
+
+.hud--touch .hint-chip__text {
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+@media (max-height: 460px) {
+  .hud--touch .hud__right {
+    width: auto;
+  }
+  .hud--touch .toolbar {
+    padding: 4px;
+    gap: 3px;
+  }
+}
+
+/* ---------- v1.10: fishing ---------- */
+.segmented--five {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.segmented--five button {
+  padding-inline: 4px;
+  font-size: 13px;
+}
+
+.fish-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fish-list__item {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--santan-2);
+}
+
+.fish-list__item h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.fish-list__item p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.fish-list__item.is-unknown .fish-list__icon {
+  filter: brightness(0) opacity(0.35);
+}
+
+.fish-list__count {
+  font-weight: 700;
+  color: var(--ink) !important;
+}
+
+.fish-list__rarity {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  background: var(--daun-soft);
+  color: var(--daun);
+}
+
+.fish-list__rarity.is-rare {
+  background: #fbe6b8;
+  color: #8a5a10;
+}
+
+.fishing-cue,
+.fishing-bar {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 7px 14px;
+  border-radius: var(--r-pill);
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.fishing-cue.is-bite {
+  background: var(--kunyit);
+  color: #2b1d08;
+  animation: fishing-bite 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes fishing-bite {
+  to {
+    transform: translateX(-50%) scale(1.08);
+  }
+}
+
+.fishing-bar {
+  width: min(260px, 40vw);
+  border-radius: 16px;
+  white-space: normal;
+  text-align: center;
+}
+
+.fishing-bar p {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+}
+
+.fishing-bar__track {
+  position: relative;
+  height: 16px;
+  border-radius: var(--r-pill);
+  background: var(--santan-2);
+  overflow: hidden;
+}
+
+.fishing-bar__zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #6fbf55;
+}
+
+.fishing-bar__needle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #3b2a1a;
+}
+
+.action-button.is-urgent {
+  animation: fishing-urgent 0.45s ease-in-out infinite alternate;
+}
+
+.prompt--urgent {
+  border-color: var(--kunyit);
+  box-shadow: 0 0 0 3px rgba(242, 178, 51, 0.5), var(--shadow);
+}
+
+/* A glow only (no change of size), so the button stays put under the thumb. */
+@keyframes fishing-urgent {
+  to {
+    box-shadow: 0 0 0 9px rgba(242, 178, 51, 0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fishing-cue.is-bite,
+  .action-button.is-urgent {
+    animation: none;
+  }
+}
+
+/* On a phone the quest card and tips step aside while fishing (the reel sits there). */
+.hud--touch.hud--fishing .hud__left,
+.hud--touch.hud--fishing .hud__right {
+  display: none;
+}

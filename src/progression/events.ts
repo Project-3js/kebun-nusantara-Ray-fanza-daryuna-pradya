@@ -3,6 +3,7 @@ import { XP } from '../config/progression';
 import type { GameState } from '../game/state';
 import { recordQuestEvents } from '../quests/quests';
 import { addXp } from './progression';
+import { fishXp } from '../fishing/fishing';
 
 /** Things the player did. They drive XP and quest progress from one place. */
 export type GameEvent =
@@ -26,7 +27,9 @@ export type GameEvent =
   | { type: 'buy-animal' }
   | { type: 'chop' }
   | { type: 'fell'; treeId: string }
-  | { type: 'clear'; patchId: string };
+  | { type: 'clear'; patchId: string }
+  /** v1.10: a fish landed. */
+  | { type: 'fish'; fishId: string };
 
 export function xpForEvent(e: GameEvent): number {
   switch (e.type) {
@@ -74,6 +77,8 @@ export function xpForEvent(e: GameEvent): number {
       return 6;
     case 'clear':
       return 2;
+    case 'fish':
+      return fishXp(e.fishId);
   }
 }
 

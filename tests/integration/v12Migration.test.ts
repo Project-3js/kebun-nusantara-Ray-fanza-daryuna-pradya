@@ -28,7 +28,7 @@ describe('v1.1 → v1.2 (schema 7: the watering can)', () => {
     const old = V11.data as Record<string, unknown>;
     const kept = beforeV14(state, (old.plots as unknown[]).length);
     for (const key of Object.keys(old)) expect(kept[key], key).toEqual(old[key]);
-    expect(Object.keys(state).sort()).toEqual([...Object.keys(old), 'wateringCan'].sort());
+    expect(Object.keys(state).sort()).toEqual([...Object.keys(old), 'wateringCan', 'fishing'].sort());
     expect(state.wateringCan).toEqual({ water: CAN_CAPACITY });
     // The watering done in v1.1 still counts.
     expect(state.plots[0]!.state).toMatchObject({ kind: 'planted', cropId: 'corn' });

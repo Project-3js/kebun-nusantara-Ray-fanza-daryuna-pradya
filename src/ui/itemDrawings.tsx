@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { CROPS } from '../config/crops';
+import { FISH, type FishDefinition } from '../config/fishing';
 
 /**
  * Pictures of the game's items (v1.4), drawn for this game as small flat SVG "stickers":
@@ -803,6 +804,46 @@ const HARVESTS: Readonly<Record<string, Draw>> = {
   rice,
 };
 
+/** A fish (v1.10), drawn from its colours and shape. */
+function fishPicture(f: FishDefinition): Draw {
+  const { body, back, belly } = f.colors;
+  if (f.shape === 'prawn') {
+    return () => (
+      <>
+        <path d="M7 12 C 9 6, 20 5, 24 10 C 27 14, 25 20, 20 22 L 22 27 L 17 25 L 18 21 C 13 21, 9 18, 7 12 Z" fill={body} {...o} />
+        <path d="M10 12 C 13 9, 19 9, 22 12" fill="none" stroke={back} strokeWidth={1.4} />
+        <path d="M11 15 C 14 13, 19 13, 22 15" fill="none" stroke={back} strokeWidth={1.2} />
+        <path d="M7 12 L 3 5 M 8 11 L 2 9" fill="none" stroke={LINE} strokeWidth={0.9} strokeLinecap="round" />
+        <circle cx={9.5} cy={10.5} r={1.1} fill={LINE} />
+        {shine('M14 8.4 C 17 7.6, 20 8, 22 9.4')}
+      </>
+    );
+  }
+  if (f.shape === 'eel') {
+    return () => (
+      <>
+        <path d="M4 20 C 8 12, 12 12, 15 17 C 18 22, 22 22, 25 15 C 26 12, 28 11, 29 12 C 27 14, 27 18, 25 21 C 22 26, 16 25, 13 20 C 11 17, 9 18, 6 22 Z" fill={body} {...o} />
+        <path d="M7 19 C 10 15, 12 15, 14 18" fill="none" stroke={belly} strokeWidth={1.2} />
+        <circle cx={26.4} cy={13.4} r={0.9} fill={LINE} />
+        {shine('M17 20.6 C 19 22, 21 21.6, 23 19')}
+      </>
+    );
+  }
+  const long = f.shape === 'long';
+  const ry = long ? 5.2 : 7.2;
+  return () => (
+    <>
+      <path d={`M24 16 L 30 ${16 - ry + 1} L 29 16 L 30 ${16 + ry - 1} Z`} fill={back} {...o} />
+      <ellipse cx={14} cy={16} rx={long ? 11.5 : 10.5} ry={ry} fill={body} {...o} />
+      <path d={`M${long ? 5 : 6} ${16 + ry * 0.35} C 11 ${16 + ry * 0.95}, 18 ${16 + ry * 0.95}, 23 ${16 + ry * 0.4}`} fill="none" stroke={belly} strokeWidth={2.2} strokeLinecap="round" />
+      <path d={`M10 ${16 - ry + 0.4} C 13 ${16 - ry - 2.4}, 17 ${16 - ry - 2.2}, 20 ${16 - ry + 1}`} fill={back} {...o} />
+      <circle cx={long ? 6.6 : 7.4} cy={14.4} r={1.2} fill={LINE} />
+      {long && <path d="M4 17.5 L 1.5 20 M 4.4 18 L 3 22" fill="none" stroke={LINE} strokeWidth={0.8} strokeLinecap="round" />}
+      {shine(`M11 ${16 - ry + 2.2} C 14 ${16 - ry + 1.4}, 18 ${16 - ry + 1.6}, 21 ${16 - ry + 3}`)}
+    </>
+  );
+}
+
 /** Drawings by item id: every harvest, its seeds (a sack) or sapling (a polybag), and the goods. */
 export const ITEM_DRAWINGS: Readonly<Record<string, Draw>> = (() => {
   const out: Record<string, Draw> = { ...HARVESTS };
@@ -832,6 +873,7 @@ export const ITEM_DRAWINGS: Readonly<Record<string, Draw>> = (() => {
     'candied-salak': candiedSalak,
     'fruit-ice': fruitIce,
     'durian-dodol': durianDodol,
+    ...Object.fromEntries(FISH.map((f) => [f.id, fishPicture(f)])),
     fertilizer: compost,
     wood,
     fiber,

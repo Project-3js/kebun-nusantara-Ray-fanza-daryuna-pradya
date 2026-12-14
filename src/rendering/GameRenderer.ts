@@ -102,6 +102,8 @@ export class GameRenderer {
   readonly sun: THREE.DirectionalLight;
   readonly canvas: HTMLCanvasElement;
   private quality: QualityProfile;
+  /** Brighter nights (v1.10 setting). */
+  brightNights = true;
   private readonly hemi: THREE.HemisphereLight;
   private sky!: THREE.Mesh;
   private stars!: THREE.Points;
@@ -245,13 +247,18 @@ export class GameRenderer {
     this.sunDisc.visible = this.sunGlow.visible = sunShown > 0.01;
     this.moonDisc.visible = moonShown > 0.01;
     const day = env.daylight;
+    // v1.10: a brighter moon (on unless turned off in Settings) keeps the farm readable at night;
+    // by day the light is the same either way.
+    const bright = this.brightNights;
+    const nightSun = bright ? 0.9 : 0.35;
+    const nightSky = bright ? 1.55 : 0.55;
     const shade = 1 - env.cloud * 0.45 - (env.rain ? 0.15 : 0);
     this.sun.color.set(day > 0.15 ? (env.phase < 0.32 || env.phase > 0.7 ? '#ffc98a' : '#fff0d4') : '#9fb4ff');
     // Dimmer while the light crosses over between sun and moon at dusk and dawn.
-    this.sun.intensity = (0.35 + day * 2.2) * shade * (1 - 0.6 * bodies.changeover);
-    this.hemi.intensity = (0.55 + day * 0.95) * (1 - env.cloud * 0.2);
-    this.hemi.color.set(day > 0.2 ? '#d6ecff' : '#6f7fb8');
-    this.renderer.toneMappingExposure = 0.85 + day * 0.17;
+    this.sun.intensity = (nightSun + day * (2.55 - nightSun)) * shade * (1 - 0.6 * bodies.changeover);
+    this.hemi.intensity = (nightSky + day * (1.5 - nightSky)) * (1 - env.cloud * 0.2);
+    this.hemi.color.set(day > 0.2 ? '#d6ecff' : bright ? '#9eaedf' : '#6f7fb8');
+    this.renderer.toneMappingExposure = (bright ? 0.95 : 0.85) + day * (bright ? 0.07 : 0.17);
     (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - day * 3) * (1 - env.cloud);
     this.lantern.intensity = Math.max(0, 1 - day * 2.5) * 3.2;
   }

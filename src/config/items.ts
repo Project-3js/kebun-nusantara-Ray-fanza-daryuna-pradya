@@ -1,6 +1,7 @@
 import { CROPS } from './crops';
+import { FISH } from './fishing';
 
-export type ItemKind = 'seed' | 'produce' | 'product' | 'supply' | 'material';
+export type ItemKind = 'seed' | 'produce' | 'product' | 'supply' | 'material' | 'fish';
 
 export interface ItemDefinition {
   id: string;
@@ -71,6 +72,8 @@ items.push({ id: FERTILIZER_ITEM_ID, name: 'Compost', kind: 'supply', stackSize:
 // v1.1 natural materials
 items.push({ id: WOOD_ITEM_ID, name: 'Wood', localName: 'Kayu', kind: 'material', stackSize: 50, color: '#9a6b3c', sellPrice: 4, buyPrice: 0 });
 items.push({ id: 'fiber', name: 'Fiber', localName: 'Serat', kind: 'material', stackSize: 50, color: '#c8c07a', sellPrice: 2, buyPrice: 0 });
+// v1.10: fish, from fishing at the embung and the kali.
+for (const f of FISH) items.push({ id: f.id, name: f.name, kind: 'fish', stackSize: 20, color: f.colors.body, sellPrice: f.sellPrice, buyPrice: 0 });
 
 export const ITEMS: readonly ItemDefinition[] = items;
 const ITEM_INDEX = new Map(ITEMS.map((i) => [i.id, i]));

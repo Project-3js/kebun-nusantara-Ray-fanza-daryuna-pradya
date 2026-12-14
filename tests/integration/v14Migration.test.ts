@@ -27,7 +27,7 @@ describe('v1.3 → v1.4 (schema 9: the rice paddies)', () => {
     // Everything else exactly as saved.
     const kept = beforeV14(state, old.plots.length);
     for (const key of Object.keys(old)) if (key !== 'tutorial') expect(kept[key], key).toEqual(old[key]);
-    expect(Object.keys(state).sort()).toEqual(Object.keys(old).sort());
+    expect(Object.keys(state).sort()).toEqual([...Object.keys(old), 'fishing'].sort());
     expect(state.plots).toHaveLength(40);
     expect(countItem(state.backpack, PADDY_GIFT.itemId)).toBe(PADDY_GIFT.quantity);
     // The corn from v1.3 is still growing, and still counts as watered.
