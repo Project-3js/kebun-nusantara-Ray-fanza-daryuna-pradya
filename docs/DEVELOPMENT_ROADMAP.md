@@ -1,8 +1,34 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-14.
+Last updated: 2026-12-16.
 
-## Current: v1.10 — From the QA notes: a clearer start, each tool explained, brighter nights, seed choice in sight, fishing (branch `feature/v1.10-mancing`, on top of v1.9.1)
+## Current: v1.11 — Fishing you can feel: a tug of war, the catch shown, keep it or let it go (branch `feature/v1.11-tarik-ikan`, on top of v1.10)
+
+Asked for by the owner after trying v1.10 on his phone (a real Android phone, in Chrome): a pulling back and forth before a catch, the fish shown, then a choice to keep it or let it go; and whether fish can be sold (they can, at the market stall). He chose "hold and let go" for the pulling.
+
+### Implemented
+1. The tug: hold to reel in, let go while the fish thrashes (shown 0.3 s before it pulls), or the line snaps; tuned by simulated players (TD-91).
+2. The farmer leans back and braces, the rod bends, the float is dragged under, the water splashes, the fish leaps in a thrash; sounds for the reel, splashes and a snapped line.
+3. The catch held up and shown on a card: keep in backpack or let it go; counted as caught either way (TD-92).
+4. The camera frames the water over the farmer's shoulder while fishing, closer with a fish held up, and goes back after (TD-93).
+5. Fixes: fish listed in the backpack (they weren't), Store all harvest with only fish or materials, the Seeds ▾ after the name.
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Holding reels in; a thrash is shown at once; letting go eases the line; holding through snaps it | Unit- and browser-tested | `tests/unit/fishing.test.ts`, `e2e/v111.spec.ts` |
+| Difficulty: forgiving for common fish, sharper for rare ones; holding throughout fails | Unit-tested by simulation | `tests/unit/fishing.test.ts` |
+| The catch is shown; let go it counts but isn't in the bag; kept it is; a full bag can only let go | Unit- and browser-tested | `tests/unit/fishing.test.ts`, `e2e/v111.spec.ts` |
+| Fish listed in the backpack, stored with the harvest, sold at the market | Browser-tested | `e2e/v111.spec.ts` |
+| The fight and the catch can be seen on a phone screen | Screenshots inspected (phone emulation and laptop size) | TESTING.md |
+| No save change | Unit-tested | schema stays 12; `tests/unit/fishing.test.ts` |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (emulation in Chromium only). The owner's own phone screenshot of v1.10 is the first sight of the game on a real phone.
+- A fish waiting on the card is not saved: closing the game then loses that one fish (it was counted as caught).
+
+## v1.10 — From the QA notes: a clearer start, each tool explained, brighter nights, seed choice in sight, fishing (done; branch `feature/v1.10-mancing`, on top of v1.9.1)
 
 A QA round on an older build listed six problems: the screen too full, the way forward unclear, little variety, the tools unexplained, nights too dark, no choice of seeds. Approved: fix all six; fishing for the new activity.
 
@@ -27,7 +53,7 @@ A QA round on an older build listed six problems: the screen too full, the way f
 
 ### Known limitations
 - Not tested on physical phones, Safari or Firefox (emulation in Chromium only).
-- Fishing has no sound of its own yet (it reuses the swish and harvest sounds).
+- Fishing has no sound of its own yet (it reuses the swish and harvest sounds). (v1.11 gives it its own.)
 
 ## v1.9.1 — Watering makes crops grow much faster (done; branch `feature/v1.9.1-siram`, on top of v1.9)
 
