@@ -39,6 +39,8 @@ export interface CharacterRig {
   tools: Record<Exclude<ToolVisual, 'none'>, THREE.Mesh>;
   /** The tip of the fishing rod (v1.10), where the line hangs from. */
   rodTip: THREE.Object3D;
+  /** The rod's top part (v1.11): turning it about x bends the rod towards the water. */
+  rodBend: THREE.Group;
   /** Things carried (v1.6), each hidden until used. */
   carries: Record<Exclude<CarryVisual, 'none'>, THREE.Mesh>;
   /** Takes the hat off (for lying in bed) or puts it back on. */
@@ -78,6 +80,23 @@ function hatParts(look: NpcLook): THREE.BufferGeometry[] {
     case 'none':
       return [];
   }
+}
+
+/**
+ * The fishing rod (v1.10): 2 m of bamboo from the hand, tilted forward and up. The butt is at
+ * the hand; `split` of the way along, the top part bends (v1.11).
+ */
+const ROD = { length: 2.0, angle: Math.PI / 2 - 0.6, split: 0.55, butt: [0, -0.05, 0.05] as const, midRadius: 0.026 - 0.014 * 0.55 };
+const ROD_DIR = [0, Math.cos(ROD.angle), Math.sin(ROD.angle)] as const;
+/** A point `f` of the way along the rod, in the hand's frame. */
+function along(f: number): [number, number, number] {
+  return [ROD.butt[0], ROD.butt[1] + ROD_DIR[1] * ROD.length * f, ROD.butt[2] + ROD_DIR[2] * ROD.length * f];
+}
+/** A point `f` of the way along the rod, from the point `origin` of the way along. */
+function from(origin: number, f: number): [number, number, number] {
+  const a = along(origin);
+  const b = along(f);
+  return [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
 }
 
 export function buildCharacter(cache: AssetCache, look: NpcLook = FARMER_LOOK, key = 'farmer'): CharacterRig {
@@ -193,16 +212,25 @@ export function buildCharacter(cache: AssetCache, look: NpcLook = FARMER_LOOK, k
       paint(new THREE.IcosahedronGeometry(0.06, 0), '#f2c230', { position: [-0.05, -0.12, 0.0] }),
       paint(new THREE.IcosahedronGeometry(0.055, 0), '#6aa83e', { position: [0, -0.1, 0.1] }),
     ])),
-    // v1.10: a bamboo fishing rod, held forward and up.
+    // v1.10: a bamboo fishing rod, held forward and up. Its butt is held; the top part bends
+    // (v1.11) on a pivot part way along.
     rod: toolMesh('tool:rod', () => mergeParts([
-      paint(new THREE.CylinderGeometry(0.012, 0.026, 2.0, 5), '#c9a85a', { position: [0, 0.515, 0.875], rotation: [Math.PI / 2 - 0.6, 0, 0] }),
-      paint(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 6), '#6e4a2c', { position: [0, 0.03, 0.1], rotation: [Math.PI / 2 - 0.6, 0, 0] }),
+      paint(new THREE.CylinderGeometry(ROD.midRadius, 0.026, ROD.length * ROD.split, 5), '#c9a85a', { position: along(ROD.split / 2), rotation: [ROD.angle, 0, 0] }),
+      paint(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 6), '#6e4a2c', { position: [0, 0.03, 0.1], rotation: [ROD.angle, 0, 0] }),
       paint(new THREE.TorusGeometry(0.05, 0.012, 4, 8), '#9aa3a8', { position: [0, 0.2, 0.33], rotation: [0, Math.PI / 2, 0] }),
     ])),
   };
+  const rodBend = new THREE.Group();
+  rodBend.position.set(...along(ROD.split));
+  const rodTop = new THREE.Mesh(cache.geometry('tool:rod:top', () => mergeParts([
+    paint(new THREE.CylinderGeometry(0.012, ROD.midRadius, ROD.length * (1 - ROD.split), 5), '#c9a85a', { position: from(ROD.split, (1 + ROD.split) / 2), rotation: [ROD.angle, 0, 0] }),
+  ])), mat);
+  rodTop.castShadow = true;
+  rodBend.add(rodTop);
+  tools.rod.add(rodBend);
   const rodTip = new THREE.Object3D();
-  rodTip.position.set(0, 1.08, 1.7);
-  toolSocket.add(rodTip);
+  rodTip.position.set(...from(ROD.split, 1));
+  rodBend.add(rodTip);
 
   // The left hand holds a bowl; the shoulder takes a sack; a banana leaf goes over the head.
   const leftSocket = new THREE.Group();
@@ -238,7 +266,7 @@ export function buildCharacter(cache: AssetCache, look: NpcLook = FARMER_LOOK, k
     headMesh.geometry = visible ? hatted : cache.geometry(`char:${key}:head:bare`, () => headParts(false));
   };
 
-  return { root, body, torso, head, armL, armR, legL, legR, toolSocket, tools, rodTip, carries, setHatVisible, hat: look.hat };
+  return { root, body, torso, head, armL, armR, legL, legR, toolSocket, tools, rodTip, rodBend, carries, setHatVisible, hat: look.hat };
 }
 
 /** The farmer's woven caping on its own, resting on its brim (for a hat set down). */

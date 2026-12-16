@@ -45,6 +45,16 @@ export interface SeatPose {
   legs: number;
 }
 
+/**
+ * How the farmer works the rod (v1.11), each 0 to 1: `pull` leaning back on the reel, `shake`
+ * the fish thrashing on the line, `lift` holding a landed fish up out of the water.
+ */
+export interface FishPose {
+  pull: number;
+  shake: number;
+  lift: number;
+}
+
 /** Third-person farmer: movement, collision and procedural animation. */
 export class Player {
   readonly rig: CharacterRig;
@@ -66,6 +76,10 @@ export class Player {
    */
   private seat: { pose: SeatPose; t: number; dir: 1 | -1; seconds: number } | null = null;
   private carry: CarryVisual = 'none';
+  /** Set while fishing (v1.11): the pose eases towards it. */
+  fishPose: FishPose | null = null;
+  private fishEase = { on: 0, pull: 0, lift: 0 };
+  private fishWrist = false;
 
   constructor(cache: AssetCache, look?: NpcLook, key?: string) {
     this.rig = buildCharacter(cache, look, key);
@@ -418,6 +432,35 @@ export class Player {
         this.action = null;
         r.toolSocket.rotation.x = 0;
       }
+    }
+
+    // Fishing (v1.11): both hands on the rod; leaning back to reel, braced, the arms jerked
+    // about while the fish thrashes, and the rod held high with a fish on it.
+    const f = this.tool === 'rod' && !this.action ? this.fishPose : null;
+    const e = this.fishEase;
+    const k = damp(9, dt);
+    e.on += ((f ? 1 : 0) - e.on) * k;
+    e.pull += ((f?.pull ?? 0) - e.pull) * k;
+    e.lift += ((f?.lift ?? 0) - e.lift) * damp(5, dt);
+    if (e.on > 0.001) {
+      const shake = f?.shake ?? 0;
+      const jerk = (Math.sin(t * 29) * 0.06 + Math.sin(t * 17.3) * 0.04) * shake;
+      const w = e.on;
+      armR += (-0.5 - 0.45 * e.pull - 0.3 * e.lift + jerk - armR) * w;
+      armL += (-0.5 - 0.35 * e.pull - 0.3 * e.lift + jerk * 0.8 - armL) * w;
+      lean += (-0.15 * e.pull - 0.04 * e.lift - lean) * w;
+      legL += (0.24 * e.pull - legL) * w;
+      legR += (-0.2 * e.pull - legR) * w;
+      bodyY += (-0.04 * e.pull - bodyY) * w;
+      twist += Math.sin(t * 13) * 0.09 * shake * w;
+      // The wrist turns the rod forward again, or raising the arms would tip it back over the
+      // farmer's head: up and out over the water, higher when reeling, and held out in front
+      // with a fish on it, where it can be seen.
+      r.toolSocket.rotation.x = (0.2 + 0.15 * e.pull + 0.65 * e.lift + jerk * 0.5) * w;
+      this.fishWrist = true;
+    } else if (this.fishWrist) {
+      this.fishWrist = false;
+      r.toolSocket.rotation.x = 0;
     }
 
     if (this.seat) {

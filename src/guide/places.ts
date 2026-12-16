@@ -87,7 +87,7 @@ const FIXED: readonly PlaceDef[] = [
   ),
   { id: 'kali-spring', name: mark('Spring'), what: mark('Clear water wells up from the hill here and runs down to the embung.'), x: KALI.spring[0]!.x, z: KALI.spring[0]!.z, lift: 2.6, hintRadius: 0 },
   // v1.10: the fishing landings (one explanation for all of them).
-  ...FISHING_SPOTS.map((s) => ({ id: `fishing:${s.id}`, name: s.name, what: mark('Fish here: cast, wait for the float to bob, strike, then stop the needle in the green. A few fish a day at each spot.'), x: s.stand.x, z: s.stand.z, lift: 1.9, hintRadius: 3.2, hintId: 'fishing' })),
+  ...FISHING_SPOTS.map((s) => ({ id: `fishing:${s.id}`, name: s.name, what: mark('Fish here: cast, wait for the float to bob, strike, then hold to reel in and let go while the fish thrashes. A few fish a day at each spot.'), x: s.stand.x, z: s.stand.z, lift: 1.9, hintRadius: 3.2, hintId: 'fishing' })),
 ];
 
 /** Groups of plots: a region's field and its tree plots. */

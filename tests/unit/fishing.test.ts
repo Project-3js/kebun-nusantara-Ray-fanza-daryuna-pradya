@@ -7,7 +7,9 @@ import { getItem } from '../../src/config/items';
 import { NATURE_TREES } from '../../src/config/nature';
 import { DAILY_POOL, SIDE_QUESTS } from '../../src/config/quests';
 import { FishingController } from '../../src/fishing/FishingController';
-import { fishFor, fishLeft, isDaytime, landFish, needleAt, pickFish, reelHit, spotHasWater } from '../../src/fishing/fishing';
+import { canKeepFish, fishFor, fishLeft, isDaytime, keepFish, pickFish, recordCatch, spotHasWater } from '../../src/fishing/fishing';
+import { isWarning, startTug, stepTug, thrashLevel, type TugState } from '../../src/fishing/tug';
+import type { FishRarity } from '../../src/config/fishing';
 import { createNewGameState } from '../../src/game/state';
 import { createContainer, countItem } from '../../src/inventory/inventory';
 import { SCHEMA_VERSION, migrate, validateGameState } from '../../src/persistence/schema';
@@ -129,85 +131,208 @@ describe('what bites (v1.10)', () => {
   });
 });
 
-describe('the reel (v1.10)', () => {
-  it('the needle goes across and back; the green zone catches', () => {
-    expect(needleAt(0, 2)).toBe(0);
-    expect(needleAt(0.5, 2)).toBeCloseTo(0.5);
-    expect(needleAt(1, 2)).toBeCloseTo(1);
-    expect(needleAt(1.5, 2)).toBeCloseTo(0.5);
-    expect(needleAt(2, 2)).toBeCloseTo(0);
-    const fish = getFish('ikan-mas')!;
-    const zone = { from: 0.4, to: 0.76 };
-    const period = FISHING.reel.common.period;
-    expect(reelHit(fish, zone, (0.58 * period) / 2)).toBe(true);
-    expect(reelHit(fish, zone, (0.2 * period) / 2)).toBe(false);
-    // Rare fish: a smaller zone and a faster needle.
-    expect(FISHING.reel.rare.zone).toBeLessThan(FISHING.reel.common.zone);
-    expect(FISHING.reel.rare.period).toBeLessThan(FISHING.reel.common.period);
+/** Seeded dice, the same every run. */
+function seeded(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * A player at the tug: holds while the fish is calm and lets go when it starts to thrash,
+ * seeing it `react` seconds late (or always holds, or never does).
+ */
+function play(rarity: FishRarity, seed: number, hand: number | 'always' | 'never'): { outcome: string; time: number } {
+  const rng = seeded(seed);
+  let s: TugState = startTug(rarity, rng);
+  const dt = 1 / 30;
+  const seen: boolean[] = [];
+  for (let i = 0; i < 60 * 30; i++) {
+    seen.push(s.thrashing);
+    const holding = hand === 'always' ? true : hand === 'never' ? false : !seen[Math.max(0, seen.length - 1 - Math.round(hand / dt))];
+    const r = stepTug(s, rarity, dt, holding, rng);
+    s = r.state;
+    if (r.outcome) return { outcome: r.outcome, time: s.time };
+  }
+  return { outcome: 'none', time: s.time };
+}
+
+function tally(rarity: FishRarity, hand: number | 'always' | 'never', runs = 300): { landed: number; snapped: number; escaped: number; time: number } {
+  let landed = 0;
+  let snapped = 0;
+  let escaped = 0;
+  let time = 0;
+  for (let seed = 1; seed <= runs; seed++) {
+    const r = play(rarity, seed, hand);
+    if (r.outcome === 'landed') {
+      landed++;
+      time += r.time;
+    } else if (r.outcome === 'snapped') snapped++;
+    else if (r.outcome === 'escaped') escaped++;
+  }
+  return { landed: landed / runs, snapped: snapped / runs, escaped: escaped / runs, time: landed ? time / landed : 0 };
+}
+
+describe('the tug (v1.11)', () => {
+  it('a struck fish is out near the float, calm, on an easy line', () => {
+    const s = startTug('common', dice(0));
+    expect(s).toMatchObject({ distance: FISHING.tug.start, tension: FISHING.tug.base, thrashing: false });
+    expect(s.phaseLeft).toBe(FISHING.tug.common.calm[0]);
+    expect(thrashLevel(s)).toBe(0);
   });
 
-  it('a session: cast, wait, bite, strike, then catch or lose it', () => {
+  it('holding reels a calm fish in on an easy line; letting go, it swims off', () => {
+    const calm: TugState = { ...startTug('common', dice(0)), phaseLeft: 99, tension: 0.6 };
+    const held = stepTug(calm, 'common', 1, true, dice(0)).state;
+    expect(held.distance).toBeCloseTo(FISHING.tug.start - FISHING.tug.common.reel, 5);
+    expect(held.tension).toBeLessThan(0.6);
+    expect(held.tension).toBeGreaterThan(FISHING.tug.base);
+    const loose = stepTug(calm, 'common', 0.5, false, dice(0)).state;
+    expect(loose.distance).toBeCloseTo(FISHING.tug.start + 0.5 * FISHING.tug.common.drift, 5);
+    expect(loose.tension).toBeCloseTo(0.6 - 0.5 * FISHING.tug.common.slack, 5);
+    expect(stepTug(calm, 'common', 2, false, dice(0)).state.tension).toBe(0);
+    // Left alone, it gets away.
+    expect(stepTug({ ...calm, distance: 0.99 }, 'common', 1, false, dice(0)).outcome).toBe('escaped');
+    // Reeled all the way: landed.
+    expect(stepTug({ ...calm, distance: 0.02 }, 'common', 1, true, dice(0)).outcome).toBe('landed');
+  });
+
+  it('a thrash is shown first, then pulls: held against it the line snaps, let go it eases', () => {
+    const thrash: TugState = { ...startTug('rare', dice(0)), thrashing: true, phaseT: 0, phaseLeft: 5, power: 1 };
+    // The warning: the rod twitches but nothing pulls yet.
+    expect(isWarning(thrash)).toBe(true);
+    const warned = stepTug(thrash, 'rare', FISHING.tug.warn * 0.9, true, dice(0)).state;
+    expect(warned.tension).toBeLessThanOrEqual(FISHING.tug.base + 1e-9);
+    // Then it pulls: held, the line snaps within a second or so.
+    const pulling = { ...thrash, phaseT: 1 };
+    expect(isWarning(pulling)).toBe(false);
+    expect(thrashLevel(pulling)).toBe(1);
+    const held = stepTug(pulling, 'rare', 0.8, true, dice(0));
+    expect(held.outcome).toBe('snapped');
+    // Let go: the line eases and the fish runs back a little.
+    const eased = stepTug({ ...pulling, tension: 0.8 }, 'rare', 0.5, false, dice(0));
+    expect(eased.outcome).toBeNull();
+    expect(eased.state.tension).toBeCloseTo(0.8 - 0.5 * FISHING.tug.rare.slack, 5);
+    expect(eased.state.distance).toBeCloseTo(FISHING.tug.start + 0.5 * FISHING.tug.rare.run, 5);
+  });
+
+  it('a long frame is taken in small steps, as if the frames had come', () => {
+    const s = startTug('uncommon', seeded(3));
+    const once = stepTug(s, 'uncommon', 0.6, true, seeded(9));
+    let many = { state: s, outcome: null as string | null };
+    const rng = seeded(9);
+    for (let i = 0; i < 6; i++) many = stepTug(many.state, 'uncommon', 0.1, true, rng);
+    expect(once.state.distance).toBeCloseTo(many.state.distance, 9);
+    expect(once.state.tension).toBeCloseTo(many.state.tension, 9);
+  });
+
+  it('is won by letting go when the fish thrashes: forgiving with common fish, sharp with rare ones', () => {
+    for (const rarity of ['common', 'uncommon', 'rare'] as const) {
+      // Never holding: every fish swims off. Letting go within 0.4 s of a thrash: every fish is landed.
+      expect(tally(rarity, 'never').escaped, rarity).toBe(1);
+      const good = tally(rarity, 0.4);
+      expect(good.landed, rarity).toBe(1);
+      // A few seconds' work, not a chore.
+      expect(good.time, rarity).toBeGreaterThan(4);
+      expect(good.time, rarity).toBeLessThan(11);
+    }
+    // Holding all the way: the line snaps on all but the luckiest common fish.
+    expect(tally('common', 'always').landed).toBeLessThan(0.6);
+    expect(tally('uncommon', 'always').landed).toBeLessThan(0.15);
+    expect(tally('rare', 'always').landed).toBe(0);
+    // A slow hand (0.8 s): fine with common fish, loses some rare ones.
+    expect(tally('common', 0.8).landed).toBe(1);
+    expect(tally('rare', 0.8).landed).toBeLessThan(1);
+    expect(tally('rare', 1.0).landed).toBeLessThan(0.5);
+  });
+});
+
+describe('a fishing session (v1.10, the tug v1.11)', () => {
+  it('cast, wait, bite, strike, then the tug until the fish is landed', () => {
     const spot = getFishingSpot('embung')!;
     const t = at('rainy', 10);
-    // Dice: the wait (0 → 3 s), the fish (0 → the first that can bite), the zone (0.5).
+    // Dice: the wait (0 → 3 s), the fish (0 → the first that can bite), then the tug's.
     const c = new FishingController(dice(0, 0, 0.5));
     c.start(spot, 100);
     expect(c.run).toMatchObject({ phase: 'wait', until: 103 });
-    expect(c.tick(102.9, 0, t)).toBeNull();
-    expect(c.tick(103, 0, t)).toBe('bite');
+    expect(c.tick(102.9, 1 / 30, false, t)).toBeNull();
+    expect(c.tick(103, 1 / 30, false, t)).toBe('bite');
     expect(c.run).toMatchObject({ phase: 'bite', fish: getFish('ikan-mas') });
-    expect(c.press(5000)).toBe('strike');
-    const zone = c.run!.zone!;
-    expect(zone.to - zone.from).toBeCloseTo(FISHING.reel.common.zone);
-    const period = FISHING.reel.common.period;
-    // The needle at the zone's middle: caught (the session stays for the game to land it).
-    expect(c.press(5000 + (((zone.from + zone.to) / 2) * period * 1000) / 2)).toBe('caught');
-    expect(c.run?.fish?.id).toBe('ikan-mas');
+    expect(c.press()).toBe('strike');
+    expect(c.run?.phase).toBe('fight');
+    expect(c.run?.tug?.distance).toBe(FISHING.tug.start);
+    // Pressing during the tug does nothing: it is held.
+    expect(c.press()).toBeNull();
+    // A calm fish, held: in it comes.
+    c.run!.tug!.phaseLeft = 99;
+    let last: string | null = null;
+    for (let i = 0; i < 300 && !last; i++) last = c.tick(104, 1 / 30, true, t);
+    expect(last).toBe('landed');
+    expect(c.run).toMatchObject({ phase: 'landed', fish: getFish('ikan-mas') });
+    // Landed, it waits for the player: the clock moves nothing.
+    expect(c.tick(200, 1, true, t)).toBeNull();
+  });
 
-    // Missed: the needle at the far left.
-    c.start(spot, 200);
-    c.tick(210, 0, t);
-    c.press(8000);
-    expect(c.press(8000)).toBe('missed');
+  it('the line snaps, the fish swims off, the strike comes too late, or the line is reeled in', () => {
+    const spot = getFishingSpot('embung')!;
+    const t = at('rainy', 10);
+    const c = new FishingController(dice(0, 0, 0.5));
+    // Held against a thrash: snapped.
+    c.start(spot, 0);
+    c.tick(10, 0, false, t);
+    c.press();
+    Object.assign(c.run!.tug!, { thrashing: true, phaseT: 1, phaseLeft: 9, power: 1 });
+    let r: string | null = null;
+    for (let i = 0; i < 90 && !r; i++) r = c.tick(10, 1 / 30, true, t);
+    expect(r).toBe('snapped');
     expect(c.run).toBeNull();
-
+    // Never held: it swims off.
+    c.start(spot, 0);
+    c.tick(10, 0, false, t);
+    c.press();
+    r = null;
+    for (let i = 0; i < 30 * 30 && !r; i++) r = c.tick(10, 1 / 30, false, t);
+    expect(r).toBe('escaped');
     // Too slow to strike: the bait is taken and the line goes out again.
     c.start(spot, 300);
-    c.tick(310, 0, t);
-    expect(c.tick(310 + FISHING.strikeWindow, 0, t)).toBe('late');
+    c.tick(310, 0, false, t);
+    expect(c.tick(310 + FISHING.strikeWindow, 0, false, t)).toBe('late');
     expect(c.run?.phase).toBe('wait');
-
-    // Too slow to reel: the fish gets away.
-    c.tick(400, 0, t);
-    c.press(9000);
-    expect(c.tick(401, 9000 + FISHING.reelTime * 1000 + 1, t)).toBe('escaped');
-    expect(c.run).toBeNull();
-
     // Reeling in before a bite.
     c.start(spot, 500);
-    expect(c.press(0)).toBe('reeled-in');
+    expect(c.press()).toBe('reeled-in');
     expect(c.run).toBeNull();
   });
 });
 
-describe('landing a fish (v1.10)', () => {
-  it('goes in the backpack, into the collection, and counts against the spot for the day', () => {
+describe('landing a fish (v1.10; keep or let go, v1.11)', () => {
+  it('counts when landed; goes in the backpack only when kept', () => {
     const t = at('rainy', 10);
     let s = createNewGameState(t);
     expect(fishLeft(s, 'embung', t)).toBe(FISHING.perSpotPerDay);
-    const r = landFish(s, 'embung', 'nila', t);
+    const r = recordCatch(s, 'embung', 'nila', t);
     expect(r.ok && r.first).toBe(true);
     if (!r.ok) return;
     s = r.state;
-    expect(countItem(s.backpack, 'nila')).toBe(1);
+    // Caught: in the collection and counted against the spot, but not in the bag yet.
     expect(s.fishing.caught).toEqual({ nila: 1 });
+    expect(countItem(s.backpack, 'nila')).toBe(0);
     expect(fishLeft(s, 'embung', t)).toBe(FISHING.perSpotPerDay - 1);
     expect(fishLeft(s, 'kali-timur', t)).toBe(FISHING.perSpotPerDay);
-    const again = landFish(s, 'embung', 'nila', t + 1000);
+    // Kept.
+    expect(canKeepFish(s, 'nila')).toBe(true);
+    const kept = keepFish(s, 'nila');
+    expect(kept.ok).toBe(true);
+    if (kept.ok) expect(countItem(kept.state.backpack, 'nila')).toBe(1);
+    const again = recordCatch(s, 'embung', 'nila', t + 1000);
     expect(again.ok && again.first).toBe(false);
-    // The spot fills again the next day.
+    // The spot fills again the next day, kept or let go.
     for (let i = 0; i < 4; i++) {
-      const n = landFish(s, 'embung', 'ikan-mas', t);
+      const n = recordCatch(s, 'embung', 'ikan-mas', t);
       if (n.ok) s = n.state;
     }
     expect(fishLeft(s, 'embung', t)).toBe(0);
@@ -218,14 +343,31 @@ describe('landing a fish (v1.10)', () => {
     expect(after.xp).toBeGreaterThan(xp);
     expect(DAILY_POOL.find((d) => d.id === 'daily-fish')?.objective).toEqual({ kind: 'fish', count: 3 });
     expect(SIDE_QUESTS.find((q) => q.id === 'side-ijah-lele')?.objective).toEqual({ kind: 'bring', itemId: 'lele', count: 3 });
+    expect(recordCatch(s, 'embung', 'shark', t).ok).toBe(false);
   });
 
-  it('a full backpack lets the fish go, and nothing changes', () => {
+  it('a full backpack can only let the fish go', () => {
     const t = at('rainy', 10);
     const s = createNewGameState(t);
     const full = { ...s, backpack: createContainer(1, [{ itemId: 'corn', quantity: 50 }]) };
-    const r = landFish(full, 'embung', 'nila', t);
-    expect(r.ok).toBe(false);
+    expect(canKeepFish(full, 'nila')).toBe(false);
+    expect(keepFish(full, 'nila').ok).toBe(false);
+    // A stack of the same fish with room in it takes one more.
+    const stack = { ...s, backpack: createContainer(1, [{ itemId: 'nila', quantity: 3 }]) };
+    expect(canKeepFish(stack, 'nila')).toBe(true);
+  });
+
+  it('the fish comes in over water: the ground is below the surface where it is landed', () => {
+    const world = new World(new AssetCache(), 1);
+    for (const s of FISHING_SPOTS) {
+      const water = world.fishingWaterY(s);
+      // FISH_SHORE in Game.ts: the fish is landed this share of the way out to the float.
+      for (const f of [0.45, 0.7, 1]) {
+        const x = s.stand.x + (s.bob.x - s.stand.x) * f;
+        const z = s.stand.z + (s.bob.z - s.stand.z) * f;
+        expect(world.heightAt(x, z), `${s.id} at ${f}`).toBeLessThan(water);
+      }
+    }
   });
 });
 

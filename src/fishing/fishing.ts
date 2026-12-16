@@ -68,33 +68,15 @@ export function biteDelay(rng: () => number): number {
   return min + rng() * (max - min);
 }
 
-/** Where the reel's needle is (0 to 1) `seconds` after it starts: across and back again. */
-export function needleAt(seconds: number, period: number): number {
-  const x = (((seconds / period) % 1) + 1) % 1;
-  return x < 0.5 ? x * 2 : 2 - x * 2;
-}
+export type CatchResult = { ok: true; state: GameState; events: GameEvent[]; first: boolean } | { ok: false; message: string };
 
-/** The green zone on the reel bar for a fish, placed by `rng` so it isn't always in one place. */
-export function reelZone(fish: FishDefinition, rng: () => number): { from: number; to: number } {
-  const size = FISHING.reel[fish.rarity].zone;
-  const from = 0.08 + rng() * (0.84 - size);
-  return { from, to: from + size };
-}
-
-/** Whether the needle is in the zone `seconds` after it starts. */
-export function reelHit(fish: FishDefinition, zone: { from: number; to: number }, seconds: number): boolean {
-  const n = needleAt(seconds, FISHING.reel[fish.rarity].period);
-  return n >= zone.from && n <= zone.to;
-}
-
-export type LandResult = { ok: true; state: GameState; events: GameEvent[]; first: boolean } | { ok: false; message: string };
-
-/** The fish lands in the backpack: counted for the collection and against the spot's day. */
-export function landFish(state: GameState, spotId: string, fishId: string, now: number): LandResult {
+/**
+ * A fish is landed (v1.11): it counts for the Journal's collection, against the spot for the
+ * day, and for XP and quests, whether it is then kept or let go.
+ */
+export function recordCatch(state: GameState, spotId: string, fishId: string, now: number): CatchResult {
   const fish = getFish(fishId);
   if (!fish || !getFishingSpot(spotId)) return { ok: false, message: t('Nothing on the line.') };
-  const added = addItems(state.backpack, fish.id, 1);
-  if (!added.ok) return { ok: false, message: t('Your backpack is full: the fish slipped back into the water.') };
   const day = fishingDay(now);
   const before = state.fishing.day === day ? state.fishing.bySpot : {};
   const first = (state.fishing.caught[fish.id] ?? 0) === 0;
@@ -103,7 +85,20 @@ export function landFish(state: GameState, spotId: string, fishId: string, now: 
     day,
     bySpot: { ...before, [spotId]: (before[spotId] ?? 0) + 1 },
   };
-  return { ok: true, state: { ...state, backpack: added.container, fishing }, events: [{ type: 'fish', fishId: fish.id }], first };
+  return { ok: true, state: { ...state, fishing }, events: [{ type: 'fish', fishId: fish.id }], first };
+}
+
+/** Whether a caught fish fits in the backpack. */
+export function canKeepFish(state: GameState, fishId: string): boolean {
+  return getFish(fishId) !== undefined && addItems(state.backpack, fishId, 1).ok;
+}
+
+/** The landed fish goes in the backpack. */
+export function keepFish(state: GameState, fishId: string): { ok: true; state: GameState } | { ok: false; message: string } {
+  if (!getFish(fishId)) return { ok: false, message: t('Nothing on the line.') };
+  const added = addItems(state.backpack, fishId, 1);
+  if (!added.ok) return { ok: false, message: t('Your backpack is full.') };
+  return { ok: true, state: { ...state, backpack: added.container } };
 }
 
 /** XP for a catch. */

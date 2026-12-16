@@ -81,7 +81,8 @@ function BarnPanel({ view }: { view: Extract<PanelView, { kind: 'barn' }> }): Re
   const { commands, store } = useGame();
   const coins = useUi(store, (s) => s.coins);
   const t = useT();
-  const harvest = view.backpack.filter((i) => i.kind === 'produce' || i.kind === 'product');
+  // What "Store all harvest" moves (the same kinds as storeHarvest; v1.11 adds fish and materials).
+  const harvest = view.backpack.filter((i) => i.kind === 'produce' || i.kind === 'product' || i.kind === 'material' || i.kind === 'fish');
   return (
     <div className="barn">
       <div className="barn__cols">

@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useGame } from '../app/GameContext';
 import { useUi, type UiSnapshot, type UiStore } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
-import { needleAt } from '../fishing/fishing';
 import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, GuideIcon, HammerIcon, JournalIcon, MoonIcon, PauseIcon, RainIcon, RotateArrowIcon, SunIcon, TipIcon, ToolIcon, AutoIcon, RainySeasonIcon, DrySeasonIcon } from './icons';
 import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
@@ -368,13 +367,18 @@ function Toolbar(): ReactElement {
             >
               {device === 'desktop' && <span className="tool__key">{i + 1}</span>}
               {id === 'auto' ? <AutoIcon size={22} /> : <ToolIcon tool={id} size={22} />}
-              <span className="tool__label">{id === 'seeds' && seed ? seed.name : t(TOOL_LABEL[id])}</span>
-              {id === 'seeds' && <span className="tool__badge" style={seed ? { background: seed.color } : undefined}>{seed?.quantity ?? 0}</span>}
-              {id === 'seeds' && (
-                <span className="tool__more" aria-hidden="true">
-                  ▾
+              {id === 'seeds' ? (
+                // v1.11: the ▾ sits after the seed's name (it was alone in the corner).
+                <span className="tool__name">
+                  <span className="tool__label">{seed ? seed.name : t(TOOL_LABEL[id])}</span>
+                  <span className="tool__more" aria-hidden="true">
+                    ▾
+                  </span>
                 </span>
+              ) : (
+                <span className="tool__label">{t(TOOL_LABEL[id])}</span>
               )}
+              {id === 'seeds' && <span className="tool__badge" style={seed ? { background: seed.color } : undefined}>{seed?.quantity ?? 0}</span>}
               {id === 'fertilizer' && <span className="tool__badge tool__badge--soil">{fertilizer}</span>}
               {id === 'can' && (
                 <>
@@ -484,15 +488,17 @@ function ActionControl(): ReactElement | null {
   const walking = useUi(store, (s) => s.autoWalking);
   const t = useT();
   const hold = prompt?.enabled ? prompt.hold : undefined;
-  const buttonHold = useHoldControl('action-button', hold !== undefined);
-  const promptHold = useHoldControl('prompt', hold !== undefined);
+  // v1.11: reeling a fish in is held too, without a progress ring.
+  const holdable = hold !== undefined || (prompt?.enabled === true && prompt.holdable === true);
+  const buttonHold = useHoldControl('action-button', holdable);
+  const promptHold = useHoldControl('prompt', holdable);
 
   if (device === 'touch') {
     return (
       <div className="action-touch">
         {prompt?.reason && !prompt.enabled && <p className="action-touch__reason">{prompt.reason}</p>}
         <span className="action-ring-wrap" data-tour="action">
-          <button className={`action-button${prompt?.enabled ? ' is-ready' : ''}${hold ? ' is-hold' : ''}${prompt?.urgent ? ' is-urgent' : ''}`} disabled={!prompt?.enabled} aria-label={prompt ? prompt.label : t('Nothing to do here')} {...buttonHold}>
+          <button className={`action-button${prompt?.enabled ? ' is-ready' : ''}${holdable ? ' is-hold' : ''}${prompt?.urgent ? ' is-urgent' : ''}`} disabled={!prompt?.enabled} aria-label={prompt ? prompt.label : t('Nothing to do here')} {...buttonHold}>
             <ToolIcon tool={prompt?.tool ?? null} size={34} />
           </button>
           {hold && <ChopProgress store={store} done={hold.done} total={hold.total} variant="ring" />}
@@ -504,40 +510,50 @@ function ActionControl(): ReactElement | null {
 
   if (!prompt) return walking ? <div className="prompt prompt--quiet">{t('Walking…')}</div> : null;
   return (
-    <div className={`prompt${prompt.enabled ? '' : ' is-disabled'}${hold ? ' prompt--hold' : ''}${prompt.urgent ? ' prompt--urgent' : ''}`} role="status" data-tour="action">
-      {prompt.enabled && <kbd>{hold ? t('Hold E') : 'E'}</kbd>}
+    <div className={`prompt${prompt.enabled ? '' : ' is-disabled'}${holdable ? ' prompt--hold' : ''}${prompt.urgent ? ' prompt--urgent' : ''}`} role="status" data-tour="action">
+      {prompt.enabled && <kbd>{holdable ? t('Hold E') : 'E'}</kbd>}
       <ToolIcon tool={prompt.tool} size={18} />
       <span className="prompt__label">{prompt.label}</span>
       {!prompt.enabled && prompt.reason && <span className="prompt__reason">{prompt.reason}</span>}
-      {hold && (
-        <>
-          <ChopProgress store={store} done={hold.done} total={hold.total} variant="bar" />
-          <button className="prompt__press" aria-label={t('{action}: press and hold', { action: prompt.label })} {...promptHold} />
-        </>
-      )}
+      {hold && <ChopProgress store={store} done={hold.done} total={hold.total} variant="bar" />}
+      {holdable && <button className="prompt__press" aria-label={t('{action}: press and hold', { action: prompt.label })} {...promptHold} />}
     </div>
   );
 }
 
-/** Fishing (v1.10): what to wait for, the bite, and the reel's bar with its green zone. */
+/**
+ * Fishing (v1.10): what to wait for and the bite. The tug (v1.11): how far out the fish is and
+ * how tight the line is, drawn every frame from the game; the words change the moment the fish
+ * starts to thrash.
+ */
 function FishingBar(): ReactElement | null {
-  const { store } = useGame();
+  const { store, commands } = useGame();
   const f = useUi(store, (s) => s.fishing);
   const t = useT();
-  const needle = useRef<HTMLSpanElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const fish = useRef<HTMLSpanElement>(null);
+  const line = useRef<HTMLSpanElement>(null);
+  const fighting = f?.phase === 'fight';
   useEffect(() => {
-    if (!f || f.phase !== 'reel') return;
+    if (!fighting) return;
     let raf = 0;
     const step = (): void => {
-      const x = needleAt((performance.now() - f.reelStart) / 1000, f.period);
-      if (needle.current) needle.current.style.left = `${x * 100}%`;
+      const live = commands.fishingLive();
+      if (live && bar.current && fish.current && line.current) {
+        fish.current.style.left = `${(live.distance * 100).toFixed(1)}%`;
+        line.current.style.width = `${(live.tension * 100).toFixed(1)}%`;
+        const state = live.warning || live.thrash > 0 ? 'thrash' : 'calm';
+        if (bar.current.dataset.state !== state) bar.current.dataset.state = state;
+        const level = live.tension > 0.75 ? 'high' : live.tension > 0.5 ? 'mid' : 'low';
+        if (bar.current.dataset.line !== level) bar.current.dataset.line = level;
+      }
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [f]);
-  if (!f) return null;
-  if (f.phase !== 'reel' || !f.zone) {
+  }, [fighting, commands]);
+  if (!f || f.phase === 'landed') return null;
+  if (f.phase !== 'fight') {
     return (
       <div className={`fishing-cue${f.phase === 'bite' ? ' is-bite' : ''}`} role="status">
         {f.phase === 'bite' ? t('A bite! Strike now!') : t('Wait for the float to bob…')}
@@ -545,12 +561,88 @@ function FishingBar(): ReactElement | null {
     );
   }
   return (
-    <div className="fishing-bar" role="status" aria-label={t('Reel it in')}>
-      <p>{t('Tap when the needle is in the green!')}</p>
-      <div className="fishing-bar__track">
-        <span className="fishing-bar__zone" style={{ left: `${f.zone.from * 100}%`, width: `${(f.zone.to - f.zone.from) * 100}%` }} />
-        <span ref={needle} className="fishing-bar__needle" />
+    <div ref={bar} className="fishing-bar fishing-tug" data-state={f.thrashing ? 'thrash' : 'calm'} data-line="low" role="status" aria-label={t('Reel it in')}>
+      <p className="fishing-tug__say">
+        <span className="fishing-tug__calm">{t('Hold to reel in')}</span>
+        <span className="fishing-tug__thrash">{t('It’s thrashing: let go!')}</span>
+      </p>
+      <div className="fishing-tug__row">
+        <span className="fishing-tug__label">{t('Fish')}</span>
+        <span className="fishing-tug__track fishing-tug__water">
+          <span className="fishing-tug__home" aria-hidden="true" />
+          <span ref={fish} className="fishing-tug__fish" aria-hidden="true" />
+        </span>
       </div>
+      <div className="fishing-tug__row">
+        <span className="fishing-tug__label">{t('Line')}</span>
+        <span className="fishing-tug__track fishing-tug__strain">
+          <span ref={line} className="fishing-tug__fill" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+const RARITY_LABEL = { common: mark('Common'), uncommon: mark('Uncommon'), rare: mark('Rare') } as const;
+
+/**
+ * The catch (v1.11): the fish held up and shown, to keep in the backpack or let go. The buttons
+ * wait a moment, so a tap meant for the reel doesn't choose for the player.
+ */
+function CatchCard(): ReactElement | null {
+  const { store, commands } = useGame();
+  const c = useUi(store, (s) => s.fishing?.catch ?? null);
+  const device = useUi(store, (s) => s.inputDevice);
+  const t = useT();
+  // Ready once this catch has been up a moment.
+  const [readyFor, setReadyFor] = useState<typeof c>(null);
+  const ready = c !== null && readyFor === c;
+  const keep = useRef<HTMLButtonElement>(null);
+  const release = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!c) return;
+    const id = window.setTimeout(() => setReadyFor(c), 450);
+    return () => window.clearTimeout(id);
+  }, [c]);
+  useEffect(() => {
+    if (ready) (c?.canKeep ? keep : release).current?.focus();
+  }, [ready, c]);
+  // On a keyboard, E (which reeled the fish in) keeps it; a key still held from reeling doesn't.
+  useEffect(() => {
+    if (!ready || !c?.canKeep) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.code === 'KeyE' && !e.repeat) commands.keepCatch();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ready, c, commands]);
+  if (!c) return null;
+  return (
+    <div className="catch-scrim">
+      <section className={`catch-card catch-card--${c.rarity}`} role="dialog" aria-modal="true" aria-labelledby="catch-card-name">
+        <p className="catch-card__kicker">{c.first ? t('A new fish!') : t('Caught!')}</p>
+        <div className="catch-card__pic">
+          <ItemIcon itemId={c.fishId} size={96} />
+        </div>
+        <h2 id="catch-card-name">{c.name}</h2>
+        <p className="catch-card__meta">
+          <span className={`catch-card__rarity is-${c.rarity}`}>{t(RARITY_LABEL[c.rarity])}</span>
+          <span className="catch-card__price">{t('{price} coins at the market', { price: c.price })}</span>
+        </p>
+        {c.first && <p className="catch-card__new">{t('Added to your Journal.')}</p>}
+        <div className="catch-card__actions">
+          <button ref={keep} className="btn btn--primary" disabled={!ready || !c.canKeep} onClick={() => commands.keepCatch()}>
+            {device === 'desktop' && c.canKeep && <kbd>E</kbd>}
+            {t('Keep in backpack')}
+          </button>
+          <button ref={release} className="btn btn--secondary" disabled={!ready} onClick={() => commands.releaseCatch()}>
+            {t('Let it go')}
+          </button>
+        </div>
+        <p className="catch-card__note">
+          {!c.canKeep ? t('Your backpack is full, so this one can only go back in the water.') : c.left > 0 ? t('{n} more fish bite here today.', { n: c.left }) : t('That was the last fish here today.')}
+        </p>
+      </section>
     </div>
   );
 }
@@ -563,9 +655,11 @@ function BackpackPanel(): ReactElement | null {
   const capacity = useUi(store, (s) => s.backpackCapacity);
   const t = useT();
   if (!open) return null;
-  const groups: Array<{ kind: 'produce' | 'product' | 'seed' | 'supply' | 'material'; title: string }> = [
+  const groups: Array<{ kind: 'produce' | 'product' | 'fish' | 'seed' | 'supply' | 'material'; title: string }> = [
     { kind: 'produce', title: mark('Harvest') },
     { kind: 'product', title: mark('Products') },
+    // v1.11: fish were missing here (in the bag, counted, but not listed).
+    { kind: 'fish', title: mark('Fish') },
     { kind: 'material', title: mark('Materials') },
     { kind: 'seed', title: mark('Seeds') },
     { kind: 'supply', title: mark('Supplies') },
@@ -667,8 +761,9 @@ export function Hud(): ReactElement {
   const tip = useUi(store, (s) => s.hint !== null && s.hint.kind === 'first' && !tipHidden(s));
   // v1.10: while fishing, the cards step aside for the float and the reel.
   const fishing = useUi(store, (s) => s.fishing !== null);
+  const landed = useUi(store, (s) => s.fishing?.phase === 'landed');
   return (
-    <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}${tip ? ' hud--tip' : ''}${fishing ? ' hud--fishing' : ''}`}>
+    <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}${tip ? ' hud--tip' : ''}${fishing ? ' hud--fishing' : ''}${landed ? ' hud--catch' : ''}`}>
       {/* Also while placing: the joystick walks the farmer, a finger elsewhere moves the building. */}
       {device === 'touch' && <Joystick />}
       <TopBar />
@@ -681,6 +776,7 @@ export function Hud(): ReactElement {
       </div>
       <Toasts />
       <FishingBar />
+      <CatchCard />
       {!placing && (
         <div className="hud__bottom">
           <Toolbar />

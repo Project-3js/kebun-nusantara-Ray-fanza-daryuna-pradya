@@ -3731,13 +3731,20 @@ input[type='range'] {
 }
 
 /* ---------- v1.10: seed choice in plain sight ---------- */
+/* v1.11: right after the seed's name, which shortens to make room for it. */
+.tool__name {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .tool__more {
-  position: absolute;
-  left: 5px;
-  top: 3px;
-  font-size: 11px;
+  flex: none;
+  font-size: 9px;
   line-height: 1;
-  opacity: 0.75;
+  opacity: 0.8;
 }
 
 .seed-picker__title {
@@ -4044,31 +4051,6 @@ input[type='range'] {
   font-size: 12.5px;
 }
 
-.fishing-bar__track {
-  position: relative;
-  height: 16px;
-  border-radius: var(--r-pill);
-  background: var(--santan-2);
-  overflow: hidden;
-}
-
-.fishing-bar__zone {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: #6fbf55;
-}
-
-.fishing-bar__needle {
-  position: absolute;
-  top: -2px;
-  bottom: -2px;
-  width: 4px;
-  margin-left: -2px;
-  border-radius: 2px;
-  background: #3b2a1a;
-}
-
 .action-button.is-urgent {
   animation: fishing-urgent 0.45s ease-in-out infinite alternate;
 }
@@ -4096,4 +4078,308 @@ input[type='range'] {
 .hud--touch.hud--fishing .hud__left,
 .hud--touch.hud--fishing .hud__right {
   display: none;
+}
+
+/* ---------- v1.11: the tug, and the catch shown before it is kept ---------- */
+.fishing-tug {
+  width: min(300px, 46vw);
+  padding: 8px 12px 10px;
+  text-align: left;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.fishing-tug__say {
+  margin: 0 0 6px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.fishing-tug__thrash,
+.fishing-tug[data-state='thrash'] .fishing-tug__calm {
+  display: none;
+}
+
+.fishing-tug[data-state='thrash'] .fishing-tug__thrash {
+  display: inline;
+  color: #b8321f;
+}
+
+.fishing-tug[data-state='thrash'] {
+  border-color: #e0614a;
+  box-shadow: 0 0 0 3px rgba(224, 97, 74, 0.35), var(--shadow);
+}
+
+.fishing-tug__row {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.fishing-tug__row + .fishing-tug__row {
+  margin-top: 6px;
+}
+
+.fishing-tug__label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.fishing-tug__track {
+  position: relative;
+  display: block;
+  border-radius: var(--r-pill);
+}
+
+/* Left is the landing, right is out where the float was. */
+.fishing-tug__water {
+  height: 16px;
+  background: linear-gradient(90deg, #a9d6e0, #5fa4bd);
+}
+
+.fishing-tug__home {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  border-radius: var(--r-pill) 0 0 var(--r-pill);
+  background: #8a5a34;
+}
+
+.fishing-tug__fish {
+  position: absolute;
+  top: 3px;
+  width: 16px;
+  height: 10px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: #2f3e44;
+}
+
+.fishing-tug__fish::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: 1px;
+  border-style: solid;
+  border-width: 4px 0 4px 7px;
+  border-color: transparent transparent transparent #2f3e44;
+}
+
+.fishing-tug[data-state='thrash'] .fishing-tug__fish {
+  animation: tug-wriggle 0.16s linear infinite alternate;
+}
+
+@keyframes tug-wriggle {
+  from {
+    transform: rotate(-18deg);
+  }
+  to {
+    transform: rotate(18deg);
+  }
+}
+
+.fishing-tug__strain {
+  height: 10px;
+  overflow: hidden;
+  background: var(--santan-2);
+}
+
+.fishing-tug__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 25%;
+  border-radius: var(--r-pill);
+  background: #6fbf55;
+}
+
+.fishing-tug[data-line='mid'] .fishing-tug__fill {
+  background: var(--kunyit);
+}
+
+.fishing-tug[data-line='high'] .fishing-tug__fill {
+  background: #d9472f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fishing-tug[data-state='thrash'] .fishing-tug__fish {
+    animation: none;
+  }
+}
+
+/* The catch: over the game, on the left, so the fish held up (to the right of the farmer, as
+   the camera frames fishing) stays in sight. */
+.catch-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  padding: 56px var(--pad-r) 16px calc(var(--pad-x) + 2vw);
+  background: rgba(20, 16, 10, 0.18);
+  animation: fade 160ms ease-out;
+}
+
+.catch-card {
+  width: min(300px, 44vw);
+  max-height: 100%;
+  overflow: auto;
+  padding: 14px 16px 12px;
+  border-radius: 20px;
+  background: var(--panel);
+  border: 2px solid var(--panel-line);
+  box-shadow: var(--shadow);
+  text-align: center;
+  animation: catch-in 220ms ease-out;
+}
+
+.catch-card--uncommon {
+  border-color: #7fb4c9;
+}
+
+.catch-card--rare {
+  border-color: #e0b246;
+  box-shadow: 0 0 0 4px rgba(224, 178, 70, 0.35), var(--shadow);
+}
+
+@keyframes catch-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+.catch-card__kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--daun);
+}
+
+.catch-card__pic {
+  display: grid;
+  place-items: center;
+  margin: 4px auto 0;
+  width: 112px;
+  height: 92px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 55%, #d9eef3, rgba(217, 238, 243, 0));
+}
+
+.catch-card h2 {
+  margin: 2px 0 4px;
+  font-size: 21px;
+}
+
+.catch-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.catch-card__rarity {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  font-size: 11.5px;
+  font-weight: 800;
+  background: var(--santan-2);
+  color: var(--ink);
+}
+
+.catch-card__rarity.is-uncommon {
+  background: #d7ecf3;
+  color: #24617a;
+}
+
+.catch-card__rarity.is-rare {
+  background: #fbe6b8;
+  color: #8a5a10;
+}
+
+.catch-card__new {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--daun);
+}
+
+.catch-card__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.catch-card__actions .btn {
+  min-height: 44px;
+  padding-inline: 8px;
+}
+
+.catch-card__note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* The action button would only be in the way while the card is up. */
+.hud--catch .action-touch,
+.hud--catch .prompt {
+  visibility: hidden;
+}
+
+.hud--touch .catch-card {
+  padding: 10px 12px 10px;
+}
+
+.hud--touch .catch-card__pic {
+  width: 92px;
+  height: 70px;
+}
+
+.hud--touch .catch-card__pic .item-icon {
+  width: 76px;
+  height: 76px;
+}
+
+.hud--touch .catch-card h2 {
+  font-size: 19px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catch-card {
+    animation: none;
+  }
+}
+
+/* On a phone the tug sits top left (where the quest card was), clear of the water. */
+.hud--touch .fishing-tug {
+  left: var(--pad-x);
+  top: 60px;
+  transform: none;
+  width: min(280px, 40vw);
+}
+
+.catch-card__actions kbd {
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.12);
+  font-size: 11px;
+}
+
+/* On a computer the Keep button carries its key; a little more room keeps it on one line. */
+.hud--desktop .catch-card {
+  width: min(340px, 44vw);
 }
