@@ -1,7 +1,12 @@
 import { FISHING, type FishDefinition, type FishingSpot } from '../config/fishing';
-import { biteDelay, fishFor, pickFish, reelHit, reelZone } from './fishing';
+import { biteDelay, fishFor, pickFish } from './fishing';
+import { startTug, stepTug, type TugState } from './tug';
 
-export type FishingPhase = 'wait' | 'bite' | 'reel';
+/**
+ * wait: the float is out; bite: it bobs, strike now; fight: the tug of war (v1.11); landed: the
+ * fish is out of the water and shown, to keep or let go.
+ */
+export type FishingPhase = 'wait' | 'bite' | 'fight' | 'landed';
 
 export interface FishingRun {
   spot: FishingSpot;
@@ -10,20 +15,19 @@ export interface FishingRun {
   until: number;
   /** The fish on the line, once one bites. */
   fish: FishDefinition | null;
-  zone: { from: number; to: number } | null;
-  /** Real time (ms) the reel's needle set off: the bar on the screen moves in real time too. */
-  reelStart: number;
+  /** The tug, while fighting. */
+  tug: TugState | null;
 }
 
 /** What happened on a tick of the clock. */
-export type FishingTick = 'bite' | 'late' | 'escaped' | null;
+export type FishingTick = 'bite' | 'late' | 'landed' | 'snapped' | 'escaped' | null;
 /** What a press of the action button did. */
-export type FishingPress = 'reeled-in' | 'strike' | 'caught' | 'missed';
+export type FishingPress = 'reeled-in' | 'strike';
 
 /**
- * One fishing session at a spot (v1.10): cast and wait, a bite to strike within a moment, then
- * the reel, where the needle must be stopped in the green zone. Pure (the clock and the dice are
- * passed in), so it is tested without a game.
+ * One fishing session at a spot (v1.10, the tug v1.11): cast and wait, a bite to strike within
+ * a moment, then the tug, held and let go until the fish is at the landing. Pure (the clock, the
+ * button and the dice are passed in), so it is tested without a game.
  */
 export class FishingController {
   run: FishingRun | null = null;
@@ -34,15 +38,19 @@ export class FishingController {
   }
 
   start(spot: FishingSpot, elapsed: number): void {
-    this.run = { spot, phase: 'wait', until: elapsed + biteDelay(this.rng), fish: null, zone: null, reelStart: 0 };
+    this.run = { spot, phase: 'wait', until: elapsed + biteDelay(this.rng), fish: null, tug: null };
   }
 
   stop(): void {
     this.run = null;
   }
 
-  /** Moves the session on: a bite when the wait is over; a late strike lets the fish go. */
-  tick(elapsed: number, nowMs: number, t: number): FishingTick {
+  /**
+   * Moves the session on by `dt` seconds of play (`elapsed` is play time, `t` the farm clock):
+   * a bite when the wait is over, a late strike lets the fish go, and the tug goes on with the
+   * button `holding` or not.
+   */
+  tick(elapsed: number, dt: number, holding: boolean, t: number): FishingTick {
     const run = this.run;
     if (!run) return null;
     if (run.phase === 'wait' && elapsed >= run.until) {
@@ -63,29 +71,34 @@ export class FishingController {
       run.until = elapsed + biteDelay(this.rng);
       return 'late';
     }
-    if (run.phase === 'reel' && nowMs - run.reelStart > FISHING.reelTime * 1000) {
-      this.run = null;
-      return 'escaped';
+    if (run.phase === 'fight' && run.tug && run.fish) {
+      const r = stepTug(run.tug, run.fish.rarity, dt, holding, this.rng);
+      run.tug = r.state;
+      if (r.outcome === 'landed') {
+        run.phase = 'landed';
+        return 'landed';
+      }
+      if (r.outcome) {
+        this.run = null;
+        return r.outcome;
+      }
     }
     return null;
   }
 
-  /** The action button: reel in while waiting, strike on a bite, stop the needle while reeling. */
-  press(nowMs: number): FishingPress | null {
+  /** The action button: reel in while waiting, strike on a bite. The tug is held, not pressed. */
+  press(): FishingPress | null {
     const run = this.run;
     if (!run) return null;
     if (run.phase === 'wait') {
       this.run = null;
       return 'reeled-in';
     }
-    if (run.phase === 'bite') {
-      run.phase = 'reel';
-      run.zone = reelZone(run.fish!, this.rng);
-      run.reelStart = nowMs;
+    if (run.phase === 'bite' && run.fish) {
+      run.phase = 'fight';
+      run.tug = startTug(run.fish.rarity, this.rng);
       return 'strike';
     }
-    const hit = reelHit(run.fish!, run.zone!, (nowMs - run.reelStart) / 1000);
-    if (!hit) this.run = null;
-    return hit ? 'caught' : 'missed';
+    return null;
   }
 }

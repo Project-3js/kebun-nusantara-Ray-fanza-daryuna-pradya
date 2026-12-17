@@ -244,3 +244,22 @@ export async function moveToDryWeather(page: Page, dryMs = 12 * 60_000): Promise
   while (rainedOn('tropical-lowland', t, t + margin + dryMs)) t += WEATHER_SLOT_MS;
   await advanceGameTime(page, t + 1_000 - now);
 }
+
+/**
+ * Presses and holds the action control (v1.11, reeling a fish in): E on a keyboard, a finger on
+ * the action button on a phone. Returns how to let go.
+ */
+export async function holdAction(page: Page, isMobile: boolean): Promise<() => Promise<void>> {
+  if (!isMobile) {
+    await page.keyboard.down('KeyE');
+    return () => page.keyboard.up('KeyE');
+  }
+  const box = (await page.locator('.action-button').boundingBox())!;
+  const point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  return async () => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+  };
+}

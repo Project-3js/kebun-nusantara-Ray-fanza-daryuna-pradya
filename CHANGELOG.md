@@ -2,6 +2,34 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.11.0] — 2026-12-16 — Fishing you can feel: a tug of war, the catch shown, keep it or let it go (branch `feature/v1.11-tarik-ikan`, on top of v1.10)
+
+Asked for by the owner after trying v1.10 on his phone: catching a fish should not drop it straight into the bag. There should be a pulling back and forth, the fish shown first, and a choice to keep it or let it go. Of three ways to pull (hold and let go, tap quickly, or the v1.10 needle with an animation), he chose hold and let go.
+
+### Changed: reeling in is a tug of war
+- After the strike, **hold** the action button (E on a keyboard) to reel the fish in. Every so often it **thrashes**: the rod twitches first, then it pulls. Holding against a thrash strains the line until it snaps; letting go eases the line, but the fish swims back out a little. Never holding, it gets away.
+- A bar shows how far out the fish is and how tight the line is (green, then yellow, then red); its words and the button change the moment the fish thrashes ("It’s thrashing: let go!"). On a phone it sits top left, clear of the water. The phone buzzes when a thrash is coming.
+- Common fish forgive a slow hand; uncommon and rare fish thrash harder and more often. A catch takes about 5 to 9 seconds. The needle and green zone of v1.10 are gone.
+- In the world: the farmer leans back on the rod and braces; the rod bends with the strain; the float is dragged under; the water rings and splashes; in a thrash the fish leaps clear of the water. The reel clicks, splashes splash, a snapped line twangs (fishing had borrowed other sounds in v1.10).
+- The camera comes round over the farmer's shoulder, lower and closer, so the water is in view, and goes back to the player's own view afterwards (tilting or zooming yourself takes over).
+
+### Added: the catch is shown, to keep or let go
+- A landed fish is held up on the line, and a card shows it: its picture and name, whether it is common, uncommon or rare, its market price, "A new fish!" for one not caught before, and how many more bite here today.
+- **Keep in backpack** or **Let it go**. Kept, it goes in the backpack; let go, it drops back into the water. Either way it counts as caught: the Journal, XP, the daily quest and the spot's five a day. With the backpack full, Keep is off and the card says so. On a keyboard, E keeps it. The buttons wait a moment, so a tap meant for the reel doesn't choose.
+- If fishing ends with a fish in hand (quitting to the title, say), it is kept if there is room.
+
+### Fixed
+- **Fish didn't appear in the backpack.** They were in it (counted in its slots) but the Backpack panel listed only harvest, products, materials, seeds and supplies. Fish now have their own group.
+- The barn's **Store all harvest** button stayed off when the backpack held only fish or materials, although it stores those too.
+- The ▾ on the Seeds button sat alone in its corner (and, on a keyboard, beside the slot number); it now follows the seed's name.
+
+### Save
+- **No save change** (schema stays 12). A fish waiting on the card is not saved; closing the game then loses that one fish (it was already counted as caught).
+
+### Tests
+- Unit: the tug (a calm fish held comes in and the line settles; let go it swims off; a thrash is shown before it pulls, held it snaps the line, let go it eases; long frames are taken in steps); simulated players over 300 fish of each kind (never holding: all get away; letting go within 0.4 s of a thrash: all landed in 4–11 s; holding throughout: under 60% of common, under 15% of uncommon and no rare fish; a 0.8 s hand: all common fish, not all rare ones); a session from cast to landed, snapped, got away, too late, reeled in; a catch counts when landed and goes in the bag only when kept; a full backpack; the fish comes in over water at each landing.
+- End-to-end (`e2e/v111.spec.ts`, computer and phone): holding reels a fish in, the thrash shown on the bar and the button, letting go eases the line, holding through snaps it; the card, let go and kept, the backpack's Fish group; a full backpack can only let go; fish sold at the market; Store all harvest with only fish; the ▾ after the seed's name. `e2e/v110.spec.ts`'s fishing test now lands its fish by holding and keeps it from the card.
+
 ## [1.10.0] — 2026-12-14 — From the QA notes: a clearer start, each tool explained, brighter nights, seed choice in sight, and fishing (branch `feature/v1.10-mancing`, on top of v1.9.1)
 
 A QA round on an older build found six things. Checked against v1.9.1: the flow was mostly covered already (tutorial, Guide, quests), the rest was not. v1.10 covers all six. Approved: "do it all", and fishing for the new activity (recommended over daily orders, which the order board already gives, or daily events).

@@ -357,7 +357,11 @@ The quest card shows the main quest and, under it, the next step with Show it (r
 Each tool says what it is for the first time it is chosen, again on a long press, and in the Guide's Controls tab (TD-87). Seeds opens the list of seeds at once, says more are sold at the market, and closes when tapping elsewhere (TD-89). Nights are lit by a brighter moon unless "Brighter nights" is turned off (TD-88).
 
 ### Fishing
-Three landings: the embung (carp, tilapia, rare gourami by day; catfish at night), the kali from the spring (wader by day, eel at night, rare river prawn), the southern kali in the rainy season (snakehead, wader, eel, catfish). Cast with the action button, wait 3–7 s for the float to bob, strike within 1.8 s, then stop the needle in the green zone (smaller and faster for rare fish). Five fish per landing per farm day. Fish sell for 10–70 coins and give 3–10 XP; the Journal's Fish tab is the collection. A daily quest (catch 3 fish) and two villager jobs (catfish for Mbok Ijah's pecel lele, carp for Kang Asep's ikan bakar) (TD-90).
+Three landings: the embung (carp, tilapia, rare gourami by day; catfish at night), the kali from the spring (wader by day, eel at night, rare river prawn), the southern kali in the rainy season (snakehead, wader, eel, catfish). Cast with the action button, wait 3–7 s for the float to bob, strike within 1.8 s, then reel it in (v1.10: a needle to stop in a green zone; since v1.11 a tug of war, below). Five fish per landing per farm day. Fish sell for 10–70 coins and give 3–10 XP; the Journal's Fish tab is the collection. A daily quest (catch 3 fish) and two villager jobs (catfish for Mbok Ijah's pecel lele, carp for Kang Asep's ikan bakar) (TD-90).
+
+## Fishing, felt (v1.11)
+
+After the strike the fish is fought: hold to reel it in, let go while it thrashes, or the line snaps; let go too long and it swims off. The bar shows how far out it is and how tight the line is. Rare fish thrash harder and more often. A landed fish is held up and shown (its picture, rarity, price, "A new fish!"), then kept in the backpack or let go; either way it counts as caught. The camera frames the water over the farmer's shoulder while fishing (TD-91, TD-92, TD-93).
 
 ## Languages (v1.3)
 

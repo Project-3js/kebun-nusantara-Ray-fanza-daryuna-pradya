@@ -201,7 +201,7 @@ export class AmbienceEngine {
   }
 
   /** Small feedback sounds. */
-  playEffect(kind: 'harvest' | 'coin' | 'place' | 'chop' | 'swish' | 'fill' | 'pump' | 'rattle' | 'chirp' | 'flutter'): void {
+  playEffect(kind: 'harvest' | 'coin' | 'place' | 'chop' | 'swish' | 'fill' | 'pump' | 'rattle' | 'chirp' | 'flutter' | 'splash' | 'reel' | 'snap'): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || !this.master) return;
     const t = ctx.currentTime;
@@ -246,6 +246,17 @@ export class AmbienceEngine {
     } else if (kind === 'flutter') {
       // Wings: a soft rushing flutter.
       for (let i = 0; i < 6; i++) this.burst(t + i * 0.05, 'bandpass', 1800, 900, 1.4, 0.08, 0.09);
+    } else if (kind === 'splash') {
+      // A fish thrashing at the surface, or dropped back in (v1.11): a plop and a spray.
+      this.tone(t, 260 + Math.random() * 80, 120, 0.1, 0.12, 'sine', fx);
+      this.burst(t, 'bandpass', 1800 + Math.random() * 600, 900, 0.8, 0.22, 0.13);
+    } else if (kind === 'reel') {
+      // The reel's ratchet: one small click.
+      this.burst(t, 'highpass', 3800, 500, 1.5, 0.025, 0.07);
+    } else if (kind === 'snap') {
+      // The line snaps: a sharp twang falling away.
+      this.tone(t, 1250, 420, 0.22, 0.14, 'sawtooth', fx);
+      this.burst(t, 'highpass', 4200, 900, 2, 0.05, 0.12);
     } else if (kind === 'harvest') this.tone(t, 420, 760, 0.16, 0.12, 'sine', fx);
     else if (kind === 'coin') {
       this.tone(t, 1320, 1320, 0.09, 0.07, 'triangle', fx);

@@ -2,8 +2,9 @@ import { mark } from '../i18n/i18n';
 
 /**
  * Fishing (v1.10): a different thing to do besides farming, at the embung and the kali. The
- * farmer casts from a fishing spot, waits for the float to bob, strikes, then reels in by
- * stopping a needle in a green zone. Which fish bites depends on the water, the hour and the
+ * farmer casts from a fishing spot, waits for the float to bob, strikes, then reels the fish in
+ * by holding the button and letting go while it thrashes (v1.11). The catch is shown before it
+ * goes in the bag or back in the water. Which fish bites depends on the water, the hour and the
  * season; each spot gives a few fish a day, so fishing adds to the farm rather than replacing it.
  */
 
@@ -71,6 +72,26 @@ export function getFishingSpot(id: string): FishingSpot | undefined {
   return FISHING_SPOTS.find((s) => s.id === id);
 }
 
+/**
+ * How a fish fights on the line (v1.11). Holding the button reels it in; while it thrashes,
+ * holding pulls the line tight and letting go lets it run a little. Per second, as shares of
+ * the distance (1 = out at the float) or of the line's strength (1 = it snaps).
+ */
+export interface TugProfile {
+  /** Reeled in while holding and the fish is calm. */
+  reel: number;
+  /** Tension added while holding against a full thrash. */
+  pull: number;
+  /** Tension let off while not holding. */
+  slack: number;
+  /** The fish swims off while not held: when calm, and in a full thrash. */
+  drift: number;
+  run: number;
+  /** Seconds calm between thrashes, and seconds a thrash lasts, least and most. */
+  calm: readonly [number, number];
+  burst: readonly [number, number];
+}
+
 export const FISHING = {
   /** Fish a spot gives each day; it fills again the next morning. */
   perSpotPerDay: 5,
@@ -78,15 +99,24 @@ export const FISHING = {
   biteDelay: [3, 7] as const,
   /** Seconds to strike once the float bobs. */
   strikeWindow: 1.8,
-  /** Seconds the reel needle keeps going before the fish gets away. */
-  reelTime: 5,
   /** How likely each kind is, among those that can bite. */
   rarityWeight: { common: 60, uncommon: 26, rare: 9 } as Record<FishRarity, number>,
-  /** The green zone (share of the bar) and the needle's time across and back (seconds). */
-  reel: {
-    common: { zone: 0.36, period: 1.9 },
-    uncommon: { zone: 0.27, period: 1.5 },
-    rare: { zone: 0.2, period: 1.15 },
-  } as Record<FishRarity, { zone: number; period: number }>,
+  /**
+   * The tug (v1.11). A struck fish starts at `start` of the way out; it is landed at 0 and gets
+   * away at 1. Holding while calm settles the line to `base` tension. Each thrash is shown for
+   * `warn` seconds (the rod twitches) before it pulls, and reaches full strength over `ramp`
+   * seconds, at 75–100% of the fish's `pull`. Tuned by simulation (tests/unit/fishing.test.ts):
+   * a common fish forgives a slow hand, a rare one wants you to let go within about 0.8 s,
+   * and holding all the way snaps the line on all but the luckiest common fish.
+   */
+  tug: {
+    start: 0.8,
+    base: 0.25,
+    warn: 0.3,
+    ramp: 0.25,
+    common: { reel: 0.25, pull: 1.2, slack: 0.8, drift: 0.04, run: 0.08, calm: [1.0, 2.0], burst: [0.7, 1.0] },
+    uncommon: { reel: 0.22, pull: 1.5, slack: 0.8, drift: 0.05, run: 0.1, calm: [1.0, 1.9], burst: [0.8, 1.1] },
+    rare: { reel: 0.24, pull: 2.0, slack: 0.8, drift: 0.06, run: 0.12, calm: [0.9, 1.7], burst: [0.8, 1.2] },
+  } as { start: number; base: number; warn: number; ramp: number } & Record<FishRarity, TugProfile>,
   xp: { common: 3, uncommon: 6, rare: 10 } as Record<FishRarity, number>,
 } as const;

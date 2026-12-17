@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { FISHING_SPOTS } from '../src/config/fishing';
-import { continueFromPreparedSave, enableDiagnostics, openMenuOnLowQuality, readSavedJson, startNewGame, watchErrors } from './helpers';
+import { continueFromPreparedSave, enableDiagnostics, holdAction, openMenuOnLowQuality, readSavedJson, startNewGame, watchErrors } from './helpers';
 
 /**
  * v1.10, from the QA notes: a lighter HUD with the next step in the quest card, each tool
@@ -13,7 +13,7 @@ type Debug = {
   fishing(): { spot?: string; phase?: string; fish?: string | null; ended?: string } | null;
   fishCaught(): Record<string, number>;
   fishBite(): void;
-  fishAim(hit?: boolean): string | null;
+  fishTug(o: { calm?: number; thrash?: boolean; distance?: number; tension?: number }): boolean;
 };
 const debug = <T>(page: Page, fn: (d: Debug) => T): Promise<T> => page.evaluate(`(${fn.toString()})(window.__kebunDebug)`) as Promise<T>;
 
@@ -50,24 +50,30 @@ test('fishing at the embung: cast, the float bobs, strike, reel in, and the fish
   await expect.poll(() => debug(page, (d) => d.fishing()?.phase)).toBe('bite');
   await expect(page.locator('.fishing-cue')).toContainText('A bite! Strike now!');
   await act(page, isMobile);
-  await expect.poll(() => debug(page, (d) => d.fishing()?.phase)).toBe('reel');
-  const bar = page.getByRole('status', { name: 'Reel it in' });
-  await expect(bar).toBeVisible();
-  await expect(bar.locator('.fishing-bar__zone')).toBeVisible();
-
-  // Stopped in the green: caught, and the line goes out again.
+  // v1.11: the tug, reeled in by holding (e2e/v111.spec.ts tries it out; here the fish is put
+  // right by the landing, calm, so a moment's hold brings it in).
+  await expect.poll(() => debug(page, (d) => d.fishing()?.phase)).toBe('fight');
+  await expect(page.getByRole('status', { name: 'Reel it in' })).toBeVisible();
   const fish = (await debug(page, (d) => d.fishing()?.fish))!;
-  expect(await debug(page, (d) => d.fishAim(true))).toBe('wait');
-  await expect(page.locator('.toast').filter({ hasText: 'A new fish for your Journal' })).toBeVisible();
+  await page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.fishTug({ calm: 60, distance: 0.01 }));
+  const letGo = await holdAction(page, isMobile);
+  await expect.poll(() => debug(page, (d) => d.fishing()?.phase)).toBe('landed');
+  await letGo();
+  const card = page.getByRole('dialog');
+  await expect(card).toContainText('A new fish!');
+  await press(isMobile, card.getByRole('button', { name: 'Keep in backpack' }));
+  await expect(page.locator('.toast').filter({ hasText: 'is in your backpack' })).toBeVisible();
   await expect.poll(() => debug(page, (d) => d.fishCaught())).toEqual({ [fish]: 1 });
   await expect.poll(async () => JSON.stringify(await readSavedJson(page, 'fishing')), { timeout: 20_000 }).toContain(`"${fish}":1`);
+  // The line went out again.
+  await expect.poll(() => debug(page, (d) => d.fishing()?.phase)).toBe('wait');
 
-  // The next one gets away.
+  // The next one gets away: struck, but never reeled in.
   await debug(page, (d) => d.fishBite());
   await expect.poll(() => debug(page, (d) => d.fishing()?.phase)).toBe('bite');
   await act(page, isMobile);
-  await expect.poll(() => debug(page, (d) => d.fishing()?.phase)).toBe('reel');
-  expect(await debug(page, (d) => d.fishAim(false))).toBe('ended');
+  await expect.poll(() => debug(page, (d) => d.fishing()?.phase)).toBe('fight');
+  await page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.fishTug({ calm: 60, distance: 0.999 }));
   await expect(page.locator('.toast').filter({ hasText: 'got away' })).toBeVisible();
   await expectAction(page, isMobile, 'Fish here');
 

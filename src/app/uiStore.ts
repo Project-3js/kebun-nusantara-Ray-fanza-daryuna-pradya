@@ -29,17 +29,46 @@ export interface PromptView {
   hold?: { done: number; total: number };
   /** Needs doing now (a fish biting, v1.10): the button pulses. */
   urgent?: boolean;
+  /** Held rather than pressed, without a progress ring (reeling a fish in, v1.11). */
+  holdable?: boolean;
 }
 
-/** Fishing in progress (v1.10): the reel's bar moves in real time from `reelStart`. */
+/** A landed fish (v1.11), shown before it is kept or let go. */
+export interface CatchView {
+  fishId: string;
+  name: string;
+  rarity: 'common' | 'uncommon' | 'rare';
+  /** The market's usual price. */
+  price: number;
+  /** The first of its kind: new in the Journal. */
+  first: boolean;
+  /** It fits in the backpack. */
+  canKeep: boolean;
+  /** Fish still to be had at this spot today. */
+  left: number;
+  spot: string;
+}
+
+/** Fishing in progress (v1.10; the tug and the catch, v1.11). */
 export interface FishingView {
-  phase: 'wait' | 'bite' | 'reel';
-  zone: { from: number; to: number } | null;
-  /** Seconds for the needle across and back. */
-  period: number;
-  /** performance.now() when the needle set off. */
-  reelStart: number;
-  reelTime: number;
+  phase: 'wait' | 'bite' | 'fight' | 'landed';
+  /** The fish in hand, once landed. */
+  catch: CatchView | null;
+  /** In the tug, the fish is thrashing (or about to). */
+  thrashing: boolean;
+}
+
+/** The tug this moment (v1.11), read every frame by its bar rather than published. */
+export interface FishingLive {
+  /** 1 out at the float, 0 at the landing. */
+  distance: number;
+  /** 0 slack, 1 the line snaps. */
+  tension: number;
+  /** How hard the fish pulls now (0–1). */
+  thrash: number;
+  /** A thrash is coming: the rod twitches. */
+  warning: boolean;
+  holding: boolean;
 }
 
 /** The axe swing in progress while chopping is held: progress grows to `to` over `ms`. */

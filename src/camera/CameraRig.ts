@@ -49,6 +49,12 @@ export class CameraRig {
   private menuAngle = 0;
   /** A heading the camera is easing round to (the tutorial's "show me"); null when free. */
   private turnGoal: number | null = null;
+  /**
+   * A framing the camera eases into (fishing, v1.11): lower and closer. When it ends the camera
+   * eases back to how the player had it, unless the player tilted or zoomed meanwhile.
+   */
+  private shot: { pitch: number; distance: number } | null = null;
+  private shotReturn: { pitch: number; distance: number } | null = null;
   sensitivity = 1;
   invertY = false;
 
@@ -104,8 +110,41 @@ export class CameraRig {
     this.turnGoal = Math.atan2(-(x - from.x), -(z - from.z));
   }
 
+  /** Eases into a framing (v1.11), remembering the player's own to go back to. */
+  frameShot(pitch: number, distance: number): void {
+    if (!this.shotReturn) this.shotReturn = { pitch: this.pitch, distance: this.targetDistance };
+    this.shot = { pitch: clamp(pitch, MIN_PITCH, MAX_PITCH), distance: clamp(distance, MIN_DISTANCE, MAX_DISTANCE) };
+  }
+
+  /** The framing is over: ease back to the player's own. */
+  endShot(): void {
+    this.shot = null;
+  }
+
+  /** At once back to the player's own framing (a farm opened, say). */
+  resetShot(): void {
+    if (this.shotReturn) {
+      this.pitch = this.shotReturn.pitch;
+      this.targetDistance = this.shotReturn.distance;
+    }
+    this.shot = null;
+    this.shotReturn = null;
+  }
+
   update(dt: number, target: THREE.Vector3, input: CameraInput, occluders: readonly THREE.Object3D[], heightAt: (x: number, z: number) => number): void {
     if (input.lookX !== 0 || input.lookY !== 0) this.turnGoal = null;
+    // Tilting or zooming takes the framing over: nothing eases in or back any more.
+    if (input.lookY !== 0 || input.zoom !== 0) {
+      this.shot = null;
+      this.shotReturn = null;
+    }
+    const goal = this.shot ?? this.shotReturn;
+    if (goal) {
+      const k = damp(3, dt);
+      this.pitch += (goal.pitch - this.pitch) * k;
+      this.targetDistance += (goal.distance - this.targetDistance) * k;
+      if (!this.shot && Math.abs(goal.pitch - this.pitch) < 0.005 && Math.abs(goal.distance - this.targetDistance) < 0.02) this.shotReturn = null;
+    }
     if (this.turnGoal !== null) {
       // The short way round.
       const delta = Math.atan2(Math.sin(this.turnGoal - this.yaw), Math.cos(this.turnGoal - this.yaw));

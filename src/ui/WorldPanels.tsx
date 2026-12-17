@@ -130,7 +130,7 @@ export function JournalPanel({ view }: { view: Extract<PanelView, { kind: 'journ
       )}
       {tab === 'fish' && (
         <div className="stack">
-          <p className="hint">{t('Fish at the landings by the embung and the kali: cast, wait for the float to bob, strike, then stop the needle in the green.')}</p>
+          <p className="hint">{t('Fish at the landings by the embung and the kali: cast, wait for the float to bob, strike, then hold to reel in and let go while the fish thrashes. Keep it, or let it go.')}</p>
           <ul className="fish-list">
             {view.fish.map((f) => (
               <li key={f.id} className={`fish-list__item${f.caught > 0 ? '' : ' is-unknown'}`}>
