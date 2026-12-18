@@ -118,3 +118,5 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): push to GitHub (CI included) and d
 ## Documentation
 
 [Architecture](docs/ARCHITECTURE.md) · [Game design](docs/GAME_DESIGN.md) · [Roadmap and status](docs/DEVELOPMENT_ROADMAP.md) · [Technical decisions](docs/TECHNICAL_DECISIONS.md) · [Testing](docs/TESTING.md) · [Balance](docs/BALANCE.md) · [Deployment](docs/DEPLOYMENT.md) · [Asset credits](docs/ASSET_CREDITS.md) · [Changelog](CHANGELOG.md)
+
+Test
