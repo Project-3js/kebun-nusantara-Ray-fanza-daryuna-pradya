@@ -2,6 +2,43 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.12.0] — 2026-12-18 — A cleaner screen, a short tutorial, and doing it yourself: sowing, serving buyers, making goods by hand (branch `feature/v1.12-interaktif`, on top of v1.11)
+
+From the owner's mentor, in two rounds. First: too many buttons on the screen (put them in a menu), a tutorial that is too long (make it mandatory, only the core, words in one place, say to choose the seed before planting), and the game should be played upright, truly for phones (built, then turned back at the owner's call: the game stays sideways). Then, after trying it: the flow still confuses, the gameplay feels automatic and samey, selling and milling are just pressing a button, and achievement messages pile down the screen. The owner chose: only the backpack on screen and the rest in a Menu; the game played sideways (a phone held upright is asked to turn, a computer fills its window); the tutorial's words under the top bar; all of it in one v1.12; serving buyers at the stall; a different hand task per kind of work; the old quick ways kept but costing something.
+
+### Changed: fewer buttons, one layout
+- One layout for phones and computers, played **sideways** as before (a phone held upright is still asked to turn). On a computer the round action button carries its key (E) and the tools their numbers; W A S D walk, so there is no joystick there.
+- **Fewer buttons.** On the right of the top bar only the **backpack** and the **Menu (☰)** are left. The Menu (it pauses the game) holds the **Guide**, the **Journal** (its badge shows on the Menu button), **Build** and **Settings**, plus Replay the tutorial and Save and return to title.
+- Under the top bar, on the left, one column of cards (the tutorial, fishing, sowing, the quest card and a tip); on the right the plot's card; along the bottom the joystick (on a touch screen), the seven tools and the action button. On a phone on its side, the quest card steps aside while the tutorial, fishing or sowing needs the room. The region's name is no longer repeated in the top bar. Panel rows keep the item's name on its own line, with prices under it. The stall and the hand tasks are laid out across the width, so on a phone on its side nothing has to be scrolled to.
+
+### Changed: a short tutorial that can't be skipped
+- Seven things to do, between a welcome and a closing card: walk, **hoe** (pick the Hoe first), **choose your seeds** (Seeds opens its list: pick corn), **plant** (sow), **water** (pick Water first), **harvest** ("Skip the wait" ripens the corn at once), **sell** at the market stall. Everything else (the barn, the journal, building, rice, fishing…) is left for the player to find, with the quest card and the Guide.
+- The tutorial's words are always in the same place, under the top bar, short and exact ("Step 3 of 7 · Choose your seeds: Tap Seeds and choose corn from the list."). A ring shows the tool to pick, then the place. There is no skip button. It can be replayed from the Menu.
+- The closing card: "Grow, make, sell, expand. Your next goal is in the card at the top; the rest is in ☰."
+
+### Added: sowing, a seed at a time
+- Planting starts a **sowing**: a seed swings along a row of three holes; press the action button (or E, or tap the row) as it passes over the glowing hole, three times. All three in their holes: the crop gets a head start (12% of its growing time); two: 5%. Every sowing plants. Walking off stops it with nothing used.
+
+### Added: serving buyers at the market stall
+- The stall's first tab is **Serve buyers**. One buyer at a time asks for some of what you have ("I'd like 3 corn, please. 9 each?"). Tap the crate of what they want once per piece to put it on the **scale**, then **Hand over**. **Ask for more** raises their offer while their face looks pleased; when they look unsure, asking again makes them cross, and a second time they walk off. Served quickly (within 14 s) they tip 10%; kept waiting too long (32 s) they leave. **Not today** sends one away. Buyers want harvest, fish and products, the day's wanted item most often.
+- **Tengkulak** (second tab): sells everything of a kind at once, as "Sell all" did, but at 70% of the day's price. The day's price, its trend and the usual one are shown beside it. **Buy** (third tab): seeds and compost, unchanged.
+
+### Added: making goods by hand
+- In the mill and every workshop, **Make** starts a short task, different by recipe: **pound** in the lesung (tap when the pestle is at the top: milled rice, wedang jahe, coffee, spice mix), **turn** the millstone (go round steadily: corn flour, chili powder, jam, es buah, dodol), **grind** on the cobek (swipe side to side in an easy rhythm: sambal, jamu), **keep the fire right** (hold to fan, let go when hot: tomato sauce, marning, banana chips, dried tea, vanilla, candied salak). On a keyboard: E or Space, the mouse, ← and →.
+- The batch goes straight into the backpack (or the barn); **a great job makes one extra**. "Make another" or "Done" after each. **Queue** still leaves it to the building, at its own pace and with no bonus.
+
+### Changed: one message at a time; the flow said plainly
+- Messages (a quest done, a level, a sale) appear **one at a time** in one place above the controls, with "+2" when more wait, instead of stacking down the screen.
+- The Guide opens with **how the game goes**: Grow › Make › Sell › Expand. The main quest "The millstone turns" now asks to make two products (by hand or queued). The Guide's texts follow the new buttons and ways.
+
+### Save
+- **Schema 12 → 13** (explicit, tested): the tutorial's progress is mapped onto the new core tutorial. A finished or skipped tutorial stays finished; one in the middle carries on at the first core step not yet done. Nothing else changes. Buyers, sowing and hand tasks in progress are not saved; a sowing's head start is a planting time moved back.
+
+### Tests
+- Unit: the core tutorial (order, texts within 90 characters, events done early, every old save's step mapped); the hand tasks' rules (pounding hits, misses and ignored taps; turns in either direction, too fast is rough, going back counts nothing; grinding rhythm; the fire's band, burning, long frames; sowing's swing, holes and head start); buyers (what they ask for, picking, asking more until they leave, tips, the sale, the tengkulak's price); making by hand (into the backpack or the barn, one extra for great, refused without ingredients or the building, with a full queue).
+- Integration: every migration test now also checks the tutorial mapped to schema 13; a real save written by the v1.11 build in the middle of the tutorial.
+- End-to-end on a computer (1280×720) and a phone on its side (Pixel 7 landscape): the core tutorial played through to serving the first buyer; sowing (head start, walking off); serving buyers, asking too much, the tengkulak; pounding with E and by taps, turning with the mouse, grinding with arrow keys (great and rough), keeping the fire; messages one at a time; every older test moved to the Menu, the core tutorial and the new ways.
+
 ## [1.11.0] — 2026-12-16 — Fishing you can feel: a tug of war, the catch shown, keep it or let it go (branch `feature/v1.11-tarik-ikan`, on top of v1.10)
 
 Asked for by the owner after trying v1.10 on his phone: catching a fish should not drop it straight into the bag. There should be a pulling back and forth, the fish shown first, and a choice to keep it or let it go. Of three ways to pull (hold and let go, tap quickly, or the v1.10 needle with an animation), he chose hold and let go.

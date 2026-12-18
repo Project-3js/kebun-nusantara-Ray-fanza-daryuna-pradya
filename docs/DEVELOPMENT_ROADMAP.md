@@ -1,8 +1,39 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-16.
+Last updated: 2026-12-18.
 
-## Current: v1.11 — Fishing you can feel: a tug of war, the catch shown, keep it or let it go (branch `feature/v1.11-tarik-ikan`, on top of v1.10)
+## Current: v1.12 — A cleaner screen, a short tutorial, and doing it yourself (branch `feature/v1.12-interaktif`, on top of v1.11)
+
+From the owner's mentor, in two rounds (see CHANGELOG.md). The wish to play upright was built and turned back at the owner's call; the game stays sideways.
+
+### Implemented
+1. Only the backpack and the Menu (☰) on screen; the Guide, the Journal, Build and Settings in the Menu (TD-95). One layout for phones on their side and computers (TD-94).
+2. The core tutorial: seven steps, no skip, its words in one card under the top bar, the tool rung before the place, seeds chosen before planting; schema 13 maps old progress (TD-96).
+3. Messages one at a time (TD-97).
+4. Serving buyers at the stall, asking for more, tips; the tengkulak buys in bulk at 70% (TD-98).
+5. Making goods by hand: pound, turn, grind, keep the fire; one extra for a great job; the queue as before (TD-99).
+6. Sowing a seed at a time, with a head start for seeds in their holes (TD-100).
+7. The flow said plainly: Grow › Make › Sell › Expand in the Guide and the tutorial's last card (TD-101).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Only the backpack and the Menu on screen; Guide, Journal, Build, Settings reachable from the Menu | Browser-tested | `e2e/helpers.ts` (`fromMenu`), every spec that opens them |
+| Tutorial: core loop only, no skip, words in one place, choose seeds before planting | Unit- and browser-tested | `tests/unit/tutorial.test.ts`, `e2e/tutorial.spec.ts` |
+| Old saves carry on in the new tutorial (schema 13) | Integration-tested, on a real v1.11 save | `tests/integration/v112Migration.test.ts` and every older migration test |
+| Selling is done by the player; bulk selling costs 30% | Unit- and browser-tested | `tests/unit/buyers.test.ts`, `e2e/economy.spec.ts`, `e2e/v112.spec.ts` |
+| Making goods needs a task, different by kind; a great job pays | Unit- and browser-tested | `tests/unit/minigames.test.ts`, `tests/unit/buyers.test.ts`, `e2e/v112.spec.ts` |
+| Planting needs the player (sowing) | Unit- and browser-tested | `tests/unit/minigames.test.ts`, `e2e/v112.spec.ts`, every spec that plants |
+| Messages don't pile down the screen | Browser-tested | `e2e/v112.spec.ts` |
+| It all fits on a phone on its side and a laptop | Screenshots inspected (emulation) | TESTING.md |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (emulation in Chromium only).
+- Hired warehouse assistants still sell at the day's price (they are a purchase).
+- A buyer, a sowing or a hand task in progress is not saved.
+
+## v1.11 — Fishing you can feel: a tug of war, the catch shown, keep it or let it go (done; branch `feature/v1.11-tarik-ikan`, on top of v1.10; merged into `main` through PR #11)
 
 Asked for by the owner after trying v1.10 on his phone (a real Android phone, in Chrome): a pulling back and forth before a catch, the fish shown, then a choice to keep it or let it go; and whether fish can be sold (they can, at the market stall). He chose "hold and let go" for the pulling.
 
