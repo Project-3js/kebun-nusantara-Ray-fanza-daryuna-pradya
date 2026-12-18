@@ -52,7 +52,7 @@ interface PlaceDef {
 
 const FACILITY_TEXT = {
   barn: { name: mark('Barn'), what: mark('Store your harvest here so your backpack never fills up.'), lift: 4.3, hint: 5 },
-  market: { name: mark('Market Stall'), what: mark('Sell your harvest for coins and buy seeds. Prices change every day.'), lift: 3.4, hint: 5 },
+  market: { name: mark('Market Stall'), what: mark('Serve buyers for coins, sell in bulk to the tengkulak, and buy seeds. Prices change every day.'), lift: 3.4, hint: 5 },
   'order-board': { name: mark('Order Board'), what: mark('Villagers ask for goods here. Deliver them for coins and XP.'), lift: 3.0, hint: 4 },
   'corn-mill': { name: mark('Mill'), what: mark('Turns paddy into rice, corn into flour and chili into powder, which sell for more.'), lift: 4.6, hint: 6 },
   'sambal-kitchen': { name: mark('Sambal Kitchen'), what: mark('Cooks sambal, sauces and snacks from your harvest.'), lift: 4.3, hint: 6 },

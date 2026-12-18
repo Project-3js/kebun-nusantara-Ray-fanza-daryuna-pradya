@@ -1,81 +1,20 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useState, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
-import { useUi, type ItemView, type PanelView } from '../app/uiStore';
+import { useUi, type PanelView } from '../app/uiStore';
 import { formatDuration } from '../farming/growth';
 import { Dialog } from './Dialog';
-import { CoinIcon } from './icons';
 import { ItemIcon } from './ItemIcon';
+import { Coins, ItemName, Price, Section, Swatch } from './rowBits';
+import { MarketPanel } from './MarketStall';
+import { CraftGame } from './CraftGame';
 import { GatePanel, JournalPanel, NpcPanel, WorkersPanel } from './WorldPanels';
 import { BuildPanel, StructurePanel } from './BuildPanels';
 import { SleepPanel } from './SleepPanel';
 import { GuidePanel } from './GuidePanel';
-import { useLanguage, useT } from './useT';
+import { useT } from './useT';
+
+export { Coins };
 import { mark } from '../i18n/i18n';
-
-/** The item's picture (v1.4; before, a coloured dot). */
-function Swatch({ item }: { item: ItemView }): ReactElement {
-  return <ItemIcon itemId={item.itemId} color={item.color} size={30} className="row__icon" />;
-}
-
-function ItemName({ item }: { item: ItemView }): ReactElement {
-  // The Indonesian name under the English one; in Bahasa Indonesia the name already is it.
-  const english = useLanguage() === 'en';
-  return (
-    <span className="row__name">
-      {item.name}
-      {english && item.localName && <span className="row__local">{item.localName}</span>}
-    </span>
-  );
-}
-
-export function Coins({ amount }: { amount: number }): ReactElement {
-  const t = useT();
-  return (
-    <span className="coins" aria-label={t('{n} coins', { n: amount })}>
-      <CoinIcon size={18} />
-      <span className="coins__amount">{amount.toLocaleString('en-US')}</span>
-    </span>
-  );
-}
-
-function Price({ amount }: { amount: number }): ReactElement {
-  return (
-    <span className="price">
-      <CoinIcon size={14} />
-      {amount.toLocaleString('en-US')}
-    </span>
-  );
-}
-
-/** Today's price, with an arrow and the usual price when it differs (v1.4). */
-function TodayPrice({ price, usual }: { price: number; usual: number }): ReactElement {
-  const t = useT();
-  const trend = price > usual ? 'up' : price < usual ? 'down' : null;
-  return (
-    <span className="today-price" aria-label={trend ? t('{price} each today, usually {usual}', { price, usual }) : t('{price} each', { price })}>
-      <Price amount={price} />
-      {trend && (
-        <svg className={`trend trend--${trend}`} width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-          <path d={trend === 'up' ? 'M5 1.5 9 7.5H1z' : 'M5 8.5 1 2.5h8z'} fill="currentColor" />
-        </svg>
-      )}{' '}
-      {t('each')}
-      {trend && <span className="today-price__usual">{t('usually {n}', { n: usual })}</span>}
-    </span>
-  );
-}
-
-function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }): ReactElement {
-  return (
-    <section className="fsection">
-      <div className="fsection__head">
-        <h3>{title}</h3>
-        {aside && <span className="fsection__aside">{aside}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function BarnPanel({ view }: { view: Extract<PanelView, { kind: 'barn' }> }): ReactElement {
   const { commands, store } = useGame();
@@ -154,86 +93,6 @@ function BarnPanel({ view }: { view: Extract<PanelView, { kind: 'barn' }> }): Re
   );
 }
 
-function MarketPanel({ view }: { view: Extract<PanelView, { kind: 'market' }> }): ReactElement {
-  const { commands, store } = useGame();
-  const coins = useUi(store, (s) => s.coins);
-  const [tab, setTab] = useState<'sell' | 'buy'>('sell');
-  const t = useT();
-  return (
-    <div className="market">
-      <div className="segmented segmented--two" role="tablist" aria-label={t('Market')}>
-        <button role="tab" aria-selected={tab === 'sell'} className={tab === 'sell' ? 'is-on' : ''} onClick={() => setTab('sell')}>
-          {t('Sell')}
-        </button>
-        <button role="tab" aria-selected={tab === 'buy'} className={tab === 'buy' ? 'is-on' : ''} onClick={() => setTab('buy')}>
-          {t('Buy')}
-        </button>
-      </div>
-      {tab === 'sell' ? (
-        <>
-        <p className="market__today">
-          {view.hot && (
-            <span className="market__hot">
-              {t('In demand today:')} <ItemIcon itemId={view.hot.item.itemId} color={view.hot.item.color} size={18} className="market__hot-icon" /> <strong>{view.hot.item.name}</strong> <Price amount={view.hot.price} />
-            </span>
-          )}
-          <span className="market__tip">{t('Prices change every day. Keep your harvest in the barn and sell when it’s scarce.')}</span>
-        </p>
-        <ul className="rows" aria-label={t('Things you can sell')}>
-          {view.sell.length === 0 && <li className="hint">{t('Nothing to sell yet. Harvest crops or make products, then come back.')}</li>}
-          {view.sell.map((r) => (
-            <li key={r.item.itemId} className="row">
-              <Swatch item={r.item} />
-              <ItemName item={r.item} />
-              <span className="row__meta">
-                {r.hot && <span className="price-tag price-tag--hot">{t('In demand today')}</span>}
-                {r.supply === 'plentiful' && <span className="price-tag price-tag--low">{t('Peak harvest')}</span>}
-                {r.supply === 'scarce' && <span className="price-tag price-tag--high">{t('Scarce')}</span>}
-                <span>{t('{n} owned', { n: r.item.quantity })}</span>
-                <TodayPrice price={r.price} usual={r.usual} />
-              </span>
-              <span className="row__actions">
-                <button className="chip-button" onClick={() => commands.sell(r.item.itemId, 1)} aria-label={t('Sell 1 {name}', { name: r.item.name })}>
-                  {t('Sell 1')}
-                </button>
-                <button className="chip-button chip-button--strong" onClick={() => commands.sell(r.item.itemId, r.item.quantity)} aria-label={t('Sell all {name}', { name: r.item.name })}>
-                  {t('Sell all')} <Price amount={r.price * r.item.quantity} />
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-        </>
-      ) : (
-        <ul className="rows" aria-label={t('Shop')}>
-          {view.shop.map((r) => (
-            <li key={r.item.itemId} className="row">
-              <Swatch item={r.item} />
-              <ItemName item={r.item} />
-              <span className="row__meta">
-                {r.season?.inSeason && <span className="season-tag">{t('In season')}</span>}
-                {r.season && !r.season.inSeason && r.season.best && <span className="season-tag season-tag--later">{r.season.best === 'rainy' ? t('Best in the rainy season') : t('Best in the dry season')}</span>}
-                <span>{t('{n} owned', { n: r.owned })}</span>
-                <span>
-                  <Price amount={r.price} /> {t('each')}
-                </span>
-              </span>
-              <span className="row__actions">
-                <button className="chip-button" disabled={coins < r.price} onClick={() => commands.buy(r.item.itemId, 1)} aria-label={t('Buy 1 {name}', { name: r.item.name })}>
-                  {t('Buy 1')}
-                </button>
-                <button className="chip-button" disabled={coins < r.price * 5} onClick={() => commands.buy(r.item.itemId, 5)} aria-label={t('Buy 5 {name}', { name: r.item.name })}>
-                  {t('Buy 5')}
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 function OrdersPanel({ view }: { view: Extract<PanelView, { kind: 'orders' }> }): ReactElement {
   const { commands } = useGame();
   const t = useT();
@@ -277,6 +136,8 @@ function OrdersPanel({ view }: { view: Extract<PanelView, { kind: 'orders' }> })
 
 function BuildingPanel({ view }: { view: Extract<PanelView, { kind: 'building' }> }): ReactElement {
   const { commands, store } = useGame();
+  // v1.12: the recipe being made by hand, if any.
+  const [crafting, setCrafting] = useState<string | null>(null);
   const coins = useUi(store, (s) => s.coins);
   const t = useT();
   if (!view.owned) {
@@ -292,8 +153,17 @@ function BuildingPanel({ view }: { view: Extract<PanelView, { kind: 'building' }
     );
   }
   const used = view.queue.length;
+  const making = crafting ? view.recipes.find((r) => r.id === crafting) : undefined;
+  if (making) {
+    return (
+      <div className="building">
+        <CraftGame buildingId={view.id} recipe={making} onClose={() => setCrafting(null)} />
+      </div>
+    );
+  }
   return (
     <div className="building">
+      <p className="building__how">{t('Make it yourself: done at once, and a great job gives one extra. Or queue it and the building makes it slowly.')}</p>
       <Section title={t('Make')} aside={t('Queue {used} of {slots}', { used, slots: view.queueSlots })}>
         <ul className="rows">
           {view.recipes.map((r) => (
@@ -310,8 +180,11 @@ function BuildingPanel({ view }: { view: Extract<PanelView, { kind: 'building' }
                 <span className="need need--time">{formatDuration(r.durationSec * 1000)}</span>
               </span>
               <span className="row__actions">
-                <button className="chip-button chip-button--strong" disabled={!r.canMake} onClick={() => commands.queueRecipe(view.id, r.id)} aria-label={t('Make {name}', { name: r.output.name })} title={r.reason}>
+                <button className="chip-button chip-button--strong" disabled={!r.canHandMake} onClick={() => setCrafting(r.id)} aria-label={t('Make {name} by hand', { name: r.output.name })} title={r.handReason}>
                   {t('Make')}
+                </button>
+                <button className="chip-button" disabled={!r.canMake} onClick={() => commands.queueRecipe(view.id, r.id)} aria-label={t('Queue {name}', { name: r.output.name })} title={r.reason}>
+                  {t('Queue')}
                 </button>
               </span>
             </li>

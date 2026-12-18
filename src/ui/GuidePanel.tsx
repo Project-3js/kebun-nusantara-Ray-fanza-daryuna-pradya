@@ -14,7 +14,7 @@ const TOUCH_CONTROLS = [
   { n: 3, title: mark('Tap things'), how: mark('Tap a field, a tree, a villager or a building: the farmer walks there. Tap it again to use it.') },
   { n: 4, title: mark('Big button'), how: mark('Does what is written under it. Hold it to chop a tree.') },
   { n: 5, title: mark('Tools'), how: mark('Auto picks the right step for you, or choose a tool yourself (each one is explained below). Hold a tool to see what it is for.') },
-  { n: 6, title: mark('Top buttons'), how: mark('Guide, Build, Journal, Backpack and Pause.') },
+  { n: 6, title: mark('Backpack and Menu'), how: mark('Top right: your backpack, and the Menu (☰) with the Guide, the Journal, Build and Settings.') },
 ] as const;
 
 const KEY_CONTROLS = [
@@ -23,20 +23,17 @@ const KEY_CONTROLS = [
   { keys: mark('Click'), how: mark('Walk to what you clicked.') },
   { keys: 'E', how: mark('Use what is in front of you. Hold it to chop a tree.') },
   { keys: '1–7', how: mark('Choose a tool.') },
-  { keys: mark('B, J, Esc'), how: mark('Backpack, Journal, Pause.') },
+  { keys: mark('B, J, Esc'), how: mark('Backpack, Journal, Menu.') },
 ] as const;
 
-/** A phone screen in landscape with its controls numbered, as they sit in the game. */
+/** A phone screen on its side, with its controls numbered, as they sit in the game. */
 function TouchMap(): ReactElement {
   return (
     <div className="ctl-map" aria-hidden="true">
       <span className="ctl-map__top">
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
         <b>6</b>
+        <i />
+        <i />
       </span>
       <span className="ctl-map__view">
         <b>2</b>
@@ -132,12 +129,30 @@ export function GuidePanel({ view }: { view: Extract<PanelView, { kind: 'guide' 
       {view.welcome ? (
         <div className="guide__goal guide__goal--welcome">
           <h3>{t('How to play on a touch screen')}</h3>
-          <p>{t('You can open this again any time from the Guide (?) at the top.')}</p>
+          <p>{t('You can open this again any time from the Guide in the Menu (☰).')}</p>
         </div>
       ) : (
         <div className="guide__goal">
-          <h3>{t('Your goal')}</h3>
-          <p>{t('Turn this one field into a thriving Nusantara farm: plant, harvest, then sell or process what you grow. Level up to open the Highland Plantation, the Spice Garden and the Fruit Orchard, each with its own workshop and villager. The main quest at the top left always shows the next step.')}</p>
+          <h3>{t('How the game goes')}</h3>
+          <ol className="guide__loop">
+            <li>
+              <b>{t('Grow')}</b>
+              <span>{t('till, sow, water, harvest')}</span>
+            </li>
+            <li>
+              <b>{t('Make')}</b>
+              <span>{t('goods by hand in a workshop')}</span>
+            </li>
+            <li>
+              <b>{t('Sell')}</b>
+              <span>{t('serve buyers at the stall')}</span>
+            </li>
+            <li>
+              <b>{t('Expand')}</b>
+              <span>{t('level up, open new regions')}</span>
+            </li>
+          </ol>
+          <p>{t('Coins buy seeds, workshops and new regions, and round it goes again, bigger. The main quest card at the top always shows the next step.')}</p>
           <p className="guide__goal-count">{t('Areas open: {n} of {total}', { n: view.regionsOpen, total: view.regionsTotal })}</p>
         </div>
       )}

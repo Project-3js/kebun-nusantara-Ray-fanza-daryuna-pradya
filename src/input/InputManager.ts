@@ -14,6 +14,8 @@ export interface InputFrame {
   look: { x: number; y: number };
   zoom: number;
   interact: boolean;
+  /** When the interact press happened (the event's time stamp), for timed tasks (v1.12). */
+  interactAt: number | null;
   /** The interact control is being held down (E key, the action button or the prompt). */
   interactHeld: boolean;
   /** A short tap or click on the game view, in normalized device coordinates. */
@@ -47,6 +49,7 @@ export class InputManager {
   private look = { x: 0, y: 0 };
   private zoom = 0;
   private interact = false;
+  private interactAt: number | null = null;
   private tap: { x: number; y: number } | null = null;
   private drag: { x: number; y: number } | null = null;
   /** The pointer that grabbed an object; its movement drags the object instead of turning the camera. */
@@ -116,6 +119,7 @@ export class InputManager {
     this.keys.add(e.code);
     if (e.code === 'KeyE') {
       this.interact = true;
+      this.interactAt = e.timeStamp;
       e.preventDefault();
     }
     if (e.code === 'KeyB' || e.code === 'KeyI') this.toggleBackpack = true;
@@ -227,7 +231,9 @@ export class InputManager {
   }
 
   pressInteract(): void {
-    if (this.enabled) this.interact = true;
+    if (!this.enabled) return;
+    this.interact = true;
+    this.interactAt = performance.now();
   }
 
   /** On-screen controls report press and release for hold actions such as chopping. */
@@ -247,6 +253,7 @@ export class InputManager {
     this.look = { x: 0, y: 0 };
     this.zoom = 0;
     this.interact = false;
+    this.interactAt = null;
     this.tap = null;
     this.drag = null;
     this.dragPointer = null;
@@ -279,6 +286,7 @@ export class InputManager {
       look: this.look,
       zoom: this.zoom,
       interact: this.interact,
+      interactAt: this.interactAt,
       interactHeld: this.enabled && (this.keys.has('KeyE') || this.heldControls.size > 0),
       tap: this.tap,
       drag: this.drag,
@@ -291,6 +299,7 @@ export class InputManager {
     this.look = { x: 0, y: 0 };
     this.zoom = 0;
     this.interact = false;
+    this.interactAt = null;
     this.tap = null;
     this.drag = null;
     this.toolSlot = null;

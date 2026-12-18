@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { FISHING_SPOTS } from '../src/config/fishing';
-import { continueFromPreparedSave, enableDiagnostics, holdAction, openMenuOnLowQuality, readSavedJson, startNewGame, watchErrors } from './helpers';
+import { continueFromPreparedSave, enableDiagnostics, holdAction, openMenuOnLowQuality, readSavedJson, startNewGame, watchErrors, fromMenu } from './helpers';
 
 /**
  * v1.10, from the QA notes: a lighter HUD with the next step in the quest card, each tool
@@ -29,7 +29,7 @@ async function act(page: Page, isMobile: boolean): Promise<void> {
 
 async function expectAction(page: Page, isMobile: boolean, label: string): Promise<void> {
   if (isMobile) await expect(page.locator('.action-button')).toHaveAttribute('aria-label', label);
-  else await expect(page.locator('.prompt')).toContainText(label);
+  else await expect(page.locator('.action-touch')).toContainText(label);
 }
 
 const embung = FISHING_SPOTS.find((s) => s.id === 'embung')!;
@@ -78,7 +78,7 @@ test('fishing at the embung: cast, the float bobs, strike, reel in, and the fish
   await expectAction(page, isMobile, 'Fish here');
 
   // The Journal: one of eight fish found.
-  await press(isMobile, page.getByRole('button', { name: /^Journal/ }));
+  await fromMenu(page, 'Journal');
   await press(isMobile, page.getByRole('tab', { name: 'Fish 1/8' }));
   await expect(page.locator('.fish-list__item:not(.is-unknown)')).toHaveCount(1);
   await expect(page.locator('.fish-list__item.is-unknown')).toHaveCount(7);
@@ -157,7 +157,7 @@ test('the quest card shows the next step with Show it; the seed list opens from 
   await expect(page.locator('.tool-tip')).toHaveCount(0);
 
   // The Guide's Controls tab explains every tool.
-  await press(isMobile, page.getByRole('button', { name: 'Guide' }));
+  await fromMenu(page, 'Guide');
   await press(isMobile, page.getByRole('tab', { name: 'Controls' }));
   await expect(page.getByRole('heading', { name: 'What each tool does' })).toBeVisible();
   await expect(page.locator('.ctl-tools li')).toHaveCount(7);
@@ -168,7 +168,7 @@ test('the quest card shows the next step with Show it; the seed list opens from 
 test('brighter nights are on by default and can be turned off', async ({ page }) => {
   const errors = watchErrors(page);
   await startNewGame(page);
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
   const toggle = page.getByRole('checkbox', { name: 'Brighter nights' });
   await expect(toggle).toBeChecked();
@@ -183,7 +183,7 @@ test('brighter nights are on by default and can be turned off', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('a farm saved by v1.9.1 loads with nothing caught yet', async ({ page, isMobile }) => {
+test('a farm saved by v1.9.1 loads with nothing caught yet', async ({ page }) => {
   const errors = watchErrors(page);
   const record = JSON.parse(readFileSync(new URL('../tests/fixtures/v1.9.1-save.json', import.meta.url), 'utf8')) as Record<string, unknown>;
   await enableDiagnostics(page);
@@ -205,7 +205,7 @@ test('a farm saved by v1.9.1 loads with nothing caught yet', async ({ page, isMo
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
-  await press(isMobile, page.getByRole('button', { name: /^Journal/ }));
+  await fromMenu(page, 'Journal');
   await expect(page.getByRole('tab', { name: 'Fish 0/8' })).toBeVisible();
   expect(await debug(page, (d) => d.fishCaught())).toEqual({});
   expect(errors).toEqual([]);

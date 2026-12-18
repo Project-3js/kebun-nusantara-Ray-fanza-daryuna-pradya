@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { plantedInSeason } from '../src/environment/environment';
-import { advanceGameTime, enableDiagnostics, moveToDryWeather, openMenuOnLowQuality, startNewGame, watchErrors } from './helpers';
+import { advanceGameTime, enableDiagnostics, moveToDryWeather, openMenuOnLowQuality, startNewGame, watchErrors, sowSeeds } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop-only flow');
 
@@ -35,7 +35,7 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   await startNewGame(page);
   // Rain would water the crop for us and skip the Water step; make sure it is dry.
   await moveToDryWeather(page);
-  const prompt = page.locator('.prompt');
+  const prompt = page.locator('.action-touch');
 
   await expect(prompt).toContainText('Till soil');
   await page.keyboard.press('KeyE');
@@ -44,6 +44,8 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   // on the season on the farm clock when it is planted.
   const plantedAt = await page.evaluate(() => (window as unknown as { __kebunDebug: { now(): number } }).__kebunDebug.now());
   await page.keyboard.press('KeyE');
+  // v1.12: sown a seed at a time.
+  await sowSeeds(page);
   const corn = 3 + (plantedInSeason('corn', plantedAt) ? 1 : 0);
   await expect(prompt).toContainText('Water');
   await page.keyboard.press('KeyE');
@@ -77,38 +79,36 @@ test('farming loop: till, plant, water, grow while time passes, harvest, and kee
   expect(errors).toEqual([]);
 });
 
-test('movement, camera and tutorial: WASD walking and mouse-drag looking advance the tutorial', async ({ page }) => {
+test('movement and the tutorial: walking with WASD before Start is remembered; the camera turns with the mouse', async ({ page }) => {
   const errors = watchErrors(page);
   await startNewGame(page);
   const tutorial = page.getByLabel('Tutorial');
-  await expect(tutorial).toContainText('Welcome to Kebun Nusantara!');
-  // Walking before pressing Start is remembered: Start then goes straight to the camera step.
+  await expect(tutorial).toContainText('Welcome to your farm!');
+  // Walking before pressing Start is remembered: Start then goes straight to hoeing.
   await page.keyboard.down('KeyS');
   await page.waitForTimeout(1500);
   await tutorial.getByRole('button', { name: 'Start' }).click();
-  await expect(tutorial).toContainText('Look around', { timeout: 40_000 });
+  await expect(tutorial).toContainText('Hoe the soil', { timeout: 40_000 });
   await page.keyboard.up('KeyS');
 
   // Drag across the 3D view to orbit the camera.
-  await page.mouse.move(640, 330);
+  const view = (await page.locator('.viewport').boundingBox())!;
+  const yaw = () => page.evaluate(() => (window as unknown as { __kebunDebug?: { camera(): { yaw: number } } }).__kebunDebug?.camera().yaw ?? null);
+  const before = await yaw();
+  await page.mouse.move(view.x + view.width * 0.7, view.y + view.height * 0.35);
   await page.mouse.down();
-  await page.mouse.move(940, 300, { steps: 12 });
+  await page.mouse.move(view.x + view.width * 0.95, view.y + view.height * 0.32, { steps: 12 });
   await page.mouse.up();
-  await expect(tutorial).toContainText('Till the soil', { timeout: 40_000 });
-
-  // v1.8: skipping asks whether tips should still show the way.
-  await page.getByRole('button', { name: 'Skip tutorial' }).click();
-  await expect(tutorial).toContainText('Skip the tutorial?');
-  await page.getByRole('button', { name: 'Skip, keep tips' }).click();
-  await expect(tutorial).toHaveCount(0);
-  await expect(page.locator('.toast').filter({ hasText: 'Tips will show the way' })).toBeVisible();
+  if (before !== null) await expect.poll(yaw).not.toBe(before);
+  // There is no skipping the tutorial (v1.12).
+  await expect(page.getByRole('button', { name: /skip tutorial/i })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
 test('new game asks before replacing an existing farm', async ({ page }) => {
   await startNewGame(page);
   await expect(page.locator('.save-dot--saved')).toBeVisible();
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();
   await page.getByRole('button', { name: 'New game' }).click();
   await expect(page.getByRole('dialog', { name: 'Start a new farm?' })).toBeVisible();

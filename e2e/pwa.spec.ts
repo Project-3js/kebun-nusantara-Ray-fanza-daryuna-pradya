@@ -20,7 +20,7 @@ test('offline: after one visit the game opens, plays and saves with no connectio
   await expect(page.getByRole('heading', { name: /Kebun\s*Nusantara/ })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'New game' }).click();
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
-  const prompt = page.locator('.prompt');
+  const prompt = page.locator('.action-touch');
   await expect(prompt).toContainText('Till soil');
   await page.keyboard.press('KeyE');
   await expect(prompt).toContainText('Plant corn');
@@ -39,7 +39,7 @@ test('update: a new version is offered, the game saves, and it switches on reque
     await page.getByRole('button', { name: 'New game' }).click();
     await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
     await page.keyboard.press('KeyE');
-    await expect(page.locator('.prompt')).toContainText('Plant corn');
+    await expect(page.locator('.action-touch')).toContainText('Plant corn');
 
     // Simulate a deploy: the service worker file changes on the server.
     appendFileSync(swPath, `\n// deploy ${Date.now()}\n`);

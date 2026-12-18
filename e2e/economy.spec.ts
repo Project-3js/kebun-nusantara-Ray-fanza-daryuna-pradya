@@ -1,51 +1,103 @@
 import { expect, test } from '@playwright/test';
 import { marketPrice } from '../src/economy/prices';
-import { STAND, advanceSavedClock, continueFromPreparedSave, enableDiagnostics, readSaved, watchErrors } from './helpers';
+import { middlemanPrice } from '../src/economy/buyers';
+import { STAND, advanceSavedClock, continueFromPreparedSave, enableDiagnostics, readSaved, serveBuyer, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop economy flows');
 
 const coinPill = '.coin-pill';
 
-test('market: sell harvest for coins and buy seeds, saved immediately', async ({ page }) => {
+test('market: serve a buyer yourself, sell the rest to the tengkulak, buy seeds, saved immediately', async ({ page }) => {
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: [{ itemId: 'corn', quantity: 12 }] });
   // Since v1.4 the price of corn moves from day to day around the usual 6 coins (the farm clock's date).
   const now = await page.evaluate(() => (window as unknown as { __kebunDebug: { now(): number } }).__kebunDebug.now());
-  const total = 12 * marketPrice('corn', now);
-  await expect(page.locator('.prompt')).toContainText('Visit the market');
+  const price = marketPrice('corn', now);
+  await expect(page.locator('.action-touch')).toContainText('Visit the market');
   // The building's card says what it is for.
   await expect(page.getByRole('region', { name: 'Building details' })).toContainText('Sell harvest · buy seeds');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Market stall' });
   await expect(dialog).toBeVisible();
+
+  // v1.12: a buyer comes up and asks for corn, the only thing there is; the offer is a little
+  // under the day's price, and the patience bar runs.
+  const buyer = dialog.getByRole('region', { name: /^Buyer: / });
+  await expect(buyer).toContainText(/I’d like \d corn, please\. \d+ each\?/);
+  await expect(buyer.getByRole('meter', { name: 'Patience' })).toBeVisible();
+  // Handing over waits until the scale holds what was asked for; a wrong pick is told off.
+  await expect(dialog.getByRole('button', { name: 'Hand over' })).toBeDisabled();
+  const sold = await serveBuyer(page);
+  expect(sold.name).toBe('Corn');
+  expect(sold.offer).toBeLessThanOrEqual(price);
+  // Served quickly, with a tip.
+  await expect(page.locator('.toast').filter({ hasText: new RegExp(`bought ${sold.quantity} corn: \\d+ coins, with a \\d+-coin tip\\.`) })).toBeVisible();
+  const earned = sold.quantity * sold.offer + Math.max(1, Math.round(sold.quantity * sold.offer * 0.1));
+  await expect(page.locator(coinPill)).toContainText(String(60 + earned));
+  // The next buyer steps up (after a moment in which the last one's thanks is shown).
+  await expect(dialog.getByRole('region', { name: /^Buyer: / })).toBeVisible();
+
+  // The tengkulak takes the rest at once, for less.
+  await dialog.getByRole('tab', { name: 'Tengkulak' }).click();
+  const left = 12 - sold.quantity;
+  const cheap = middlemanPrice(price);
+  expect(cheap).toBeLessThan(price);
   await dialog.getByRole('button', { name: 'Sell all Corn' }).click();
-  await expect(page.locator('.toast').filter({ hasText: `Sold 12 corn for ${total} coins.` })).toBeVisible();
-  await expect(page.locator(coinPill)).toContainText(String(60 + total));
-  await dialog.getByRole('tab', { name: 'Buy' }).click();
+  await expect(page.locator('.toast').filter({ hasText: `The tengkulak took ${left} corn for ${left * cheap} coins.` })).toBeVisible();
+  await expect(page.locator(coinPill)).toContainText(String(60 + earned + left * cheap));
+  // With nothing left a buyer would want, the stall says so.
+  await dialog.getByRole('tab', { name: 'Serve buyers' }).click();
+  await expect(dialog).toContainText('Nothing a buyer would want yet.');
+  await dialog.getByRole('tab', { name: 'Buy', exact: true }).click();
   // Seeds keep their price.
   await dialog.getByRole('button', { name: 'Buy 1 Corn seeds' }).click();
-  await expect(page.locator(coinPill)).toContainText(String(60 + total - 3));
-  await expect.poll(() => readSaved(page, 'coins')).toBe(60 + total - 3);
+  await expect(page.locator(coinPill)).toContainText(String(60 + earned + left * cheap - 3));
+  await expect.poll(() => readSaved(page, 'coins')).toBe(60 + earned + left * cheap - 3);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('market: asking a buyer for more works while their face says so; asked too much twice, they leave', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: [{ itemId: 'chili', quantity: 5 }] });
+  await page.keyboard.press('KeyE');
+  const dialog = page.getByRole('dialog', { name: 'Market stall' });
+  const buyer = dialog.getByRole('region', { name: /^Buyer: / });
+  await expect(buyer).toBeVisible();
+  const name = (await buyer.getAttribute('aria-label'))!.replace('Buyer: ', '');
+  // Ask until the buyer looks unsure: each ask while pleased is agreed.
+  for (let i = 0; i < 6 && (await buyer.getAttribute('class'))!.includes('buyer--happy'); i += 1) {
+    await dialog.getByRole('button', { name: 'Ask for more' }).click();
+    await expect(buyer).toContainText(/Alright, \d+ each\./);
+  }
+  await expect(buyer).toHaveClass(/buyer--unsure/);
+  // Once more is too much: refused, and the buyer is cross; once more again and they walk off.
+  await dialog.getByRole('button', { name: 'Ask for more' }).click();
+  await expect(buyer).toContainText(/Too pricey! \d+ each, no more\./);
+  await expect(buyer).toHaveClass(/buyer--cross/);
+  await dialog.getByRole('button', { name: 'Ask for more' }).click();
+  await expect(dialog).toContainText(`“Too dear for me.” ${name} walked off.`);
+  await expect(page.locator(coinPill)).toContainText('60');
   expect(errors).toEqual([]);
 });
 
 test('mill: production continues while the game is closed, then collect', async ({ page }) => {
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.mill, coins: 60, items: [{ itemId: 'corn', quantity: 6 }] });
-  await expect(page.locator('.prompt')).toContainText('Use the mill');
+  await expect(page.locator('.action-touch')).toContainText('Use the mill');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Mill', exact: true });
-  await dialog.getByRole('button', { name: 'Make Corn flour' }).click();
-  await dialog.getByRole('button', { name: 'Make Corn flour' }).click();
+  // v1.12: queued rather than made by hand.
+  await dialog.getByRole('button', { name: 'Queue Corn flour' }).click();
+  await dialog.getByRole('button', { name: 'Queue Corn flour' }).click();
   await expect(dialog).toContainText('Queue 2 of 2');
-  await expect(dialog.getByRole('button', { name: 'Make Corn flour' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Queue Corn flour' })).toBeDisabled();
 
   // Close the game and come back three minutes later.
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();
   // Three minutes pass while the game is closed (the save’s farm clock moves ahead).
   await advanceSavedClock(page, 180_000);
@@ -66,7 +118,7 @@ test('mill: production continues while the game is closed, then collect', async 
 test('barn: store harvest and take items back', async ({ page }) => {
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.barn, items: [{ itemId: 'corn', quantity: 8 }, { itemId: 'tomato', quantity: 3 }, { itemId: 'seed-corn', quantity: 2 }] });
-  await expect(page.locator('.prompt')).toContainText('Open the barn');
+  await expect(page.locator('.action-touch')).toContainText('Open the barn');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Barn' });
   await dialog.getByRole('button', { name: 'Store all harvest' }).click();
@@ -90,7 +142,7 @@ test('order board: deliver an order for its reward', async ({ page }) => {
       { itemId: 'chili-powder', quantity: 3 },
     ],
   });
-  await expect(page.locator('.prompt')).toContainText('Read the orders');
+  await expect(page.locator('.action-touch')).toContainText('Read the orders');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Order board' });
   const ready = dialog.locator('.order.is-ready').first();

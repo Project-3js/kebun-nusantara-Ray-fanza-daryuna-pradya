@@ -1,11 +1,11 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { beforeV14 } from './v14Changes';
+import { beforeV14, expectedTutorial, type SavedTutorial } from './v14Changes';
 import { SaveManager } from '../../src/persistence/SaveManager';
 import { PADDY_GIFT, SCHEMA_VERSION, type SaveRecord } from '../../src/persistence/schema';
 import { countItem } from '../../src/inventory/inventory';
-import { acknowledgeTutorialStep, currentTutorialStep, recordTutorialEvent } from '../../src/tutorial/tutorial';
+import { currentTutorialStep, recordTutorialEvent } from '../../src/tutorial/tutorial';
 
 /**
  * Written by the real v1.3 build (app 1.3.0, schema 8): a new farm played to the harvest step
@@ -14,7 +14,7 @@ import { acknowledgeTutorialStep, currentTutorialStep, recordTutorialEvent } fro
 const V13 = JSON.parse(readFileSync(new URL('../fixtures/v1.3-save.json', import.meta.url), 'utf8')) as SaveRecord;
 
 describe('v1.3 → v1.4 (schema 9: the rice paddies)', () => {
-  it('loads a real v1.3 save: everything kept, six paddies added, rice seedlings given, the rice steps next', async () => {
+  it('loads a real v1.3 save: everything kept, six paddies added, rice seedlings given, the harvest next', async () => {
     expect([V13.schemaVersion, V13.appVersion]).toEqual([8, '1.3.0']);
     const old = V13.data as Record<string, unknown> & { plots: unknown[]; tutorial: { stepIndex: number; seen: string[] } };
     expect(old.plots).toHaveLength(34);
@@ -33,12 +33,11 @@ describe('v1.3 → v1.4 (schema 9: the rice paddies)', () => {
     // The corn from v1.3 is still growing, and still counts as watered.
     expect(state.plots[0]!.state).toMatchObject({ kind: 'planted', cropId: 'corn' });
     expect((state.plots[0]!.state as { wateredAt: number | null }).wateredAt).not.toBeNull();
-    // The farmer was about to harvest: first the paddies, then planting rice, then the harvest.
-    expect(state.tutorial.seen).toEqual(old.tutorial.seen);
-    expect(currentTutorialStep(state.tutorial)?.id).toBe('sawah');
-    const next = acknowledgeTutorialStep(state.tutorial);
-    expect(currentTutorialStep(next)?.id).toBe('paddy');
-    expect(currentTutorialStep(recordTutorialEvent(next, 'paddy'))?.id).toBe('harvest');
+    // The farmer was about to harvest (v1.4 showed the paddies first); since v1.12 the core
+    // tutorial carries on at the harvest itself.
+    expect(state.tutorial).toEqual(expectedTutorial({ tutorial: old.tutorial as SavedTutorial['tutorial'], schema: 8 }));
+    expect(currentTutorialStep(state.tutorial)?.id).toBe('harvest');
+    expect(currentTutorialStep(recordTutorialEvent(state.tutorial, 'harvested'))?.id).toBe('sell');
     // Saving again writes schema 9, and a reload is the same farm.
     await m.save(state, (old.lastSeenAt as number) + 1000);
     expect((await m.readRecord('main'))?.schemaVersion).toBe(SCHEMA_VERSION);

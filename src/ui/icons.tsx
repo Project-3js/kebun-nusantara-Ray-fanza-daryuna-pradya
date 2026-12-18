@@ -60,6 +60,25 @@ export const BackpackIcon = (p: IconProps): ReactElement => (
   </Svg>
 );
 
+/** v1.12: Settings, in the Menu: three sliders. */
+export const SettingsIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
+    <circle cx="15" cy="6" r="2" />
+    <circle cx="9" cy="12" r="2" />
+    <circle cx="17" cy="18" r="2" />
+  </Svg>
+);
+
+/** v1.12: the Menu, which holds what used to be buttons along the top. */
+export const MenuIcon = (p: IconProps): ReactElement => (
+  <Svg {...p}>
+    <path d="M4 7h16" />
+    <path d="M4 12h16" />
+    <path d="M4 17h16" />
+  </Svg>
+);
+
 export const PauseIcon = (p: IconProps): ReactElement => (
   <Svg {...p}>
     <path d="M9 5.5v13M15 5.5v13" />

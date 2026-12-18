@@ -75,7 +75,7 @@ test.describe('desktop: the farmhouse and its bed', () => {
     await goToEvening(page);
     await expect(page.locator('.toolbar')).toBeVisible();
     await page.waitForTimeout(500);
-    await expect(page.locator('.prompt').filter({ hasText: /bed/i })).toHaveCount(0);
+    await expect(page.locator('.action-touch').filter({ hasText: /bed/i })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -85,9 +85,9 @@ test.describe('desktop: the farmhouse and its bed', () => {
     await continueFromPreparedSave(page, { ...NEAR_BED, items: [] });
     // By day the bed explains when it can be used.
     await goToHour(page, 12);
-    await expect(page.locator('.prompt')).toContainText('Too early for bed');
+    await expect(page.locator('.action-touch')).toContainText('Too early for bed');
     await goToEvening(page);
-    await expect(page.locator('.prompt')).toContainText('Sleep in bed');
+    await expect(page.locator('.action-touch')).toContainText('Sleep in bed');
     const offsetBefore = (await readSavedJson(page, 'clockOffsetMs')) as number;
 
     // Cancelling changes nothing.
@@ -134,7 +134,7 @@ test.describe('desktop: the farmhouse and its bed', () => {
     await expect(page.getByRole('complementary', { name: 'Backpack' })).toBeVisible();
     await page.keyboard.press('KeyB');
     // Right after waking it is too early for bed again: no repeated sleeping.
-    await expect(page.locator('.prompt')).toContainText('Too early for bed');
+    await expect(page.locator('.action-touch')).toContainText('Too early for bed');
 
     // After a reload: still morning, standing beside the bed (never restored lying down).
     const offset = (await readSavedJson(page, 'clockOffsetMs')) as number;

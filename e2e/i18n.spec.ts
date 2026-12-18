@@ -33,19 +33,19 @@ test.describe('desktop: languages', () => {
     const tools = page.getByRole('toolbar', { name: 'Alat' });
     await expect(tools).toBeVisible();
     await expect(tools.getByRole('button', { name: 'Cangkul', exact: true })).toBeVisible();
-    await expect(page.locator('.prompt')).toContainText('Cangkul tanah');
+    await expect(page.locator('.action-touch')).toContainText('Cangkul tanah');
     await expect(page.getByRole('region', { name: 'Info petak' })).toContainText('Rumput liar');
     await page.keyboard.press('KeyE');
-    await expect(page.locator('.prompt')).toContainText('Tanam jagung');
+    await expect(page.locator('.action-touch')).toContainText('Tanam jagung');
 
     // …and switching in the middle of play changes them straight away.
-    await page.getByRole('button', { name: 'Jeda' }).click();
+    await page.getByRole('button', { name: /^Menu/ }).click();
     await page.getByRole('button', { name: 'Pengaturan' }).click();
     await page.getByRole('radio', { name: 'English' }).click();
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.locator('.prompt')).toContainText('Plant corn');
+    await expect(page.locator('.action-touch')).toContainText('Plant corn');
     await expect(page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', { name: 'Hoe', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Plot details' })).toContainText('Tilled soil');
     expect(errors).toEqual([]);

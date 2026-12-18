@@ -6,6 +6,7 @@ import type { InputDevice } from '../input/InputManager';
 import type { GameSettings } from '../game/state';
 import { DEFAULT_SETTINGS } from '../game/state';
 import type { NpcOpens } from '../config/npcs';
+import type { CraftKind } from '../crafting/minigames';
 
 /**
  * Low-frequency bridge from the game to React. The game publishes snapshots a few times
@@ -18,6 +19,8 @@ export interface ToastMessage {
   id: number;
   text: string;
   tone: 'info' | 'success' | 'warning';
+  /** Messages waiting after this one (v1.12: they are shown one at a time). */
+  more?: number;
 }
 
 export interface PromptView {
@@ -118,6 +121,8 @@ export interface SellRow {
   supply: 'plentiful' | 'scarce' | null;
   inBackpack: number;
   inWarehouse: number;
+  /** v1.12: what the tengkulak pays for one. */
+  middleman: number;
 }
 
 export interface ShopRow {
@@ -141,8 +146,42 @@ export interface RecipeView {
   output: ItemView;
   inputs: Array<{ item: ItemView; need: number; have: number }>;
   durationSec: number;
+  /** Can be queued (left to the building, slower). */
   canMake: boolean;
   reason?: string;
+  /** v1.12: made by hand, with this task; whether it can be now, and why not. */
+  craft: CraftKind;
+  canHandMake: boolean;
+  handReason?: string;
+}
+
+/** v1.12: the buyer at the stall. */
+export interface BuyerView {
+  id: number;
+  name: string;
+  look: number;
+  mood: 'happy' | 'unsure' | 'cross';
+  /** What the buyer says now. */
+  line: string;
+  item: ItemView;
+  quantity: number;
+  onScale: number;
+  /** The offer per piece, the day's price, and the whole sale at the offer. */
+  offer: number;
+  price: number;
+  total: number;
+  patienceMs: number;
+  leftMs: number;
+  /** Time left to earn a tip (0: too late for one). */
+  tipLeftMs: number;
+}
+
+/** v1.12: sowing a plot, a seed at a time. `startedAt` is on the page's clock (performance.now). */
+export interface SowingView {
+  startedAt: number;
+  seed: number;
+  seeds: number;
+  results: boolean[];
 }
 
 export interface QueueView {
@@ -223,7 +262,17 @@ export type PanelView =
       warehouseUsed: number;
       warehouseCapacity: number;
     }
-  | { kind: 'market'; sell: SellRow[]; shop: ShopRow[]; hot: { item: ItemView; price: number } | null }
+  | {
+      kind: 'market';
+      sell: SellRow[];
+      shop: ShopRow[];
+      hot: { item: ItemView; price: number } | null;
+      /** v1.12: the buyer being served (null while the next one comes), and the crates to pick from. */
+      buyer: BuyerView | null;
+      crates: ItemView[];
+      /** What a farewell said, for a moment after a buyer leaves. */
+      farewell: string | null;
+    }
   | { kind: 'orders'; orders: OrderView[]; nextOrderInMs: number | null }
   | {
       kind: 'building';
@@ -418,6 +467,7 @@ export interface UiSnapshot {
   /** What to do next, always shown with the quest (v1.10); null when tips are off or in the tutorial. */
   nextStep: { id: string; text: string; placeId: string | null } | null;
   fishing: FishingView | null;
+  sowing: SowingView | null;
   /** Set only while a chop swing is under way; cleared when it lands or stops. */
   chopSwing: ChopSwingView | null;
   /** Going to bed or getting up ('settling': controls inert) or asleep (night falls). */
@@ -465,6 +515,7 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   hint: null,
   nextStep: null,
   fishing: null,
+  sowing: null,
   chopSwing: null,
   sleeping: 'none',
   panel: null,

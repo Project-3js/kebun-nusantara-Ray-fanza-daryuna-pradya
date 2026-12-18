@@ -28,6 +28,17 @@ const FOCUS_HEIGHT = 0.9;
  * Hybrid third-person camera: follows the player, orbits freely on drag/swipe, zooms on
  * wheel/pinch, and pulls in when a building would block the view.
  */
+/**
+ * The camera's vertical field of view for a screen's width over height (v1.12): 50° on a wide
+ * screen, opening up to 66° on a tall one (about 0.46: a narrow window, say), so that from side
+ * to side it still shows nearly as much (wider would bend the edges).
+ */
+export function verticalFov(aspect: number): number {
+  if (aspect >= 1) return 50;
+  const t = Math.min(1, (1 - aspect) / 0.54);
+  return 50 + 16 * t;
+}
+
 export class CameraRig {
   readonly camera: THREE.PerspectiveCamera;
   yaw = Math.PI;
@@ -64,6 +75,9 @@ export class CameraRig {
 
   setAspect(aspect: number): void {
     this.camera.aspect = aspect;
+    // v1.12: on a tall, narrow screen a wider vertical view keeps enough of the farm in sight
+    // from side to side; a wide screen (the game is played sideways) keeps the usual 50°.
+    this.camera.fov = verticalFov(aspect);
     this.camera.updateProjectionMatrix();
   }
 

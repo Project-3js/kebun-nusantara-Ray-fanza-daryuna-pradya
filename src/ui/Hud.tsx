@@ -2,15 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useGame } from '../app/GameContext';
 import { useUi, type UiSnapshot, type UiStore } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
-import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, GuideIcon, HammerIcon, JournalIcon, MoonIcon, PauseIcon, RainIcon, RotateArrowIcon, SunIcon, TipIcon, ToolIcon, AutoIcon, RainySeasonIcon, DrySeasonIcon } from './icons';
+import { BackpackIcon, CloseIcon, CloudIcon, DropIcon, MenuIcon, MoonIcon, RainIcon, RotateArrowIcon, SunIcon, TipIcon, ToolIcon, AutoIcon, RainySeasonIcon, DrySeasonIcon } from './icons';
 import { Coins, FacilityPanel } from './FacilityPanel';
 import { Joystick } from './Joystick';
-import { TutorialCoach } from './TutorialCoach';
+import { TutorialCard, TutorialCoach } from './TutorialCoach';
 import { ItemIcon } from './ItemIcon';
 import { SEASON_ABOUT, SEASON_NAMES } from '../config/seasons';
 import { useT } from './useT';
 import { swallowGhostClick } from '../input/ghostClick';
 import { mark } from '../i18n/i18n';
+import { sowHole, sowMarker } from '../crafting/minigames';
 import { TOOL_HELP, TOOL_LABEL, toolHintKey } from './toolHelp';
 
 
@@ -45,26 +46,18 @@ function TopBar(): ReactElement {
         </div>
         <EnvChip />
       </div>
+      {/* v1.12: only the backpack stays up here; the Guide, the Journal, Build, Settings and the
+          rest are in the Menu, which also pauses the game. */}
       <div className="topbar__actions">
-        {/* v1.8: every place on the farm and everything there is to do, for players who skipped the tutorial. */}
-        <button className="hud-button" data-tour="guide" onClick={() => commands.openGuide()} aria-label={t('Guide')} title={t('Guide')}>
-          <GuideIcon size={22} />
-        </button>
-        <button className="hud-button" data-tour="build" onClick={() => commands.openBuildMenu()} aria-label={t('Build')}>
-          <HammerIcon size={22} />
-        </button>
-        <button className="hud-button" data-tour="journal" onClick={() => commands.toggleJournal(true)} aria-label={badge ? t('Journal, {n} rewards ready', { n: badge }) : t('Journal')}>
-          <JournalIcon size={22} />
-          {badge > 0 && <span className="badge">{badge}</span>}
-        </button>
         <button className="hud-button" data-tour="backpack" onClick={() => commands.toggleBackpack()} aria-label={t('Backpack, {used} of {capacity} slots used', { used, capacity })}>
           <BackpackIcon size={22} />
           <span className="hud-button__count">
             {used}/{capacity}
           </span>
         </button>
-        <button className="hud-button" data-tour="pause" onClick={() => commands.pause()} aria-label={t('Pause')}>
-          <PauseIcon size={22} />
+        <button className="hud-button" data-tour="menu" onClick={() => commands.pause()} aria-label={badge ? t('Menu, {n} rewards ready', { n: badge }) : t('Menu')}>
+          <MenuIcon size={22} />
+          {badge > 0 && <span className="badge">{badge}</span>}
         </button>
       </div>
     </div>
@@ -217,8 +210,10 @@ function PlotCard(): ReactElement | null {
   const card = useUi(store, (s) => s.plotCard);
   // The backpack opens over the same corner; showing both would overlap.
   const backpackOpen = useUi(store, (s) => s.backpackOpen);
+  // While sowing, the row of holes takes its place (v1.12).
+  const sowing = useUi(store, (s) => s.sowing !== null);
   const t = useT();
-  if (!card || backpackOpen) return null;
+  if (!card || backpackOpen || sowing) return null;
   return (
     <section className={`panel plot-card${card.ready ? ' is-ready' : ''}${card.detailExtra ? ' plot-card--rich' : ''}`} aria-label={card.label ? t(card.label) : t('Plot details')}>
       <h2 className="plot-card__title">{card.title}</h2>
@@ -328,6 +323,7 @@ function Toolbar(): ReactElement {
           return (
             <button
               key={id}
+              data-tour={`tool-${id}`}
               className={`tool${active ? ' is-on' : ''}`}
               aria-pressed={active}
               aria-label={id === 'seeds' && seed ? t('Seeds: {name}', { name: seed.name }) : id === 'can' ? t('Water: {n} of {max} left', { n: canWater, max: canCapacity }) : t(TOOL_LABEL[id])}
@@ -471,7 +467,7 @@ function useHoldControl(control: string, holdable: boolean): Record<string, unkn
         window.removeEventListener('pointercancel', up, true);
         commands.holdInteract(control, false);
       };
-      commands.interact();
+      commands.interact(e.timeStamp);
     },
     // Keyboard activation (Enter or Space on the focused control) is a plain press.
     onClick: (e: { detail: number }) => {
@@ -491,32 +487,19 @@ function ActionControl(): ReactElement | null {
   // v1.11: reeling a fish in is held too, without a progress ring.
   const holdable = hold !== undefined || (prompt?.enabled === true && prompt.holdable === true);
   const buttonHold = useHoldControl('action-button', holdable);
-  const promptHold = useHoldControl('prompt', holdable);
 
-  if (device === 'touch') {
-    return (
-      <div className="action-touch">
-        {prompt?.reason && !prompt.enabled && <p className="action-touch__reason">{prompt.reason}</p>}
-        <span className="action-ring-wrap" data-tour="action">
-          <button className={`action-button${prompt?.enabled ? ' is-ready' : ''}${holdable ? ' is-hold' : ''}${prompt?.urgent ? ' is-urgent' : ''}`} disabled={!prompt?.enabled} aria-label={prompt ? prompt.label : t('Nothing to do here')} {...buttonHold}>
-            <ToolIcon tool={prompt?.tool ?? null} size={34} />
-          </button>
-          {hold && <ChopProgress store={store} done={hold.done} total={hold.total} variant="ring" />}
-        </span>
-        <span className="action-touch__label">{walking ? t('Walking…') : (prompt?.label ?? t('Find a plot'))}</span>
-      </div>
-    );
-  }
-
-  if (!prompt) return walking ? <div className="prompt prompt--quiet">{t('Walking…')}</div> : null;
+  // v1.12: the phone's round button everywhere; with a keyboard it carries its key.
   return (
-    <div className={`prompt${prompt.enabled ? '' : ' is-disabled'}${holdable ? ' prompt--hold' : ''}${prompt.urgent ? ' prompt--urgent' : ''}`} role="status" data-tour="action">
-      {prompt.enabled && <kbd>{holdable ? t('Hold E') : 'E'}</kbd>}
-      <ToolIcon tool={prompt.tool} size={18} />
-      <span className="prompt__label">{prompt.label}</span>
-      {!prompt.enabled && prompt.reason && <span className="prompt__reason">{prompt.reason}</span>}
-      {hold && <ChopProgress store={store} done={hold.done} total={hold.total} variant="bar" />}
-      {holdable && <button className="prompt__press" aria-label={t('{action}: press and hold', { action: prompt.label })} {...promptHold} />}
+    <div className="action-touch">
+      {prompt?.reason && !prompt.enabled && <p className="action-touch__reason">{prompt.reason}</p>}
+      <span className="action-ring-wrap" data-tour="action">
+        <button className={`action-button${prompt?.enabled ? ' is-ready' : ''}${holdable ? ' is-hold' : ''}${prompt?.urgent ? ' is-urgent' : ''}`} disabled={!prompt?.enabled} aria-label={prompt ? prompt.label : t('Nothing to do here')} {...buttonHold}>
+          <ToolIcon tool={prompt?.tool ?? null} size={34} />
+        </button>
+        {device === 'desktop' && prompt?.enabled && <kbd className="action-touch__key">{holdable ? t('Hold E') : 'E'}</kbd>}
+        {hold && <ChopProgress store={store} done={hold.done} total={hold.total} variant="ring" />}
+      </span>
+      <span className="action-touch__label">{walking ? t('Walking…') : (prompt?.label ?? t('Find a plot'))}</span>
     </div>
   );
 }
@@ -526,6 +509,47 @@ function ActionControl(): ReactElement | null {
  * how tight the line is, drawn every frame from the game; the words change the moment the fish
  * starts to thrash.
  */
+/**
+ * Sowing (v1.12): the seed swings along the row; the action button (or a tap here) drops it.
+ * Each seed has its hole; the one to aim for glows.
+ */
+function SowingBar(): ReactElement | null {
+  const { store, commands } = useGame();
+  const sow = useUi(store, (s) => s.sowing);
+  const device = useUi(store, (s) => s.inputDevice);
+  const t = useT();
+  const marker = useRef<HTMLSpanElement>(null);
+  const startedAt = sow?.startedAt ?? null;
+  useEffect(() => {
+    if (startedAt === null) return;
+    let raf = 0;
+    const step = (): void => {
+      if (marker.current) marker.current.style.left = `${(sowMarker(performance.now() - startedAt) * 100).toFixed(1)}%`;
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [startedAt]);
+  if (!sow) return null;
+  return (
+    <div className="sow" role="status" aria-label={t('Sowing')}>
+      <p className="sow__say">{device === 'touch' ? t('Tap when the seed is over the glowing hole.') : t('Press E when the seed is over the glowing hole.')}</p>
+      <button className="sow__row" onPointerDown={(e) => {
+        e.preventDefault();
+        commands.interact(e.timeStamp);
+      }} aria-label={t('Drop the seed')}>
+        {Array.from({ length: sow.seeds }, (_, i) => {
+          const done = sow.results[i];
+          const state = done === true ? 'hit' : done === false ? 'miss' : i === sow.seed ? 'next' : 'wait';
+          return <span key={i} className={`sow__hole sow__hole--${state}`} style={{ left: `${sowHole(i) * 100}%` }} />;
+        })}
+        <span ref={marker} className="sow__seed" />
+      </button>
+      <span className="sow__count">{t('Seed {n} of {total}', { n: Math.min(sow.seed + 1, sow.seeds), total: sow.seeds })}</span>
+    </div>
+  );
+}
+
 function FishingBar(): ReactElement | null {
   const { store, commands } = useGame();
   const f = useUi(store, (s) => s.fishing);
@@ -703,12 +727,18 @@ function BackpackPanel(): ReactElement | null {
 
 function Toasts(): ReactElement {
   const { store, commands } = useGame();
+  const t = useT();
   const toasts = useUi(store, (s) => s.toasts);
   return (
     <div className="toasts" aria-live="polite">
       {toasts.map((toast) => (
         <button key={toast.id} className={`toast toast--${toast.tone}`} onClick={() => commands.dismissToast(toast.id)}>
           {toast.text}
+          {(toast.more ?? 0) > 0 && (
+            <span className="toast__more" aria-label={t('{n} more', { n: toast.more ?? 0 })}>
+              +{toast.more}
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -716,7 +746,7 @@ function Toasts(): ReactElement {
 }
 
 /** Anything else holding the player's attention keeps tips out of the way. */
-const tipHidden = (s: UiSnapshot): boolean => s.panel !== null || s.backpackOpen || s.placing !== null || s.sleeping !== 'none' || s.tutorial !== null;
+const tipHidden = (s: UiSnapshot): boolean => s.panel !== null || s.backpackOpen || s.placing !== null || s.sleeping !== 'none' || s.tutorial !== null || s.sowing !== null;
 
 /**
  * A tip (v1.8): what something is the first time the farmer meets it, or what to do next, with
@@ -763,19 +793,27 @@ export function Hud(): ReactElement {
   const fishing = useUi(store, (s) => s.fishing !== null);
   const landed = useUi(store, (s) => s.fishing?.phase === 'landed');
   return (
-    <div className={`hud hud--${device}${sleeping !== 'none' ? ' hud--asleep' : ''}${tip ? ' hud--tip' : ''}${fishing ? ' hud--fishing' : ''}${landed ? ' hud--catch' : ''}`}>
+    // v1.12: one layout, the phone's, played sideways; `hud--keys` adds the keyboard's keys to
+    // the buttons (and leaves the joystick out: W A S D walk).
+    <div className={`hud hud--touch${device === 'desktop' ? ' hud--keys' : ''}${sleeping !== 'none' ? ' hud--asleep' : ''}${tip ? ' hud--tip' : ''}${fishing ? ' hud--fishing' : ''}${landed ? ' hud--catch' : ''}`}>
       {/* Also while placing: the joystick walks the farmer, a finger elsewhere moves the building. */}
-      {device === 'touch' && <Joystick />}
+      <Joystick />
       <TopBar />
-      <div className="hud__left">
-        <QuestTracker />
-        <HintChip />
-      </div>
-      <div className="hud__right">
-        <PlotCard />
+      {/* v1.12: under the top bar, one column: the tutorial's words, or fishing's, or the quest
+          card and a tip; and the plot's card on the right below them. */}
+      <div className="hud__top">
+        <TutorialCard />
+        <FishingBar />
+        <SowingBar />
+        <div className="hud__left">
+          <QuestTracker />
+          <HintChip />
+        </div>
+        <div className="hud__right">
+          <PlotCard />
+        </div>
       </div>
       <Toasts />
-      <FishingBar />
       <CatchCard />
       {!placing && (
         <div className="hud__bottom">

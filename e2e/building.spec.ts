@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { STAND, advanceGameTime, advanceSavedClock, continueFromPreparedSave, enableDiagnostics, readSavedJson, watchErrors } from './helpers';
+import { STAND, advanceGameTime, advanceSavedClock, continueFromPreparedSave, enableDiagnostics, readSavedJson, watchErrors, fromMenu } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop building flows');
 
@@ -12,7 +12,7 @@ test('building: place a chicken coop where it fits, and it is saved', async ({ p
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.meadow, coins: 1000, data: { xp: 300, levelRewardsClaimed: 4 } });
   await expect(page.locator('.env-pill')).toContainText(/\d\d:\d\d/);
-  await page.getByRole('button', { name: 'Build' }).click();
+  await fromMenu(page, 'Build');
   await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Chicken coop' }).click();
   const bar = page.getByRole('region', { name: 'Placement' });
   await expect(bar).toContainText('Ready to place');
@@ -20,7 +20,7 @@ test('building: place a chicken coop where it fits, and it is saved', async ({ p
   await expect(page.locator('.toast').filter({ hasText: 'Chicken coop placed.' })).toBeVisible();
   await expect.poll(() => readSavedJson(page, 'structures.0.kind')).toBe('chicken-coop');
   await expect.poll(() => readSavedJson(page, 'coins')).toBe(880);
-  await expect(page.locator('.prompt')).toContainText('Open the chicken coop');
+  await expect(page.locator('.action-touch')).toContainText('Open the chicken coop');
   expect(errors).toEqual([]);
 });
 
@@ -42,7 +42,7 @@ test('building: a torch placed at night lights its surroundings, and goes dark b
   expect((await debug()).budget).toBe(1);
   expect((await debug()).lights.every((l) => l.intensity === 0)).toBe(true);
 
-  await page.getByRole('button', { name: 'Build' }).click();
+  await fromMenu(page, 'Build');
   await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).click();
   await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).click();
   await expect(page.getByRole('region', { name: 'Placement' })).toContainText('Ready to place');
@@ -74,7 +74,7 @@ test('building: click the ground to put the preview there, drag it, and place it
   const placing = (): Promise<Placing> => page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.placing());
   const toScreen = (x: number, z: number): Promise<{ x: number; y: number }> => page.evaluate(([px, pz]) => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.toScreen(px!, pz!), [x, z]);
   const yaw = (): Promise<number> => page.evaluate(() => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.camera().yaw);
-  await page.getByRole('button', { name: 'Build' }).click();
+  await fromMenu(page, 'Build');
   await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).click();
   await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).click();
   const bar = page.getByRole('region', { name: 'Placement' });
@@ -115,7 +115,7 @@ test('building: a placement on the field is refused and nothing is charged', asy
   const errors = watchErrors(page);
   // Standing at the field gate, facing the plots: the preview lands on the field.
   await continueFromPreparedSave(page, { x: -1.9, z: -0.15, facing: 0, coins: 500 });
-  await page.getByRole('button', { name: 'Build' }).click();
+  await fromMenu(page, 'Build');
   await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).click();
   await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).click();
   const bar = page.getByRole('region', { name: 'Placement' });
@@ -133,7 +133,7 @@ test('building: a placement on the field is refused and nothing is charged', asy
 test('livestock: feed the hens, close the game, and collect eggs on return', async ({ page }) => {
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.meadow, coins: 500, items: [{ itemId: 'corn', quantity: 5 }], data: { xp: 300, levelRewardsClaimed: 4, ...COOP_WITH_HENS } });
-  await expect(page.locator('.prompt')).toContainText('Open the chicken coop');
+  await expect(page.locator('.action-touch')).toContainText('Open the chicken coop');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Chicken coop' });
   await dialog.getByRole('button', { name: /^Feed/ }).click();
@@ -141,13 +141,13 @@ test('livestock: feed the hens, close the game, and collect eggs on return', asy
   await expect.poll(() => readSavedJson(page, 'structures.0.house.animals.0.fedAt')).not.toBeNull();
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();
   // Four minutes pass while the game is closed (the save’s farm clock moves ahead).
   await advanceSavedClock(page, 4 * 60_000);
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.locator('.prompt')).toContainText('Open the chicken coop');
+  await expect(page.locator('.action-touch')).toContainText('Open the chicken coop');
   await page.keyboard.press('KeyE');
   await expect(dialog).toContainText('2 of 8');
   await dialog.getByRole('button', { name: 'Collect to backpack' }).click();

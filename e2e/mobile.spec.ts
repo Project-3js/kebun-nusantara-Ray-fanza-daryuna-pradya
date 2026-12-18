@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { STAND, continueFromPreparedSave, enableDiagnostics, moveToDryWeather, readSavedJson, startNewGame, watchErrors } from './helpers';
+import { STAND, continueFromPreparedSave, enableDiagnostics, moveToDryWeather, readSavedJson, startNewGame, watchErrors, fromMenu, sowSeeds } from './helpers';
 
 test.skip(({ isMobile }) => !isMobile, 'mobile-only flow');
 
@@ -16,25 +16,11 @@ test('touch layout: joystick, action button and touch farming', async ({ page })
   await action.tap();
   await expect(action).toHaveAttribute('aria-label', 'Plant corn');
   await action.tap();
+  // v1.12: the seeds are sown one at a time.
+  await sowSeeds(page);
   await expect(action).toHaveAttribute('aria-label', 'Water');
   await expect(page.locator('.tool__key')).toHaveCount(0);
   expect(errors).toEqual([]);
-});
-
-test('touch layout: dragging the joystick walks and advances the tutorial', async ({ page }) => {
-  await startNewGame(page);
-  const tutorial = page.getByLabel('Tutorial');
-  await tutorial.getByRole('button', { name: 'Start' }).tap();
-  await expect(tutorial).toContainText('Walk');
-  const zone = page.getByLabel('Movement area: press and drag to walk');
-  const box = (await zone.boundingBox())!;
-  const x = box.x + box.width * 0.4;
-  const y = box.y + box.height * 0.6;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x, y + 60, { steps: 4 });
-  await expect(tutorial).toContainText('Look around', { timeout: 40_000 });
-  await page.mouse.up();
 });
 
 test('portrait orientation shows the rotate-device message (in Bahasa Indonesia, the default)', async ({ page }) => {
@@ -70,15 +56,27 @@ test('touch layout: the tap that opens the market presses nothing in it, and a t
   // came in the middle of it, with a gap between rows under the finger), there is a button of
   // the stall under the finger.
   await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') ?? false);
-  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.dialog button')?.getAttribute('aria-label') ?? null, finger)).not.toBeNull();
+  // (v1.12: the stall's first tab is the buyer and the crates; the finger is on the stall or on
+  // the dim backdrop beside it.)
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.dialog, .scrim') != null, finger), 'the stall or its backdrop is under the finger').toBe(true);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(800);
+  await expect(dialog).toBeVisible();
   await expect(page.locator('.coin-pill')).toHaveText('100');
-  await expect(dialog.locator('.row').filter({ hasText: 'Unhulled rice' })).toContainText('6 owned');
-  await expect(dialog.locator('.row').filter({ hasText: 'Chili' })).toContainText('5 owned');
+  // Nothing went on the scale, nothing was sold.
+  await expect(dialog.locator('.crate').filter({ hasText: 'Unhulled rice' })).toContainText('6');
+  await expect(dialog.locator('.crate').filter({ hasText: 'Chili' })).toContainText('5');
+  await expect(dialog.locator('.scale__slot.is-full')).toHaveCount(0);
 
   // A tap on the dim backdrop closes the dialog at the press; its click must not reach the button
-  // behind (the backpack button, or else a tool).
+  // behind (the backpack button, or else a tool). v1.12: the stall now spans the screen, so this
+  // is tried on the Menu, which leaves the tools uncovered.
+  await dialog.getByRole('button', { name: 'Close' }).tap();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: /^Menu/ }).tap();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await expect(menu).toBeVisible();
+  await page.waitForFunction(() => document.querySelector('[role="dialog"]')?.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') ?? false);
   const spot = await page.evaluate(() => {
     for (const sel of ['[data-tour="backpack"]', '.toolbar button']) {
       for (const el of document.querySelectorAll<HTMLElement>(sel)) {
@@ -92,7 +90,7 @@ test('touch layout: the tap that opens the market presses nothing in it, and a t
   });
   expect(spot, 'a button behind the backdrop').not.toBeNull();
   await page.touchscreen.tap(spot!.x, spot!.y);
-  await expect(dialog).toBeHidden();
+  await expect(menu).toBeHidden();
   await page.waitForTimeout(800);
   await expect(page.getByRole('complementary', { name: 'Backpack' })).toBeHidden();
   const after = await page.evaluate(({ sel, x, y }) => {
@@ -108,7 +106,7 @@ test('touch layout: the tap that opens the market presses nothing in it, and a t
 
 test('touch layout: the journal opens from the HUD and shows daily tasks', async ({ page }) => {
   await startNewGame(page);
-  await page.getByRole('button', { name: 'Journal' }).tap();
+  await fromMenu(page, 'Journal');
   const dialog = page.getByRole('dialog', { name: 'Journal' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('tab', { name: 'Daily' }).tap();
@@ -117,7 +115,7 @@ test('touch layout: the journal opens from the HUD and shows daily tasks', async
 
 test('touch layout: the build menu and placement controls work by tap', async ({ page }) => {
   await startNewGame(page);
-  await page.getByRole('button', { name: 'Build' }).tap();
+  await fromMenu(page, 'Build');
   await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).tap();
   await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).tap();
   const bar = page.getByRole('region', { name: 'Placement' });
@@ -164,7 +162,7 @@ test('touch layout: tap the ground to put a building there, drag it with a finge
   const twoFingers = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Array<{ x: number; y: number }> = []): Promise<unknown> =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ x: Math.round(p.x), y: Math.round(p.y), id })) });
 
-  await page.getByRole('button', { name: 'Build' }).tap();
+  await fromMenu(page, 'Build');
   await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).tap();
   await page.getByRole('dialog', { name: 'Build' }).getByRole('button', { name: 'Place Bamboo torch' }).tap();
   const bar = page.getByRole('region', { name: 'Placement' });

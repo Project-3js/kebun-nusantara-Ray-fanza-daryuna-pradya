@@ -42,21 +42,25 @@ import {
   acknowledgeTutorialStep,
   currentTutorialStep,
   recordTutorialEvent,
+  TUTORIAL_ACTION_STEPS,
   restartTutorial,
   skipTutorial,
   type TutorialEvent,
   type TutorialStep,
 } from '../tutorial/tutorial';
 import { World } from '../world/World';
-import { FACILITY_SITES, SAWAH, WELL, facilityFront, type FacilityId } from '../world/layout';
-import { buyItem, sellItem, shopCrops } from '../economy/market';
+import { FACILITY_SITES, facilityFront, type FacilityId } from '../world/layout';
+import { buyItem, sellToBuyer, sellToMiddleman, sellableItems, shopCrops } from '../economy/market';
+import { askMore, BUYER, BUYER_LINES, buyerMood, canHandOver, newBuyer, patienceLeftMs, pickItem, saleOf, unpickItem, type Buyer } from '../economy/buyers';
+import { SOW, sowHeadStart, sowHit, type CraftQuality } from '../crafting/minigames';
+import { createRng } from '../core/rng';
 import { hotItemOn, marketDay, marketPrice } from '../economy/prices';
 import { deliverOrder, discardOrder } from '../economy/orders';
-import { advanceAll, buildFacility, collectProducts, queueRecipe, upgradeFacility } from '../economy/production';
+import { advanceAll, buildFacility, collectProducts, makeByHand, queueRecipe, upgradeFacility } from '../economy/production';
 import type { EconomyResult } from '../economy/ledgerState';
 import { moveItems, storeHarvest, upgradeWarehouse } from '../economy/warehouse';
 import { getBuilding, getRecipe } from '../config/production';
-import { buildPanelView, facilityActivity, facilityCard, facilityPrompt, itemsView } from './economyView';
+import { buildPanelView, facilityActivity, facilityCard, facilityPrompt, itemsView, itemView } from './economyView';
 import { claimableCount, gateView, journalView, mainQuestView, npcView, regionPreview, type RegionPreview } from './worldView';
 import type { RegionId } from '../config/crops';
 import { DISCOVERIES, FORAGE_SPOTS } from '../config/exploration';
@@ -122,6 +126,9 @@ const NO_SKIP: ReadonlySet<string> = new Set();
 const FISHING_CAMERA = { pitch: 0.42, distance: 6.5, turn: 0.6, landedPitch: 0.3, landedDistance: 4.6 };
 /** Where a fish is landed: this share of the way from the landing out to the float (v1.11). */
 const FISH_SHORE = 0.45;
+/** Messages waiting their turn at most, and how long one is shown while others wait (v1.12). */
+const TOAST_QUEUE = 4;
+const TOAST_MS_WAITING = 1800;
 const HUD_COVERS = '.hud__left > *, .hud__right > *, .topbar > *, .hud__bottom > *, .joystick, .action-touch, .coach__card, .env-tip, .fishing-cue, .fishing-bar, .catch-card';
 /** Marks the touch controls as shown once (v1.9), with the tips seen. */
 export const CONTROLS_SEEN = 'controls:touch';
@@ -143,7 +150,7 @@ export interface GameCommands {
   quitToMenu(): Promise<void>;
   setTool(tool: ToolId): void;
   selectSeed(cropId: string): void;
-  interact(): void;
+  interact(at?: number): void;
   setStick(x: number, y: number): void;
   toggleBackpack(open?: boolean): void;
   /** Skips the tutorial; `keepHints` false also turns tips off (v1.8). */
@@ -165,11 +172,19 @@ export interface GameCommands {
   moveItem(itemId: string, quantity: number, from: 'backpack' | 'warehouse', to: 'backpack' | 'warehouse'): void;
   storeHarvest(): void;
   upgradeBarn(): void;
-  sell(itemId: string, quantity: number): void;
+  /** v1.12: the stall. Everything of a kind to the tengkulak, cheaply; or serve the buyer. */
+  sellToMiddleman(itemId: string, quantity: number): void;
+  buyerPick(itemId: string): void;
+  buyerUnpick(): void;
+  buyerAskMore(): void;
+  buyerHandOver(): void;
+  buyerSendAway(): void;
   buy(itemId: string, quantity: number): void;
   deliverOrder(orderId: string): void;
   discardOrder(orderId: string): void;
   queueRecipe(buildingId: string, recipeId: string): void;
+  /** v1.12: a recipe made by hand, its task done this well. */
+  makeByHand(buildingId: string, recipeId: string, quality: CraftQuality): void;
   collect(buildingId: string, destination: 'backpack' | 'warehouse'): void;
   buildFacility(buildingId: string): void;
   upgradeFacility(buildingId: string): void;
@@ -322,8 +337,17 @@ export class Game implements GameCommands {
   private saveInFlight: Promise<void> | null = null;
   private saveAgain = false;
   private toasts: ToastMessage[] = [];
+  /** v1.12: the buyer at the stall while it is open, and when the next one comes. */
+  private buyer: Buyer | null = null;
+  private buyerSeq = 0;
+  private nextBuyerAt = 0;
+  private farewell: { text: string; until: number } | null = null;
+  /** v1.12: a plot being sown, a seed at a time (times on the page's clock). */
+  private sowing: { plotId: string; startedAt: number; results: boolean[] } | null = null;
   private toastSeq = 0;
-  private readonly toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  /** The message on screen (the first in `toasts`) goes away by this timer (v1.12: one at a time). */
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private toastShownAt = 0;
   private backpackOpen = false;
   private movedDistance = 0;
   private lookAmount = 0;
@@ -506,7 +530,7 @@ export class Game implements GameCommands {
   dispose(): void {
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
-    for (const t of this.toastTimers.values()) clearTimeout(t);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
     for (const fn of this.cleanup) fn();
     this.input?.dispose();
     this.labels?.dispose();
@@ -624,7 +648,6 @@ export class Game implements GameCommands {
     if (input.rotate && this.placing) this.rotatePlacement();
 
     this.lookAmount += Math.hypot(input.look.x, input.look.y) + Math.abs(input.zoom) * 0.2;
-    if (this.lookAmount > 140) this.tutorialEvent('camera');
     this.camera.update(dt, this.player.position, { lookX: input.look.x, lookY: input.look.y, zoom: input.zoom }, this.world.cameraOccluders, (x, z) => this.world.heightAt(x, z));
 
     const f = this.camera.forward();
@@ -681,25 +704,33 @@ export class Game implements GameCommands {
       else if (input.tap) this.tapPlacement(input.tap);
       this.updatePlacement();
       if (input.interact) this.confirmPlacement();
-    } else if (input.interact) this.interact();
+    } else if (input.interact) this.interact(input.interactAt ?? undefined);
     else if (this.queuedInteract && !this.player.isBusy) {
       this.queuedInteract = false;
       this.interact();
     }
     this.updateChop(dt, input.interactHeld, manual);
     this.updateFishing(now, dt, manual, input.interactHeld);
+    this.updateSowing(manual);
+    this.updateMarket(now);
     this.updateTutorialGuide(now);
     this.updateHints(dt, now, focus?.kind ?? null);
   }
 
   // ---------------------------------------------------------------- gameplay
 
-  interact(): void {
+  /** The action: `at` is when it was pressed (an event's time stamp), for the timed sowing. */
+  interact(at?: number): void {
     if (this.mode !== 'playing' || !this.state) return;
     this.lastActivityAt = this.elapsed;
     // v1.10: while fishing, the action button is the rod.
     if (this.fishingCtl.run) {
       this.pressFishing();
+      return;
+    }
+    // v1.12: while sowing, it drops the next seed.
+    if (this.sowing) {
+      this.sowSeed(at);
       return;
     }
     if (this.player.isBusy) {
@@ -773,7 +804,7 @@ export class Game implements GameCommands {
     return { now, backpack: s.backpack, selectedSeedCropId: s.selectedSeedCropId, canWater: s.wateringCan.water, ducks: keepsDucks(s) };
   }
 
-  private interactPlot(plotId: string): void {
+  private interactPlot(plotId: string, sown?: { hits: number }): void {
     this.syncTime();
     const s = this.state!;
     const now = this.clock.now();
@@ -793,15 +824,26 @@ export class Game implements GameCommands {
       if (plan.reason) this.toast(plan.reason, 'warning');
       return;
     }
+    // Finishing a sowing plants only if planting is still what this plot and tool would do.
+    if (sown && plan.action !== 'plant') return;
     const result = performAction(plan.action, plot, ctx);
     if (!result.ok) {
       this.toast(FARM_ERROR_MESSAGES[result.error], 'warning');
       return;
     }
+    // v1.12: planting is done by sowing the seeds one at a time, then it happens below.
+    if (plan.action === 'plant' && !sown) {
+      this.beginSowing(plotId);
+      return;
+    }
     // Rice planted into a paddy the pump has just flooded starts out watered (v1.7).
     const planted = result.plot;
     const intoWater = plan.action === 'plant' && planted.state.kind === 'planted' && slotFor(plotId)?.type === 'paddy' && !paddiesFlooded(now) && ploughedPaddyFlooded(now, this.pumpedAt);
-    const placed = intoWater && planted.state.kind === 'planted' ? { id: planted.id, state: { ...planted.state, wateredAt: now } } : planted;
+    const wet = intoWater && planted.state.kind === 'planted' ? { id: planted.id, state: { ...planted.state, wateredAt: now } } : planted;
+    // Seeds dropped in their holes give the crop a head start (v1.12).
+    const headStart = sown ? sowHeadStart(sown.hits) : 0;
+    const sownCrop = wet.state.kind === 'planted' ? getCrop(wet.state.cropId) : undefined;
+    const placed = headStart > 0 && sownCrop && wet.state.kind === 'planted' ? { id: wet.id, state: { ...wet.state, plantedAt: wet.state.plantedAt - Math.round(headStart * sownCrop.growthDurationSec * 1000) } } : wet;
     s.plots = s.plots.map((p, i) => (i === index ? placed : p));
     s.backpack = result.backpack;
     if (plan.action === 'water') {
@@ -813,10 +855,10 @@ export class Game implements GameCommands {
     s.stats[STAT_KEY[plan.action]] += 1;
     this.player.setTool(TOOL_VISUAL[plan.tool ?? 'auto']);
     this.player.playAction(ACTION_ANIMATION[plan.action]);
-    // In a paddy, planting is the rice step of the tutorial; ploughing it does not count as
-    // tilling the field (that step teaches the field).
+    // The tutorial teaches the field (v1.12: rice is the player's to find): ploughing or
+    // planting a paddy doesn't count as hoeing or planting the field.
     const paddy = slotFor(plotId)?.type === 'paddy';
-    const event = paddy ? (plan.action === 'plant' ? 'paddy' : plan.action === 'till' ? undefined : TUTORIAL_EVENT[plan.action]) : TUTORIAL_EVENT[plan.action];
+    const event = paddy && (plan.action === 'plant' || plan.action === 'till') ? null : TUTORIAL_EVENT[plan.action];
     if (event) this.tutorialEvent(event);
     const cropId = plot.state.kind === 'planted' ? plot.state.cropId : result.plot.state.kind === 'planted' ? result.plot.state.cropId : '';
     const gameEvent: GameEvent =
@@ -824,6 +866,12 @@ export class Game implements GameCommands {
     this.progress([gameEvent]);
 
     if (plan.action === 'harvest') this.audio?.playEffect('harvest');
+    if (sown) {
+      this.toast(
+        sown.hits >= SOW.seeds ? t('All three seeds in their holes! It gets a head start.') : sown.hits === SOW.seeds - 1 ? t('Two seeds in their holes: a small head start.') : t('Sown. Drop each seed over its hole for a head start.'),
+        sown.hits >= SOW.seeds - 1 ? 'success' : 'info',
+      );
+    }
     if (result.harvest) {
       const h = result.harvest;
       const name = t(getItem(h.produceItemId)?.name ?? h.produceItemId).toLowerCase();
@@ -833,6 +881,150 @@ export class Game implements GameCommands {
     }
     this.plots.sync(s.plots, now);
     this.markDirty(true);
+  }
+
+  // ---------------------------------------------------------------- sowing (v1.12)
+
+  /** The seeds are to be sown one at a time: the action button drops the next one. */
+  private beginSowing(plotId: string): void {
+    this.sowing = { plotId, startedAt: performance.now(), results: [] };
+    this.player.setTool(TOOL_VISUAL.seeds);
+    this.publishHud(this.clock.now());
+  }
+
+  private sowSeed(at?: number): void {
+    const sow = this.sowing;
+    if (!sow) return;
+    const seed = sow.results.length;
+    const hit = sowHit(seed, (at ?? performance.now()) - sow.startedAt);
+    sow.results = [...sow.results, hit];
+    this.player.playAction(ACTION_ANIMATION.plant);
+    if (sow.results.length < SOW.seeds) {
+      this.publishHud(this.clock.now());
+      return;
+    }
+    this.sowing = null;
+    this.interactPlot(sow.plotId, { hits: sow.results.filter(Boolean).length });
+  }
+
+  /** Walking off, or the plot no longer waiting for seeds, ends the sowing (nothing is used). */
+  private updateSowing(manual: boolean): void {
+    const sow = this.sowing;
+    if (!sow || !this.state) return;
+    const plot = this.state.plots.find((p) => p.id === sow.plotId);
+    const away = manual || this.interaction.goal !== null || this.panel !== null || this.placing !== null;
+    if (plot?.state.kind === 'tilled' && !away) return;
+    this.sowing = null;
+    if (manual) this.toast(t('You stopped sowing. Nothing was used.'), 'info');
+    this.publishHud(this.clock.now());
+  }
+
+  // ---------------------------------------------------------------- the stall's buyers (v1.12)
+
+  /** While the stall is open, buyers come one at a time; a buyer kept waiting too long leaves. */
+  private updateMarket(now: number): void {
+    if (this.panel !== 'market' || !this.state) {
+      this.buyer = null;
+      this.farewell = null;
+      return;
+    }
+    if (this.farewell && now > this.farewell.until) this.farewell = null;
+    if (this.buyer && patienceLeftMs(this.buyer, now) <= 0) {
+      this.buyerLeaves(t('{buyer} got tired of waiting and left.', { buyer: this.buyer.name }), now);
+      return;
+    }
+    if (!this.buyer && now >= this.nextBuyerAt) this.nextBuyer(now);
+  }
+
+  private nextBuyer(now: number): void {
+    const s = this.state;
+    if (!s) return;
+    const stock = sellableItems(s, now).map((v) => ({ itemId: v.itemId, have: v.inBackpack + v.inWarehouse, price: v.price, hot: v.hot }));
+    this.buyerSeq += 1;
+    const rng = createRng((Math.floor(now) ^ Math.imul(this.buyerSeq, 2654435761)) >>> 0);
+    // In the tutorial the first buyer wants the corn just harvested.
+    const prefer = currentTutorialStep(s.tutorial)?.event === 'sold' ? 'corn' : undefined;
+    this.buyer = newBuyer(rng, this.buyerSeq, stock, now, prefer);
+    // Nothing a buyer would want: look again in a moment.
+    if (!this.buyer) this.nextBuyerAt = now + 2000;
+  }
+
+  private buyerLeaves(farewell: string, now: number): void {
+    this.buyer = null;
+    this.farewell = { text: farewell, until: now + 2600 };
+    this.nextBuyerAt = now + BUYER.gapMs;
+    this.publishHud(now);
+  }
+
+  buyerPick(itemId: string): void {
+    if (!this.buyer) return;
+    this.buyer = pickItem(this.buyer, itemId);
+    this.publishHud(this.clock.now());
+  }
+
+  buyerUnpick(): void {
+    if (!this.buyer) return;
+    this.buyer = unpickItem(this.buyer);
+    this.publishHud(this.clock.now());
+  }
+
+  buyerAskMore(): void {
+    if (!this.buyer) return;
+    const r = askMore(this.buyer);
+    if (r.outcome === 'left') this.buyerLeaves(t('“Too dear for me.” {buyer} walked off.', { buyer: this.buyer.name }), this.clock.now());
+    else {
+      this.buyer = r.buyer;
+      this.publishHud(this.clock.now());
+    }
+  }
+
+  buyerHandOver(): void {
+    const b = this.buyer;
+    if (!b || !this.state || !canHandOver(b)) return;
+    this.syncTime();
+    const now = this.clock.now();
+    const sale = saleOf(b, now);
+    const before = this.state.coins;
+    const r = sellToBuyer(this.state, b.itemId, b.quantity, sale.unit, sale.tip, b.name);
+    if (!r.ok) {
+      this.toast(r.message, 'warning');
+      this.buyerLeaves(t('{buyer} left without buying.', { buyer: b.name }), now);
+      return;
+    }
+    this.buyer = null;
+    this.farewell = { text: sale.tip > 0 ? t('“So quick! Here’s a little extra.”') : t('“Thank you!”'), until: now + 2600 };
+    this.nextBuyerAt = now + BUYER.gapMs;
+    this.commit(r, 'sold', [{ type: 'sell', itemId: b.itemId, quantity: b.quantity, coins: r.state.coins - before }]);
+  }
+
+  buyerSendAway(): void {
+    if (this.buyer) this.buyerLeaves(t('{buyer} will come back another time.', { buyer: this.buyer.name }), this.clock.now());
+  }
+
+  /** The buyer as the stall shows it. */
+  private buyerView(now: number): import('../app/uiStore').BuyerView | null {
+    const b = this.buyer;
+    if (!b) return null;
+    const item = itemView(b.itemId, b.quantity);
+    const lineText = t(BUYER_LINES[b.line], { n: b.quantity, item: item.name.toLowerCase(), price: b.offer });
+    const left = patienceLeftMs(b, now);
+    const used = BUYER.patienceMs - left;
+    return {
+      id: b.id,
+      name: b.name,
+      look: b.look,
+      mood: buyerMood(b),
+      line: lineText,
+      item,
+      quantity: b.quantity,
+      onScale: b.onScale,
+      offer: b.offer,
+      price: b.price,
+      total: b.offer * b.quantity,
+      patienceMs: BUYER.patienceMs,
+      leftMs: left,
+      tipLeftMs: Math.max(0, BUYER.tipWithinMs - used),
+    };
   }
 
   private interactProp(kind: 'seed-crate' | 'compost-bin'): void {
@@ -1217,7 +1409,6 @@ export class Game implements GameCommands {
     this.player.playAction('fill');
     this.world.wellBucket.draw();
     this.audio?.playEffect('fill');
-    this.tutorialEvent('well');
     this.toast(result.message, 'success');
     this.markDirty(true);
   }
@@ -1238,8 +1429,12 @@ export class Game implements GameCommands {
    * button (or prompt) once the farmer stands at it, since that is what to press next.
    */
   private tutorialTarget(step: TutorialStep, now: number): TutorialView['target'] {
-    const spot = step.target[this.input.device === 'touch' ? 'touch' : 'desktop'];
     this.tutorialPoint = null;
+    // v1.12: a step done with a tool points at that tool's button until it is in hand, so the
+    // tools are learnt (with Auto the step still counts when it gets done).
+    const s = this.state!;
+    if (step.tool && s.selectedTool !== step.tool) return { kind: 'hud', key: `tool-${step.tool}` };
+    const spot = step.target[this.input.device === 'touch' ? 'touch' : 'desktop'];
     if (!spot) return null;
     const world = (x: number, y: number, z: number): TutorialView['target'] => {
       this.tutorialPoint = new THREE.Vector3(x, y, z);
@@ -1250,23 +1445,17 @@ export class Game implements GameCommands {
         // Followed live in tutorialAnchor: the HUD only refreshes a few times a second.
         this.tutorialPoint = 'farmer';
         return { kind: 'world' };
-      case 'plot':
-      case 'paddy': {
+      case 'plot': {
         const id = this.tutorialGuidePlot(now);
         const target = id ? this.interaction.get(id) : undefined;
         if (target) return world(target.x, this.world.heightAt(target.x, target.z) + 0.3, target.z);
         return this.interaction.get(this.interaction.focusedId)?.kind === 'plot' ? { kind: 'hud', key: 'action' } : null;
       }
-      case 'sawah':
-        return world(SAWAH_CENTRE.x, SAWAH.upper + 0.8, SAWAH_CENTRE.z);
-      case 'barn':
       case 'market': {
         if (this.interaction.focusedId === spot) return { kind: 'hud', key: 'action' };
         const site = FACILITY_SITES[spot];
-        return world(site.x, this.world.heightAt(site.x, site.z) + (spot === 'barn' ? 3.2 : 2.2), site.z);
+        return world(site.x, this.world.heightAt(site.x, site.z) + 2.2, site.z);
       }
-      case 'well':
-        return world(WELL.x, this.world.heightAt(WELL.x, WELL.z) + 1.4, WELL.z);
       default:
         return { kind: 'hud', key: spot };
     }
@@ -1494,19 +1683,9 @@ export class Game implements GameCommands {
   /** Points the tutorial arrow at whatever the current step is about. */
   private updateTutorialGuide(now: number): void {
     const step = currentTutorialStep(this.state!.tutorial);
-    const facility: Partial<Record<TutorialEvent, { id: FacilityId; y: number }>> = { stored: { id: 'barn', y: 6.2 }, sold: { id: 'market', y: 3.6 } };
-    const f = step ? facility[step.event] : undefined;
-    if (f) {
-      const site = FACILITY_SITES[f.id];
-      this.plots.setGuidePoint(this.interaction.focusedId === f.id ? null : { x: site.x, y: f.y, z: site.z });
-      return;
-    }
-    if (step?.event === 'well') {
-      this.plots.setGuidePoint({ x: WELL.x, y: 3.4, z: WELL.z });
-      return;
-    }
-    if (step?.event === 'sawah') {
-      this.plots.setGuidePoint({ x: SAWAH_CENTRE.x, y: SAWAH.upper + 2.4, z: SAWAH_CENTRE.z });
+    if (step?.event === 'sold') {
+      const site = FACILITY_SITES.market;
+      this.plots.setGuidePoint(this.interaction.focusedId === 'market' ? null : { x: site.x, y: 3.6, z: site.z });
       return;
     }
     this.plots.setGuide(this.tutorialGuidePlot(now));
@@ -1522,12 +1701,11 @@ export class Game implements GameCommands {
       planted: (p) => p.state.kind === 'tilled',
       watered: (p) => p.state.kind === 'planted' && p.state.wateredAt === null && !isReady(p, now),
       harvested: (p) => isReady(p, now),
-      paddy: (p) => p.state.kind === 'wild' || p.state.kind === 'tilled',
     };
     const match = want[step.event];
     if (!match) return null;
-    // The field steps point at field plots, the rice step at a paddy.
-    const type = step.event === 'paddy' ? 'paddy' : step.event === 'harvested' ? null : 'field';
+    // The field steps point at field plots; the harvest at anything ripe.
+    const type = step.event === 'harvested' ? null : 'field';
     let best: string | null = null;
     let bestD = Infinity;
     for (const p of s.plots) {
@@ -1679,7 +1857,7 @@ export class Game implements GameCommands {
   moveItem(itemId: string, quantity: number, from: 'backpack' | 'warehouse', to: 'backpack' | 'warehouse'): void {
     if (!this.state) return;
     this.syncTime();
-    this.commit(moveItems(this.state, itemId, quantity, from, to), to === 'warehouse' ? 'stored' : undefined, to === 'warehouse' ? [{ type: 'store', quantity }] : []);
+    this.commit(moveItems(this.state, itemId, quantity, from, to), undefined, to === 'warehouse' ? [{ type: 'store', quantity }] : []);
   }
 
   storeHarvest(): void {
@@ -1688,18 +1866,18 @@ export class Game implements GameCommands {
     const before = totalItems(this.state.warehouse.storage);
     const r = storeHarvest(this.state);
     const moved = r.ok ? totalItems(r.state.warehouse.storage) - before : 0;
-    this.commit(r, 'stored', moved > 0 ? [{ type: 'store', quantity: moved }] : []);
+    this.commit(r, undefined, moved > 0 ? [{ type: 'store', quantity: moved }] : []);
   }
 
   upgradeBarn(): void {
     if (this.state) this.commit(upgradeWarehouse(this.state));
   }
 
-  sell(itemId: string, quantity: number): void {
+  sellToMiddleman(itemId: string, quantity: number): void {
     if (!this.state) return;
     this.syncTime();
     const before = this.state.coins;
-    const r = sellItem(this.state, itemId, quantity, this.clock.now());
+    const r = sellToMiddleman(this.state, itemId, quantity, this.clock.now());
     this.commit(r, 'sold', r.ok ? [{ type: 'sell', itemId, quantity, coins: r.state.coins - before }] : []);
   }
 
@@ -1724,6 +1902,15 @@ export class Game implements GameCommands {
     this.commit(queueRecipe(this.state, buildingId, recipeId, this.clock.now()));
   }
 
+  makeByHand(buildingId: string, recipeId: string, quality: CraftQuality): void {
+    if (!this.state) return;
+    this.syncTime();
+    const r = makeByHand(this.state, buildingId, recipeId, quality);
+    const itemId = getRecipe(recipeId)?.output.itemId ?? '';
+    // What is made by hand counts as collected from the building, for quests and XP.
+    this.commit(r, undefined, r.ok && r.made ? [{ type: 'collect', itemId, quantity: r.made }] : []);
+  }
+
   // ---------------------------------------------------------------- quests, regions, workers
 
   toggleJournal(open?: boolean): void {
@@ -1732,7 +1919,6 @@ export class Game implements GameCommands {
     if (show) {
       this.syncTime();
       this.openPanel('journal');
-      this.tutorialEvent('journal');
     } else this.closePanel();
   }
 
@@ -1847,6 +2033,13 @@ export class Game implements GameCommands {
     }
     if (!enabled) return;
     (window as unknown as { __kebunDebug?: unknown }).__kebunDebug = {
+      /** Opens a panel (a facility, building, journal...) without walking there (v1.12). */
+      open: (id: string) => this.openPanel(id),
+      /** Sowing (v1.12): drops the next seed as if pressed `ms` after the sowing began. */
+      sowAt: (ms: number) => {
+        if (this.sowing) this.interact(this.sowing.startedAt + ms);
+        return this.sowing ? this.sowing.results : null;
+      },
       camera: () => {
         const dir = this.camera.camera.getWorldDirection(new THREE.Vector3());
         return { yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom, lookY: dir.y, y: this.camera.camera.position.y };
@@ -2627,7 +2820,6 @@ export class Game implements GameCommands {
 
   openBuildMenu(): void {
     if (this.placing) return;
-    this.tutorialEvent('build');
     this.openPanel('build');
   }
 
@@ -2843,6 +3035,8 @@ export class Game implements GameCommands {
       else prompt = { label: t('Fish here'), tool: null, enabled: true };
     }
 
+    if (this.sowing) prompt = { label: t('Sow seed {n} of {total}', { n: this.sowing.results.length + 1, total: SOW.seeds }), tool: 'seeds', enabled: true };
+
     const backpack = itemsView(s.backpack);
     const seedOptions = availableSeeds(s.backpack).map((c) => ({ cropId: c.id, name: t(c.displayName), quantity: countItem(s.backpack, c.seed.itemId), color: c.visual.produce }));
 
@@ -2852,8 +3046,9 @@ export class Game implements GameCommands {
           id: step.id,
           title: t(step.title),
           body: t(this.input.device === 'touch' ? step.touch : step.desktop),
-          step: s.tutorial.stepIndex + 1,
-          total: TUTORIAL_STEPS.length,
+          // v1.12: counted over the steps to do ("Step 2 of 7"); the welcome and the end aren't.
+          step: step.kind === 'action' ? TUTORIAL_STEPS.slice(0, s.tutorial.stepIndex + 1).filter((x) => x.kind === 'action').length : 0,
+          total: TUTORIAL_ACTION_STEPS,
           kind: step.kind,
           target: this.tutorialTarget(step, now),
           skip: this.tutorialSkip(step, now),
@@ -2880,6 +3075,7 @@ export class Game implements GameCommands {
       tracker: mainQuestView(s),
       nextStep: this.nextStepFor(s, now),
       fishing: this.fishingView(),
+      sowing: this.sowing ? { startedAt: this.sowing.startedAt, seed: this.sowing.results.length, seeds: SOW.seeds, results: this.sowing.results } : null,
       journalBadge: claimableCount(s),
       env: this.envView(now),
       placing: this.placing ? { name: t(getStructure(this.placing.kind)?.name ?? ''), valid: this.placing.valid, reason: this.placing.reason, moving: this.placing.moveId !== null, anchored: this.placing.anchor !== null } : null,
@@ -2887,7 +3083,7 @@ export class Game implements GameCommands {
       // Nothing else competes for attention while a facility panel is open.
       ...(this.panel ? { prompt: null, plotCard: null } : {}),
       tutorial,
-      toasts: this.toasts,
+      toasts: this.toasts[0] ? [{ ...this.toasts[0], more: this.toasts.length - 1 }] : [],
       autoWalking: this.interaction.goal !== null,
     });
   }
@@ -2912,7 +3108,9 @@ export class Game implements GameCommands {
       const kind = this.world.npcs.activityKind(panel);
       return npcView(s, id, now, { kind, label: kind ? this.world.npcs.activityOf(panel) : null, raining: this.lowlandRain });
     }
-    return buildPanelView(s, panel as FacilityId, now);
+    const view = buildPanelView(s, panel as FacilityId, now);
+    if (view.kind === 'market') return { ...view, buyer: this.buyerView(now), farewell: this.farewell?.text ?? null };
+    return view;
   }
 
   private plotCard(plot: Plot, now: number): PlotCardView {
@@ -2954,22 +3152,61 @@ export class Game implements GameCommands {
     };
   }
 
+  /**
+   * v1.12: messages are shown one at a time, in one place, rather than stacked down the screen.
+   * The rest wait their turn (at most four; the oldest tips give way first, warnings are kept),
+   * and while others wait, the one shown leaves sooner.
+   */
   private toast(message: string, tone: ToastMessage['tone']): void {
     // Messages are mostly translated where they are written; a fixed English one that reaches
     // here as it is (a rule's message, say) is looked up once more.
     const text = t(message);
-    const id = ++this.toastSeq;
-    this.toasts = [...this.toasts.filter((x) => x.text !== text), { id, text, tone }].slice(-3);
-    this.store.patch({ toasts: this.toasts });
-    this.toastTimers.set(id, setTimeout(() => this.dismissToast(id), tone === 'warning' ? 4200 : 3200));
+    if (this.toasts.some((x) => x.text === text)) {
+      // The same words again: no second copy. If they are the ones shown, they stay a while.
+      if (this.toasts[0]?.text === text) this.showToast();
+      return;
+    }
+    const queue = [...this.toasts, { id: ++this.toastSeq, text, tone }];
+    while (queue.length > TOAST_QUEUE) {
+      const drop = queue.findIndex((x, i) => i > 0 && x.tone !== 'warning');
+      queue.splice(drop > 0 ? drop : 1, 1);
+    }
+    this.toasts = queue;
+    if (queue.length === 1) this.showToast();
+    else this.hurryToast();
+    this.publishToasts();
+  }
+
+  /** Starts the clock on the message now shown. */
+  private showToast(): void {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = null;
+    const shown = this.toasts[0];
+    if (!shown) return;
+    this.toastShownAt = performance.now();
+    const ms = this.toasts.length > 1 ? TOAST_MS_WAITING : shown.tone === 'warning' ? 4200 : 3200;
+    this.toastTimer = setTimeout(() => this.dismissToast(shown.id), ms);
+  }
+
+  /** Others are waiting: the message shown stays its minimum, then makes way. */
+  private hurryToast(): void {
+    const shown = this.toasts[0];
+    if (!shown) return;
+    const left = TOAST_MS_WAITING - (performance.now() - this.toastShownAt);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.dismissToast(shown.id), Math.max(0, left));
+  }
+
+  private publishToasts(): void {
+    const shown = this.toasts[0];
+    this.store.patch({ toasts: shown ? [{ ...shown, more: this.toasts.length - 1 }] : [] });
   }
 
   dismissToast(id: number): void {
-    const timer = this.toastTimers.get(id);
-    if (timer) clearTimeout(timer);
-    this.toastTimers.delete(id);
-    this.toasts = this.toasts.filter((t) => t.id !== id);
-    this.store.patch({ toasts: this.toasts });
+    const wasShown = this.toasts[0]?.id === id;
+    this.toasts = this.toasts.filter((x) => x.id !== id);
+    if (wasShown) this.showToast();
+    this.publishToasts();
   }
 
   // ---------------------------------------------------------------- saving
@@ -3135,7 +3372,6 @@ export class Game implements GameCommands {
     this.mode = 'paused';
     this.input.enabled = false;
     this.input.reset();
-    this.tutorialEvent('pause');
     this.store.patch({ screen: 'paused' });
     void this.saveNow();
   }
@@ -3178,7 +3414,6 @@ export class Game implements GameCommands {
   /** The player picks a tool (toolbar or number keys). */
   setTool(tool: ToolId): void {
     if (!this.state) return;
-    this.tutorialEvent('tools');
     this.equip(tool);
   }
 
@@ -3196,6 +3431,8 @@ export class Game implements GameCommands {
     this.state.selectedSeedCropId = cropId;
     this.state.selectedTool = 'seeds';
     this.player.setTool('seeds');
+    // v1.12: choosing seeds from the list is a step of the tutorial.
+    this.tutorialEvent('seedChosen');
     this.markDirty();
     this.publishHud(this.clock.now());
   }
@@ -3207,7 +3444,6 @@ export class Game implements GameCommands {
   toggleBackpack(open?: boolean): void {
     if (!this.state) return;
     this.backpackOpen = open ?? !this.backpackOpen;
-    if (this.backpackOpen) this.tutorialEvent('backpack');
     this.publishHud(this.clock.now());
   }
 

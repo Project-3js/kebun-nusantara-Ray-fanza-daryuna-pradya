@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
 /** The prompt: a text pill on a computer, the action button's label on a phone. */
 async function expectPrompt(page: Page, isMobile: boolean, label: string): Promise<void> {
   if (isMobile) await expect(page.locator('.action-button')).toHaveAttribute('aria-label', label);
-  else await expect(page.locator('.prompt')).toContainText(label);
+  else await expect(page.locator('.action-touch')).toContainText(label);
 }
 
 test('villagers go about their day: stall and warung in the morning, lunch on the bench, home at night', async ({ page, isMobile }) => {
@@ -118,7 +118,8 @@ test('the save holds no villager state: after a reload at lunchtime they are on 
     .poll(async () => (await debug(page, (d) => d.npcs())).filter((n) => n.seated && n.id.startsWith('npc:')).length)
     .toBe(3);
   // The save's schema (10 since v1.7 for what birds ate, 11 since v1.9 for the region
-  // workshops, 12 since v1.10 for fishing), with nothing added for villagers.
+  // workshops, 12 since v1.10 for fishing, 13 since v1.12 for the core tutorial), with nothing
+  // added for villagers.
   const schema = await page.evaluate(
     () =>
       new Promise<number>((resolve) => {
@@ -133,7 +134,7 @@ test('the save holds no villager state: after a reload at lunchtime they are on 
       }),
   );
   expect(schema).toBe(SCHEMA_VERSION);
-  expect(SCHEMA_VERSION).toBe(12);
+  expect(SCHEMA_VERSION).toBe(13);
   expect(await readSavedJson(page, 'villagers')).toBeUndefined();
   expect(await readSavedJson(page, 'npcs')).toBeUndefined();
   expect(errors).toEqual([]);

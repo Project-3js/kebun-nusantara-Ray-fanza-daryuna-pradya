@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { continueFromPreparedSave, readSavedJson, watchErrors } from './helpers';
+import { continueFromPreparedSave, readSavedJson, watchErrors, fromMenu } from './helpers';
 
 // Reported on a phone in dark mode, so check exactly that, on both projects.
 test.use({ colorScheme: 'dark' });
@@ -25,7 +25,7 @@ const QUESTS = {
 };
 
 async function openDaily(page: Page) {
-  await page.getByRole('button', { name: /^Journal/ }).click();
+  await fromMenu(page, 'Journal');
   const dialog = page.getByRole('dialog', { name: 'Journal' });
   await dialog.getByRole('tab', { name: 'Daily' }).click();
   return dialog;

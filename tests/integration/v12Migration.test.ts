@@ -1,7 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { beforeV14 } from './v14Changes';
+import { beforeV14, type SavedTutorial } from './v14Changes';
 import { CAN_CAPACITY } from '../../src/farming/wateringCan';
 import { SaveManager } from '../../src/persistence/SaveManager';
 import { SCHEMA_VERSION, type SaveRecord } from '../../src/persistence/schema';
@@ -26,7 +26,7 @@ describe('v1.1 → v1.2 (schema 7: the watering can)', () => {
     expect([V11.schemaVersion, V11.appVersion]).toEqual([6, '1.1.0']);
     const { m, state } = await load(V11, 'v11');
     const old = V11.data as Record<string, unknown>;
-    const kept = beforeV14(state, (old.plots as unknown[]).length);
+    const kept = beforeV14(state, (old.plots as unknown[]).length, { tutorial: old.tutorial as SavedTutorial['tutorial'], schema: 6 });
     for (const key of Object.keys(old)) expect(kept[key], key).toEqual(old[key]);
     expect(Object.keys(state).sort()).toEqual([...Object.keys(old), 'wateringCan', 'fishing'].sort());
     expect(state.wateringCan).toEqual({ water: CAN_CAPACITY });
@@ -42,7 +42,7 @@ describe('v1.1 → v1.2 (schema 7: the watering can)', () => {
   it('loads a real v1.0 save through both steps (nature, then the can)', async () => {
     const { m, state } = await load(V10, 'v10');
     const old = V10.data as Record<string, unknown>;
-    const kept = beforeV14(state, (old.plots as unknown[]).length);
+    const kept = beforeV14(state, (old.plots as unknown[]).length, { tutorial: old.tutorial as SavedTutorial['tutorial'], schema: 5 });
     for (const key of Object.keys(old)) expect(kept[key], key).toEqual(old[key]);
     expect(state.nature).toEqual({ trees: {}, weeds: {} });
     expect(state.wateringCan).toEqual({ water: CAN_CAPACITY });

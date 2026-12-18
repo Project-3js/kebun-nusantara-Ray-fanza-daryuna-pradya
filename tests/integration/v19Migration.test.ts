@@ -26,7 +26,7 @@ describe('v1.8 → v1.9 (schema 11: the region workshops, room for the kali)', (
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
     const s = loaded.state;
     // The three workshops, not built; the mill and the kitchen as they were.
-    const { structures, storedStructures, ...rest } = beforeV19(s) as unknown as GameState;
+    const { structures, storedStructures, ...rest } = beforeV19(s, { tutorial: old.tutorial, schema: 10 }) as unknown as GameState;
     const { structures: oldStructures, storedStructures: oldStored, ...restBefore } = old;
     expect(rest).toEqual(restBefore);
     // The coop: moved a few metres, still in the highlands, hens and eggs and level kept.

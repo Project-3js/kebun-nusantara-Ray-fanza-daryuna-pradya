@@ -132,18 +132,18 @@ export function guideActivities(state: GameState, touch: boolean): GuideActivity
   const water = Math.round(WATER_SPEEDUP * 100);
   const compost = Math.round(COMPOST_SPEEDUP * 100);
   return [
-    { id: 'farm', title: t('Grow crops'), how: pick(t('Till a plot with the hoe, plant seeds, water them, then harvest. With the Auto tool (1), E always does the right step.'), t('Till a plot with the hoe, plant seeds, water them, then harvest. With the Auto tool, the action button always does the right step.')), done: s.harvested > 0 },
+    { id: 'farm', title: t('Grow crops'), how: pick(t('Till a plot with the hoe, sow the seeds (press E as each is over its hole), water, then harvest. With the Auto tool (1), E always does the right step.'), t('Till a plot with the hoe, sow the seeds (tap as each is over its hole), water, then harvest. With the Auto tool, the action button always does the right step.')), done: s.harvested > 0 },
     { id: 'care', title: t('Water and compost'), how: t('Watering makes a crop grow {water}% faster and compost {compost}% more, and both give more. Fill the can at the well; make compost at the compost bin.', { water, compost }), done: s.watered > 0 && s.fertilized > 0 },
-    { id: 'sell', title: t('Sell and buy'), how: t('Sell your harvest at the market stall. Seeds and saplings are sold there too.'), done: s.sold > 0 },
+    { id: 'sell', title: t('Sell and buy'), how: t('Serve the buyers at the market stall yourself, or sell in bulk to the tengkulak for less. Seeds and saplings are sold there too.'), done: s.sold > 0 },
     { id: 'store', title: t('Store your harvest'), how: t('The barn keeps what your backpack can’t carry.'), done: state.warehouse.storage.stacks.length > 0 },
     { id: 'wood', title: t('Chop trees'), how: pick(t('Pick the axe (6) and hold E by a tree. Wood is for building, and the tree grows back.'), t('Pick the axe and hold the action button by a tree. Wood is for building, and the tree grows back.')), done: Object.keys(state.nature.trees).length > 0 },
     { id: 'weeds', title: t('Clear weeds'), how: pick(t('Pick the sickle (7) and press E by a weed patch. Weeds give fiber.'), t('Pick the sickle and tap the action button by a weed patch. Weeds give fiber.')), done: Object.keys(state.nature.weeds).length > 0 },
     { id: 'rice', title: t('Grow rice'), how: t('Plant rice in the sawah. In the dry season, start the water pump first. When birds come for the rice, pull the tali kaleng.'), done: null },
     { id: 'orders', title: t('Fill orders'), how: t('The order board lists what villagers want. Deliver it for coins and XP.'), done: s.ordersDelivered > 0 },
     { id: 'fish', title: t('Go fishing'), how: pick(t('Stand on a landing by the embung or the kali and press E to cast. When the float bobs, press E to strike, then hold E to reel in and let go while the fish thrashes.'), t('Stand on a landing by the embung or the kali and tap the action button to cast. When the float bobs, tap to strike, then hold the button to reel in and let go while the fish thrashes.')), done: Object.keys(state.fishing.caught).length > 0 },
-    { id: 'goods', title: t('Make goods'), how: t('The mill and the sambal kitchen turn your harvest into goods worth more. Each new region has a workshop of its own to build.'), done: s.produced > 0 },
+    { id: 'goods', title: t('Make goods'), how: t('Make goods by hand at the mill and the sambal kitchen: pound, turn, grind or roast. They sell for more. Each new region has a workshop of its own.'), done: s.produced > 0 },
     { id: 'villagers', title: t('Talk to villagers'), how: t('Villagers go about their day around the village. Talk to them for news and jobs.'), done: state.quests.side.length > 0 || state.quests.sideDone.length > 0 },
-    { id: 'build', title: t('Build'), how: t('The hammer at the top builds coops, pens, torches and paths.'), done: state.structures.length > 0 },
+    { id: 'build', title: t('Build'), how: t('Build, in the Menu (☰), makes coops, pens, torches and paths.'), done: state.structures.length > 0 },
     { id: 'sleep', title: t('Sleep'), how: t('From {time}, sleep in your bed upstairs in the farmhouse to skip to morning.', { time: BEDTIME }), done: null },
     { id: 'explore', title: t('Explore'), how: t('Look around the village for hidden spots, and wild food to forage.'), done: s.discovered > 0 || s.foraged > 0 },
     { id: 'quests', title: t('Quests'), how: t('The Journal shows your main quest. Finish it for a reward and the next step.'), done: s.questsClaimed > 0 },

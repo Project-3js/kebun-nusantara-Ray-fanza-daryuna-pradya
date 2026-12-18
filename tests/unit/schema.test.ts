@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createNewGameState } from '../../src/game/state';
 import { plotLayout } from '../../src/config/gameConfig';
 import { SCHEMA_VERSION, checksum, checksumOf, migrate, sanitizeSettings, validateGameState, MAX_HINTS_SEEN } from '../../src/persistence/schema';
-import { TUTORIAL_STEPS, V12_STEP_TO_V13, V13_STEP_TO_V14, currentTutorialStep } from '../../src/tutorial/tutorial';
+import { TUTORIAL_STEPS, V12_STEP_TO_V13, V13_STEP_TO_V14, V14_TUTORIAL_EVENTS, currentTutorialStep } from '../../src/tutorial/tutorial';
 import { countItem, createContainer } from '../../src/inventory/inventory';
 
 const T0 = 1_700_000_000_000;
@@ -112,8 +112,8 @@ describe('schema migration', () => {
     const { tutorial: _old, ...restBefore } = v12;
     expect(rest).toEqual(restBefore);
     expect(tutorial).toEqual({ status: 'active', stepIndex: V12_STEP_TO_V13[4], seen: ['moved', 'camera', 'tilled', 'planted'] });
-    expect(currentTutorialStep(tutorial)?.id).toBe('tools');
-    expect(validateGameState(out.data).ok).toBe(true);
+    // In v1.3's list that is the explanation of the tools (v1.4's list, the same step).
+    expect(V14_TUTORIAL_EVENTS[V13_STEP_TO_V14[tutorial.stepIndex]!]).toBe('tools');
     // A finished or skipped v1.2 tutorial stays finished or skipped.
     // A finished or skipped v1.2 tutorial stays finished or skipped (16: the v1.3 tutorial's end).
     const done = migrate({ ...base, tutorial: { status: 'completed', stepIndex: 10, seen: [] } }, 7, undefined, 8);
@@ -137,7 +137,7 @@ describe('schema migration', () => {
       backpack: createContainer(12, [{ itemId: 'corn', quantity: 4 }]),
       tutorial: { status: 'active', stepIndex: 9, seen: ['intro', 'moved'] },
     };
-    const out = migrate(structuredClone(v13), 8);
+    const out = migrate(structuredClone(v13), 8, undefined, 9);
     expect(out.ok).toBe(true);
     if (!out.ok) return;
     const after = out.data as typeof base;
@@ -145,13 +145,17 @@ describe('schema migration', () => {
     expect(after.plots.slice(v13.plots.length)).toEqual(paddies.map((id) => ({ id, state: { kind: 'wild' } })));
     // The rice steps come first, then the harvest as before.
     expect(after.tutorial).toEqual({ status: 'active', stepIndex: 9, seen: ['intro', 'moved'] });
-    expect(currentTutorialStep(after.tutorial)?.id).toBe('sawah');
-    expect(V13_STEP_TO_V14.map((i) => TUTORIAL_STEPS[i]?.id ?? 'done')).toEqual(['intro', 'move', 'camera', 'till', 'plant', 'tools', 'water', 'well', 'status', 'sawah', 'backpack', 'store', 'sell', 'journal', 'build', 'pause', 'done']);
+    expect(V14_TUTORIAL_EVENTS[after.tutorial.stepIndex]).toBe('sawah');
+    expect(V13_STEP_TO_V14.map((i) => V14_TUTORIAL_EVENTS[i] ?? 'done')).toEqual(['intro', 'moved', 'camera', 'tilled', 'planted', 'tools', 'watered', 'well', 'status', 'sawah', 'backpack', 'stored', 'sold', 'journal', 'build', 'pause', 'done']);
     expect(after.backpack.stacks).toEqual([{ itemId: 'corn', quantity: 4 }, { itemId: 'seed-rice', quantity: 4 }]);
     const { plots: _p, tutorial: _t, backpack: _b, ...rest } = after;
     const { plots: _p0, tutorial: _t0, backpack: _b0, ...restBefore } = v13;
     expect(rest).toEqual(restBefore);
-    expect(validateGameState(after).ok).toBe(true);
+    // On to today: v1.12's tutorial carries on at the harvest (it had walked, hoed, planted and
+    // watered), and the farm is sound.
+    const now = migrate(structuredClone(v13), 8);
+    expect(now.ok && currentTutorialStep((now.data as typeof base).tutorial)?.id).toBe('harvest');
+    expect(now.ok && validateGameState(now.data).ok).toBe(true);
     // A full backpack: the seedlings go to the barn; both full: no gift, nothing else lost.
     const full = createContainer(12, Array.from({ length: 12 }, (_, i) => ({ itemId: i % 2 ? 'corn' : 'chili', quantity: 50 })));
     const toBarn = migrate(structuredClone({ ...v13, backpack: full }), 8);

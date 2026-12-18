@@ -13,7 +13,8 @@ import { ledgerOf } from '../economy/ledgerState';
 import { sellableItems, shopItems } from '../economy/market';
 import { hotItemOn, marketPrice } from '../economy/prices';
 import { orderProgress } from '../economy/orders';
-import { getBuildingState, jobDurationMs, levelOf, productionStatus, recipeAvailability } from '../economy/production';
+import { getBuildingState, handMadeAvailability, jobDurationMs, levelOf, productionStatus, recipeAvailability } from '../economy/production';
+import { buyerWants, middlemanPrice } from '../economy/buyers';
 import { backpackUpgradeCost, warehouseUpgradeCost } from '../economy/warehouse';
 import type { FacilityId } from '../world/layout';
 import type { GameState } from './state';
@@ -85,9 +86,15 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
           supply: v.supply,
           inBackpack: v.inBackpack,
           inWarehouse: v.inWarehouse,
+          middleman: middlemanPrice(v.price),
         })),
         shop: shopItems(state).map((v) => ({ item: itemView(v.itemId, 1), price: v.price, owned: have(state, v.itemId), season: seedSeason(v.itemId, now) })),
         hot: hotView(now),
+        buyer: null,
+        crates: sellableItems(state, now)
+          .filter((v) => buyerWants(v.itemId))
+          .map((v) => itemView(v.itemId, v.inBackpack + v.inWarehouse)),
+        farewell: null,
       };
     case 'order-board': {
       const due = state.orders.refillAt.length ? Math.min(...state.orders.refillAt) - now : null;
@@ -113,6 +120,7 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
       const status = productionStatus(b, now);
       const recipes: RecipeView[] = recipesFor(panel).map((r) => {
         const availability = recipeAvailability(state, panel, r);
+        const hand = handMadeAvailability(state, panel, r);
         return {
           id: r.id,
           output: itemView(r.output.itemId, r.output.quantity),
@@ -120,6 +128,9 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
           durationSec: r.durationSec,
           canMake: availability.ok,
           ...(availability.reason ? { reason: availability.reason } : {}),
+          craft: r.craft,
+          canHandMake: hand.ok,
+          ...(hand.reason ? { handReason: hand.reason } : {}),
         };
       });
       const queue: QueueView[] = b.queue.map((job, i) => {

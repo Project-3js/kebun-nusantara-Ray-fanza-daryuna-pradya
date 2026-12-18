@@ -5,7 +5,7 @@ import { plotLayout, slotFor } from '../src/config/gameConfig';
 import { SEASONS_SINCE, SEASON_MS } from '../src/config/seasons';
 import { rainedOn } from '../src/environment/environment';
 import { POND_COLLIDER, PUMP, ROPE_POST } from '../src/world/sawah';
-import { continueFromPreparedSave, enableDiagnostics, readSavedJson, watchErrors } from './helpers';
+import { continueFromPreparedSave, enableDiagnostics, readSavedJson, watchErrors, sowSeeds } from './helpers';
 
 /** v1.7: the sawah reworked (water that makes sense, birds, a new look) and a quicker tutorial. */
 
@@ -29,7 +29,7 @@ async function act(page: Page, isMobile: boolean): Promise<void> {
 
 async function expectAction(page: Page, isMobile: boolean, label: string): Promise<void> {
   if (isMobile) await expect(page.locator('.action-button')).toHaveAttribute('aria-label', label);
-  else await expect(page.locator('.prompt')).toContainText(label);
+  else await expect(page.locator('.action-touch')).toContainText(label);
 }
 
 async function press(isMobile: boolean, button: ReturnType<Page['getByRole']>): Promise<void> {
@@ -44,6 +44,7 @@ test('the tutorial’s harvest step: skip the wait, the corn ripens at once, har
   await continueFromPreparedSave(page, { x: FIELD.x, z: FIELD.z, facing: 0, items: [{ itemId: 'seed-corn', quantity: 3 }], data: { plots } });
   await expectAction(page, isMobile, 'Plant corn');
   await act(page, isMobile);
+  await sowSeeds(page);
   await expect.poll(() => readSavedJson(page, `plots.${FIELD_INDEX}.state.kind`)).toBe('planted');
 
   // On the harvest step the corn still has most of its minute to go (v1.8: corn takes a
@@ -59,7 +60,7 @@ test('the tutorial’s harvest step: skip the wait, the corn ripens at once, har
   await expect(skip).toHaveCount(0);
   await expectAction(page, isMobile, 'Harvest corn');
   await act(page, isMobile);
-  await expect.poll(async () => (await debug(page, (d) => d.tutorial()))?.id).toBe('backpack');
+  await expect.poll(async () => (await debug(page, (d) => d.tutorial()))?.id).toBe('sell');
   await expect.poll(() => readSavedJson(page, `plots.${FIELD_INDEX}.state.kind`)).toBe('tilled');
   expect(errors).toEqual([]);
 });
@@ -72,9 +73,9 @@ test('the tutorial’s harvest step with nothing growing: skip the step', async 
   const card = page.getByLabel('Tutorial');
   await expect(card.locator('.coach__wait')).toContainText('Nothing quick is growing');
   await press(isMobile, card.getByRole('button', { name: 'Skip this step' }));
-  await expect.poll(async () => (await debug(page, (d) => d.tutorial()))?.id).toBe('backpack');
+  await expect.poll(async () => (await debug(page, (d) => d.tutorial()))?.id).toBe('sell');
   // Remembered: the save carries on from the next step.
-  await expect.poll(() => readSavedJson(page, 'tutorial.stepIndex')).toBe(12);
+  await expect.poll(() => readSavedJson(page, 'tutorial.stepIndex')).toBe(7);
   expect(errors).toEqual([]);
 });
 
@@ -115,7 +116,7 @@ test('dry season: the watering can is no use on a paddy; the rice waits for the 
   // (No compost in the backpack: with some, compost is offered first.)
   await sawahFarm(page, 'dry', { x: paddy.x, z: paddy.z, facing: 0, items: [{ itemId: 'seed-corn', quantity: 2 }] }, 60_000);
   await expectAction(page, isMobile, 'Needs water');
-  if (!isMobile) await expect(page.locator('.prompt')).toContainText('pump by the embung');
+  if (!isMobile) await expect(page.locator('.action-touch')).toContainText('pump by the embung');
   // Picking the can by hand changes nothing.
   if (isMobile) await page.getByRole('button', { name: /^Water:/ }).tap();
   else await page.keyboard.press('Digit4');
@@ -139,7 +140,7 @@ test('dry season: the pump by the embung floods the rice; then it has nothing to
   await expect.poll(() => readSavedJson(page, `plots.${PADDY0}.state.wateredAt`)).not.toBeNull();
   expect((await debug(page, (d) => d.pump())).left).toBeGreaterThan(5);
   await expectAction(page, isMobile, 'Water pump');
-  if (!isMobile) await expect(page.locator('.prompt')).toContainText('No rice in the paddies needs water now.');
+  if (!isMobile) await expect(page.locator('.action-touch')).toContainText('No rice in the paddies needs water now.');
   expect(errors).toEqual([]);
 });
 
@@ -147,7 +148,7 @@ test('rainy season: the rains keep the paddies flooded; the pump is for the dry 
   const errors = watchErrors(page);
   await sawahFarm(page, 'rainy', { x: PUMP.stand.x, z: PUMP.stand.z, facing: Math.atan2(PUMP.x - PUMP.stand.x, PUMP.z - PUMP.stand.z) }, 60_000);
   await expectAction(page, isMobile, 'Water pump');
-  if (!isMobile) await expect(page.locator('.prompt')).toContainText('The rains keep the paddies flooded now');
+  if (!isMobile) await expect(page.locator('.action-touch')).toContainText('The rains keep the paddies flooded now');
   // The embung is full.
   expect((await debug(page, (d) => d.pump())).water).toBeGreaterThan(-0.7);
   expect(errors).toEqual([]);

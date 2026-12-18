@@ -2,9 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { plotLayout, slotFor } from '../src/config/gameConfig';
 import { getItem } from '../src/config/items';
 import { SEASON_DAYS } from '../src/config/seasons';
+import { middlemanPrice } from '../src/economy/buyers';
 import { hotItemOn, marketPrice } from '../src/economy/prices';
 import { seasonAt } from '../src/environment/environment';
-import { STAND, advanceGameTime, continueFromPreparedSave, enableDiagnostics, readSavedJson, watchErrors } from './helpers';
+import { STAND, advanceGameTime, continueFromPreparedSave, enableDiagnostics, readSavedJson, sowSeeds, watchErrors } from './helpers';
 
 /** v1.4: rice in the paddies, the seasons, and the market's prices of the day. */
 
@@ -22,23 +23,19 @@ async function act(page: Page, isMobile: boolean): Promise<void> {
 
 async function expectAction(page: Page, isMobile: boolean, label: string): Promise<void> {
   if (isMobile) await expect(page.locator('.action-button')).toHaveAttribute('aria-label', label);
-  else await expect(page.locator('.prompt')).toContainText(label);
+  else await expect(page.locator('.action-touch')).toContainText(label);
 }
 
-test('the tutorial’s rice step: plough a paddy and plant rice seedlings', async ({ page, isMobile }) => {
+test('rice: plough a paddy and sow rice seedlings (v1.12: left for the player to find, not in the tutorial)', async ({ page, isMobile }) => {
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { x: PADDY.x, z: PADDY.z, facing: 0, items: [{ itemId: 'seed-rice', quantity: 4 }] });
-  await page.evaluate(() => (window as unknown as { __kebunDebug: { tutorial(id: string): unknown } }).__kebunDebug.tutorial('paddy'));
-  const card = page.getByLabel('Tutorial');
-  await expect(card).toContainText('Plant rice');
 
   await expectAction(page, isMobile, 'Plough the paddy');
   await act(page, isMobile);
   await expectAction(page, isMobile, 'Plant rice');
   await act(page, isMobile);
-  // Planting rice finishes the step; the harvest is next.
-  await expect(card).toContainText('Harvest');
+  await sowSeeds(page);
   await expect.poll(() => readSavedJson(page, `plots.${PADDY_INDEX}.state.cropId`), { timeout: 20_000 }).toBe('rice');
   expect(await readSavedJson(page, `plots.${PADDY_INDEX}.id`)).toBe('paddy-0');
 
@@ -73,7 +70,7 @@ test('the season with its day sits beside the weather, and turns with a message'
   expect(errors).toEqual([]);
 });
 
-test('the market pays today’s price, shows the usual one, and names the item of the day', async ({ page, isMobile }) => {
+test('the market shows today’s price and the usual one, names the item of the day, and the tengkulak pays less', async ({ page, isMobile }) => {
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.market, coins: 100, items: [{ itemId: 'chili', quantity: 5 }, { itemId: 'rice', quantity: 6 }] });
@@ -81,21 +78,26 @@ test('the market pays today’s price, shows the usual one, and names the item o
   const dialog = page.getByRole('dialog', { name: 'Market stall' });
   await expect(dialog).toBeVisible();
   // Opening the stall sold nothing (v1.6.1: on a phone, the tap's click landed on "Sell all").
-  await expect(dialog.locator('.row').filter({ hasText: 'Unhulled rice' })).toContainText('6 owned');
+  await expect(dialog.locator('.crate').filter({ hasText: 'Unhulled rice' })).toContainText('6');
   const now = await farmNow(page);
   const hot = hotItemOn(now)!;
-  await expect(dialog.locator('.market__today')).toContainText(`In demand today: ${getItem(hot)!.name}`);
+  await expect(dialog.locator('.market__today').first()).toContainText(`In demand today: ${getItem(hot)!.name}`);
 
+  // v1.12: everything at once goes to the tengkulak, at less than the day's price.
+  const tab = dialog.getByRole('tab', { name: 'Tengkulak' });
+  if (isMobile) await tab.tap();
+  else await tab.click();
   const row = dialog.locator('.row').filter({ hasText: 'Chili' });
   const price = marketPrice('chili', now);
   const usual = getItem('chili')!.sellPrice;
   await expect(row.locator('.today-price')).toHaveAttribute('aria-label', price === usual ? `${price} each` : `${price} each today, usually ${usual}`);
-  await expect(row.getByRole('button', { name: 'Sell all Chili' })).toContainText(String(5 * price));
+  const cheap = middlemanPrice(price);
+  await expect(row.getByRole('button', { name: 'Sell all Chili' })).toContainText(String(5 * cheap));
 
   const sell = row.getByRole('button', { name: 'Sell all Chili' });
   if (isMobile) await sell.tap();
   else await sell.click();
-  await expect(page.locator('.toast').filter({ hasText: `Sold 5 chili for ${5 * price} coins.` })).toBeVisible();
-  await expect(page.locator('.coin-pill')).toContainText(String(100 + 5 * price));
+  await expect(page.locator('.toast').filter({ hasText: `The tengkulak took 5 chili for ${5 * cheap} coins.` })).toBeVisible();
+  await expect(page.locator('.coin-pill')).toContainText(String(100 + 5 * cheap));
   expect(errors).toEqual([]);
 });

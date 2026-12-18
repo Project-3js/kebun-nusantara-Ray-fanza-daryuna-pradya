@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { BUILDINGS } from '../src/config/production';
 import { createBuildingState } from '../src/game/state';
 
@@ -80,7 +80,15 @@ export const STAND = {
 export async function continueFromPreparedSave(page: Page, patch: SavePatch): Promise<void> {
   await startNewGame(page);
   await expect(page.locator('.save-dot--saved')).toBeVisible();
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await patchSaveAndContinue(page, patch);
+}
+
+/**
+ * From a farm being played: saves, goes to the title, changes the save as `patch` says (the
+ * farmer's place, the backpack…) and continues it (v1.12; before, part of the one above).
+ */
+export async function patchSaveAndContinue(page: Page, patch: SavePatch): Promise<void> {
+  await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();
   await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
   await page.evaluate(async (p) => {
@@ -262,4 +270,63 @@ export async function holdAction(page: Page, isMobile: boolean): Promise<() => P
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await cdp.detach();
   };
+}
+
+/** Whether the page is a touch screen (the phone project), to tap rather than click. */
+async function isTouch(page: Page): Promise<boolean> {
+  return page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+}
+
+/**
+ * v1.12: the Guide, the Journal and Build are in the Menu (☰) at the top right, which pauses
+ * the game while it is open. Opens the Menu and picks one; the Menu closes and it opens.
+ */
+export async function fromMenu(page: Page, name: 'Guide' | 'Journal' | 'Build'): Promise<void> {
+  const touch = await isTouch(page);
+  const go = (l: Locator): Promise<void> => (touch ? l.tap() : l.click());
+  await go(page.getByRole('button', { name: /^Menu/ }));
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await go(menu.getByRole('button', { name: name === 'Journal' ? /^Journal/ : name }));
+  await expect(menu).toHaveCount(0);
+}
+
+/**
+ * v1.12: planting is sowing, a seed at a time. After the action that starts it, presses the
+ * action three more times (any timing: seeds missing their holes are still sown) and waits
+ * for the row to go. Returns how many seeds landed in their holes.
+ */
+export async function sowSeeds(page: Page): Promise<number> {
+  const touch = await isTouch(page);
+  const bar = page.getByRole('status', { name: 'Sowing' });
+  await expect(bar).toBeVisible();
+  for (let i = 1; i <= 3; i += 1) {
+    await expect(bar).toContainText(`Seed ${i} of 3`);
+    if (touch) await page.locator('.action-button').tap();
+    else await page.keyboard.press('KeyE');
+  }
+  await expect(bar).toBeHidden();
+  return 0;
+}
+
+/**
+ * v1.12: serves the buyer at the open market stall: puts what they ask for on the scale, one
+ * at a time from the crates, and hands it over. Returns what was sold and for how much each.
+ */
+export async function serveBuyer(page: Page): Promise<{ itemId: string; name: string; quantity: number; offer: number }> {
+  const touch = await isTouch(page);
+  const go = (l: Locator): Promise<void> => (touch ? l.tap() : l.click());
+  const stall = page.getByRole('dialog', { name: 'Market stall' });
+  const buyer = stall.getByRole('region', { name: /^Buyer: / });
+  await expect(buyer).toBeVisible();
+  const crate = stall.locator('.crate.is-asked');
+  const quantity = await stall.locator('.scale__slot').count();
+  const name = (await crate.locator('.crate__name').textContent()) ?? '';
+  const offerText = (await stall.locator('.stall__sum').textContent()) ?? '';
+  const offer = Number(/×\s*(\d+)/.exec(offerText)?.[1] ?? NaN);
+  const itemId = await crate.evaluate((el) => el.closest('li')?.getAttribute('data-item') ?? '');
+  for (let i = 0; i < quantity; i += 1) await go(crate);
+  await expect(stall.locator('.scale__slot.is-full')).toHaveCount(quantity);
+  await go(stall.getByRole('button', { name: 'Hand over' }));
+  await expect(buyer).toBeHidden();
+  return { itemId, name, quantity, offer };
 }

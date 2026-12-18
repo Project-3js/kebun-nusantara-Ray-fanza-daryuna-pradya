@@ -4,6 +4,8 @@ import { planTake, type LedgerOp, type StorageId } from '../inventory/ledger';
 import type { BuildingState, GameState, ProductionJob } from '../game/state';
 import { applyToState, buildingStorage, ledgerMessage, ledgerOf, type EconomyResult } from './ledgerState';
 import { t } from '../i18n/i18n';
+import { getItem } from '../config/items';
+import { GREAT_BONUS, type CraftQuality } from '../crafting/minigames';
 
 /**
  * Timestamp-based production. Jobs run one at a time per building. A finished job moves
@@ -124,6 +126,62 @@ export function queueRecipe(state: GameState, buildingId: string, recipeId: stri
   const job: ProductionJob = { id: `job-${advanced.jobSeq + 1}`, recipeId, startedAt: building.queue.length === 0 ? now : null, blockedAt: null, durationMs: recipeDurationMs(building, recipe) };
   const next = replaceBuilding({ ...paid.state, jobSeq: advanced.jobSeq + 1 }, { ...building, queue: [...building.queue, job] });
   return { ok: true, state: next, message: t('Added to the queue.') };
+}
+
+/** What a hand-made batch gives (v1.12): the recipe's output, and one more for a great job. */
+export function handMadeQuantity(recipe: RecipeDefinition, quality: CraftQuality): number {
+  return recipe.output.quantity + (quality === 'great' ? GREAT_BONUS : 0);
+}
+
+/**
+ * Can this recipe be made by hand now (v1.12)? It needs the building and the ingredients (the
+ * queue has nothing to do with it), and room for a great batch in the backpack or the barn.
+ */
+export function handMadeAvailability(state: GameState, buildingId: string, recipe: RecipeDefinition, from: readonly StorageId[] = ['backpack', 'warehouse']): { ok: boolean; reason?: string } {
+  const building = getBuildingState(state, buildingId);
+  if (!building?.owned) return { ok: false, reason: t('Build this first.') };
+  const ledger = ledgerOf(state);
+  for (const input of recipe.inputs) {
+    if (!planTake(ledger, input.itemId, input.quantity, from)) return { ok: false, reason: t('Not enough ingredients.') };
+  }
+  const made = makeByHand(state, buildingId, recipe.id, 'great', from);
+  return made.ok ? { ok: true } : { ok: false, reason: made.message };
+}
+
+/**
+ * Makes a recipe by hand (v1.12), once its task is done: the ingredients are taken (backpack
+ * first, then the barn) and what was made goes straight into the backpack, or the barn if the
+ * backpack has no room, in one transaction. No waiting, and a great job gives one more.
+ */
+export function makeByHand(state: GameState, buildingId: string, recipeId: string, quality: CraftQuality, from: readonly StorageId[] = ['backpack', 'warehouse']): EconomyResult & { made?: number } {
+  const recipe = getRecipe(recipeId);
+  if (!recipe || recipe.buildingId !== buildingId) return { ok: false, message: t('That recipe isn’t made here.') };
+  if (!getBuildingState(state, buildingId)?.owned) return { ok: false, message: t('Build this first.') };
+  const ledger = ledgerOf(state);
+  const takes: LedgerOp[] = [];
+  for (const input of recipe.inputs) {
+    const ops = planTake(ledger, input.itemId, input.quantity, from);
+    if (!ops) return { ok: false, message: t('Not enough ingredients.') };
+    takes.push(...ops);
+  }
+  const made = handMadeQuantity(recipe, quality);
+  const name = t(getItem(recipe.output.itemId)?.name ?? recipe.output.itemId).toLowerCase();
+  for (const destination of ['backpack', 'warehouse'] as const) {
+    const r = applyToState(state, [...takes, { storage: destination, itemId: recipe.output.itemId, delta: made }]);
+    if (!r.ok) {
+      if (r.result.error === 'no-space') continue;
+      return { ok: false, message: ledgerMessage(r.result.error, r.result.storage, r.result.itemId) };
+    }
+    const message =
+      quality === 'great'
+        ? t('Perfect! You made {n} {name}, one extra.', { n: made, name })
+        : quality === 'good'
+          ? t('Well done! You made {n} {name}.', { n: made, name })
+          : t('A bit rough, but you made {n} {name}.', { n: made, name });
+    const where = destination === 'warehouse' ? ` ${t('(sent to the barn)')}` : '';
+    return { ok: true, state: { ...r.state, stats: { ...r.state.stats, produced: r.state.stats.produced + 1 } }, message: `${message}${where}`, made };
+  }
+  return { ok: false, message: t('There’s no room in your backpack or the barn.') };
 }
 
 /**

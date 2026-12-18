@@ -3,7 +3,7 @@ import { isLanguage } from '../i18n/i18n';
 import { plotLayout } from '../config/gameConfig';
 import { TOOLS, type Plot, type PlotState, type ToolId } from '../farming/farming';
 import { applyDeltas, validateContainer, type Container } from '../inventory/inventory';
-import { TUTORIAL_STEPS, V12_STEP_TO_V13, V13_STEP_TO_V14, type TutorialEvent, type TutorialState } from '../tutorial/tutorial';
+import { migrateV14Tutorial, TUTORIAL_STEPS, V12_STEP_TO_V13, V13_STEP_TO_V14, type TutorialEvent, type TutorialState } from '../tutorial/tutorial';
 import { ORDERS, STARTING_COINS, WAREHOUSE_LEVELS } from '../config/economy';
 import { getItem } from '../config/items';
 import { BUILDINGS, getRecipe } from '../config/production';
@@ -28,7 +28,7 @@ import { fullCan, isValidCan } from '../farming/wateringCan';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 /** Rice seedlings every farm gets with the paddies (v1.4), to try them straight away. */
 export const PADDY_GIFT = { itemId: 'seed-rice', quantity: 4 } as const;
@@ -163,6 +163,17 @@ export const MIGRATIONS: MigrationTable = {
   10: (d) => migrateTo11(d),
   /** v11 → v12 (v1.10): fishing. Nothing caught yet, and every spot full of fish. */
   11: (d) => ({ ...d, fishing: { caught: {}, day: -1, bySpot: {} } }),
+  /**
+   * v12 → v13 (v1.12): the tutorial is only the core of farming now (nine steps instead of
+   * eighteen, one of them new: choosing the seeds). A farm in the middle of it carries on at the
+   * first core step it hasn't done (migrateV14Tutorial); finished or skipped stays so. Nothing
+   * else changes.
+   */
+  12: (d) => {
+    const tut = d.tutorial;
+    if (!isRecord(tut) || typeof tut.status !== 'string' || !Number.isInteger(tut.stepIndex) || !Array.isArray(tut.seen)) return d;
+    return { ...d, tutorial: migrateV14Tutorial({ status: tut.status, stepIndex: tut.stepIndex as number, seen: tut.seen.filter((e): e is string => typeof e === 'string') }) };
+  },
 };
 
 /** A container from saved data, if it is a sound one (the full check comes after migrating). */
