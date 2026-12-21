@@ -2,7 +2,34 @@
 
 Last updated: 2026-12-21.
 
-## Current: v1.13 — A village you can read, sowing that counts, a quieter screen, less waiting (branch `feature/v1.13`, on top of v1.12)
+## Current: v1.14 — A market with people, a market square by the west gapura, a seed kiosk, the Journal's badges (branch `feature/v1.14`, on top of v1.13)
+
+From the owner's QA after trying v1.13 (see CHANGELOG.md). The owner chose: buyers walk up to the stall and queue; the market by the west gapura; a seed kiosk of its own at the market; buyers at a pace that makes sense, not without end.
+
+### Implemented
+1. The Journal: a red badge with the count on each tab with a reward to claim; it opens on the first of them (TD-110).
+2. Buyers as people: walking in from outside the west gapura, waiting in line (three at most), served at the counter, walking off; open 06:00–18:00, 14 a day, 20–50 s apart, only while the farmer is there with something to sell (TD-109).
+3. Serving watched: the farmer behind the counter, the camera on the counter and the line, the stall's panel down the left (TD-109).
+4. The market square by the west gapura: the stall, the seed kiosk, the warung, a fruit stall, an arch, paving, pennants, shoppers; the workers' hut south of the field; schema 15 (TD-108).
+5. A seed kiosk apart from the stall (TD-110).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| A tab with a reward shows it, without opening it | Browser-tested; screenshots inspected (emulation) | `e2e/v114.spec.ts`, TESTING.md |
+| Buyers are people who come to the stall and wait | Unit- and browser-tested; screenshots inspected (emulation) | `tests/unit/marketDay.test.ts`, `e2e/v114.spec.ts`, TESTING.md |
+| Buyers don't keep coming: by day only, a few at a time, a limited number a day | Unit- and browser-tested | `tests/unit/marketDay.test.ts`, `e2e/v114.spec.ts` |
+| Buildings spaced out; the market apart from the houses and livelier | Unit-tested (places, routes, colliders); screenshots inspected (emulation) | `tests/unit/marketDay.test.ts`, `tests/unit/villagerDay.test.ts`, `tests/unit/walkIn.test.ts`, TESTING.md |
+| Seeds bought at a different shop from where the harvest is sold | Browser-tested | `e2e/economy.spec.ts`, `e2e/v114.spec.ts` |
+| Old saves load; anything built on the new square moved or put away | Integration-tested | `tests/integration/v114Migration.test.ts` |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (emulation in Chromium only).
+- Buyers walk fixed ways (checked against everything solid) and don't step round villagers; they wait if the farmer stands in their way.
+- The buyers in line are not saved: after loading a farm the line starts empty and the first buyer comes a few seconds after the farmer reaches the market.
+
+## v1.13 — A village you can read, sowing that counts, a quieter screen, less waiting (done; branch `feature/v1.13`, on top of v1.12)
 
 From the owner's QA after trying v1.12 (see CHANGELOG.md). The owner chose: the seed swings slower; a missed seed is lost and the hole tried again; the exploring quest leaves the main quests.
 
