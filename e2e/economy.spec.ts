@@ -8,6 +8,8 @@ test.skip(({ isMobile }) => isMobile, 'desktop economy flows');
 const coinPill = '.coin-pill';
 
 test('market: a buyer walks up to the stall, is served by hand; the rest to the tengkulak; seeds at the kiosk across the square', async ({ page }) => {
+  // The walk is on the game's clock, slower where the browser draws few frames (see v114.spec.ts).
+  test.setTimeout(180_000);
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: [{ itemId: 'corn', quantity: 12 }], hour: 10 });
@@ -22,11 +24,11 @@ test('market: a buyer walks up to the stall, is served by hand; the rest to the 
   await expect(dialog).toBeVisible();
 
   // v1.14: nobody is at the counter yet: a buyer sets off from the gapura and walks up (about
-  // ten seconds); the stall says who is coming meanwhile.
+  // ten seconds, longer on a slow machine); the stall says who is coming meanwhile.
   const buyer = dialog.getByRole('region', { name: /^Buyer: / });
   await expect(buyer).toHaveCount(0);
   await expect(dialog.locator('.buyer--away')).toContainText(/is on the way to your stall|A buyer is coming|The next one comes by/);
-  await expect(buyer).toBeVisible({ timeout: 30_000 });
+  await expect(buyer).toBeVisible({ timeout: 90_000 });
   // v1.12: they ask for corn, the only thing there is; the offer is a little under the day's
   // price, and the patience bar runs.
   await expect(buyer).toContainText(/I’d like \d+ corn, please\. \d+ each\?/);
@@ -40,10 +42,12 @@ test('market: a buyer walks up to the stall, is served by hand; the rest to the 
   await expect(page.locator('.toast').filter({ hasText: new RegExp(`bought ${sold.quantity} corn: \\d+ coins, with a \\d+-coin tip\\.`) })).toBeVisible();
   const earned = sold.quantity * sold.offer + Math.max(1, Math.round(sold.quantity * sold.offer * 0.1));
   await expect(page.locator(coinPill)).toContainText(String(60 + earned));
-  // v1.14: the next one doesn't step up at once: they come by every so often.
+  // v1.14: nobody is at the counter at once: the next buyer (if one has set off meanwhile, 20
+  // to 50 seconds after the first) still has to walk up.
   await expect(buyer).toHaveCount(0);
-  const line = await page.evaluate(() => (window as unknown as { __kebunDebug: { market(): { today: number; nextInMs: number } } }).__kebunDebug.market());
-  expect(line.today).toBe(1);
+  const line = await page.evaluate(() => (window as unknown as { __kebunDebug: { market(): { today: number; line: Array<{ slot: number; state: string }> } } }).__kebunDebug.market());
+  expect(line.today).toBeGreaterThanOrEqual(1);
+  expect(line.line.some((q) => q.slot === 0 && q.state === 'waiting')).toBe(false);
 
   // The tengkulak takes the rest at once, for less; the item of the day is named there.
   await dialog.getByRole('tab', { name: 'Tengkulak' }).click();

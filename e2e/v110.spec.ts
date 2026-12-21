@@ -129,6 +129,13 @@ test('the quest card shows the next step with Show it; the seed list opens from 
       { itemId: 'seed-chili', quantity: 3 },
     ],
   });
+  // The field's first-meeting tip (v1.8) comes three seconds in, and the quest card steps
+  // aside while it shows; on a slow machine that is before the checks below, so the tip is let
+  // come and sent away first.
+  const tip = page.getByRole('complementary', { name: 'Tip' });
+  await expect(tip).toContainText('Field:');
+  await press(isMobile, tip.getByRole('button', { name: 'Got it' }));
+  await expect(tip).toHaveCount(0);
   const card = page.getByLabel('Current quest');
   await expect(card).toContainText('A first harvest');
   await expect(card.locator('.tracker__next')).toContainText('Start farming');

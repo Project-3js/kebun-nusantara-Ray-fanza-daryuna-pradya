@@ -80,6 +80,10 @@ test('journal: each tab with a reward to claim shows a red badge, and it opens o
 });
 
 test('market: buyers walk in from the gapura one at a time, take their place in line and are served; the camera keeps them beside the panel', async ({ page, isMobile }) => {
+  // Buyers walk on the game's clock: where the browser draws only a few frames a second (as on
+  // GitHub's machines, without a graphics card), the game runs slower and the walk of about ten
+  // seconds can take half a minute or more.
+  test.setTimeout(180_000);
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.market, coins: 50, items: [{ itemId: 'corn', quantity: 20 }, { itemId: 'tomato', quantity: 10 }], hour: 9 });
@@ -99,7 +103,7 @@ test('market: buyers walk in from the gapura one at a time, take their place in 
   expect(first.nextInMs).toBeGreaterThan(12_000);
   expect(first.today).toBe(1);
   // At the counter after a short walk.
-  await expect(buyer).toBeVisible({ timeout: 30_000 });
+  await expect(buyer).toBeVisible({ timeout: 90_000 });
   await expect(buyer).toHaveAttribute('aria-label', `Buyer: ${first.line[0]!.name}`);
   const there = await debug(page, (d) => d.market());
   expect(there.line[0]).toMatchObject({ slot: 0, state: 'waiting' });
