@@ -13,7 +13,7 @@ export const TOOL_HELP: Record<ToolId, { text: string; n?: number }> = {
   hoe: { text: mark('Tills a grassy plot so it can be planted.') },
   seeds: { text: mark('Plants the seeds you choose in a tilled plot. Tap it again to choose other seeds.') },
   can: { text: mark('Waters a crop: it grows {n}% faster and gives more. Fill the can at the well.'), n: Math.round(WATER_SPEEDUP * 100) },
-  fertilizer: { text: mark('Gives a crop compost: it grows {n}% faster and gives more. Buy it at the market or make it at the compost bin.'), n: Math.round(COMPOST_SPEEDUP * 100) },
+  fertilizer: { text: mark('Gives a crop compost: it grows {n}% faster and gives more. Buy it at the seed kiosk or make it at the compost bin.'), n: Math.round(COMPOST_SPEEDUP * 100) },
   axe: { text: mark('Chops down a tree: hold the big button. Gives wood for building.') },
   sickle: { text: mark('Clears weeds. Gives fiber.') },
 };

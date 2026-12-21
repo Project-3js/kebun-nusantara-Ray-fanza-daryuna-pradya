@@ -42,7 +42,7 @@ test('touch layout: the tap that opens the market presses nothing in it, and a t
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.market, coins: 100, items: [{ itemId: 'chili', quantity: 5 }, { itemId: 'rice', quantity: 6 }] });
   const action = page.locator('.action-button');
-  await expect(action).toHaveAttribute('aria-label', 'Visit the market');
+  await expect(action).toHaveAttribute('aria-label', 'Serve buyers');
   // A finger's tap, held for a moment as a real one is: the press opens the stall at once, and
   // when the finger lifts the browser clicks whatever is under it by then (v1.6.1: the second
   // row's "Sell all", which sold the whole stack of rice).

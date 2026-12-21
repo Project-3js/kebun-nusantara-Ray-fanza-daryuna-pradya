@@ -5,7 +5,7 @@ import { formatDuration } from '../farming/growth';
 import { Dialog } from './Dialog';
 import { ItemIcon } from './ItemIcon';
 import { Coins, ItemName, Price, Section, Swatch } from './rowBits';
-import { MarketPanel } from './MarketStall';
+import { MarketPanel, SeedShopPanel } from './MarketStall';
 import { CraftGame } from './CraftGame';
 import { GatePanel, JournalPanel, NpcPanel, WorkersPanel } from './WorldPanels';
 import { BuildPanel, StructurePanel } from './BuildPanels';
@@ -247,7 +247,7 @@ function BuildingPanel({ view }: { view: Extract<PanelView, { kind: 'building' }
   );
 }
 
-const TITLES: Record<PanelView['kind'], string> = { barn: mark('Barn'), market: mark('Market stall'), orders: mark('Order board'), building: '', journal: mark('Journal'), gate: '', npc: '', workers: mark('Worker hut'), build: mark('Build'), structure: '', sleep: mark('Sleep until morning?'), guide: mark('Guide') };
+const TITLES: Record<PanelView['kind'], string> = { barn: mark('Barn'), market: mark('Market stall'), 'seed-shop': mark('Seed kiosk'), orders: mark('Order board'), building: '', journal: mark('Journal'), gate: '', npc: '', workers: mark('Worker hut'), build: mark('Build'), structure: '', sleep: mark('Sleep until morning?'), guide: mark('Guide') };
 
 export function FacilityPanel(): ReactElement | null {
   const { store, commands } = useGame();
@@ -257,9 +257,10 @@ export function FacilityPanel(): ReactElement | null {
   if (!view) return null;
   const title = view.kind === 'building' || view.kind === 'gate' || view.kind === 'npc' || view.kind === 'structure' ? view.name : t(TITLES[view.kind]);
   return (
-    <Dialog title={title} onClose={() => commands.closePanel()} wide headerExtra={<Coins amount={coins} />}>
+    <Dialog title={title} onClose={() => commands.closePanel()} wide sheet={view.kind === 'market'} headerExtra={<Coins amount={coins} />}>
       {view.kind === 'barn' && <BarnPanel view={view} />}
       {view.kind === 'market' && <MarketPanel view={view} />}
+      {view.kind === 'seed-shop' && <SeedShopPanel view={view} />}
       {view.kind === 'orders' && <OrdersPanel view={view} />}
       {view.kind === 'building' && <BuildingPanel view={view} />}
       {view.kind === 'journal' && <JournalPanel view={view} />}

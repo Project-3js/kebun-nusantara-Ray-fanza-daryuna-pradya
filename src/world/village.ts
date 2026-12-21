@@ -12,9 +12,10 @@ import { smoothstep } from '../core/math';
 
 /**
  * The village's ground: an oval round the farm, wider east–west than north–south, so the meadow
- * (its weed patches), the woodlot, the old shrine and the far kali stay out in the grass.
+ * (its weed patches), the woodlot, the old shrine and the far kali stay out in the grass. v1.14:
+ * further west, for the market square by the west gapura.
  */
-export const VILLAGE = { x: 1, z: 4, rx: 27, rz: 22 } as const;
+export const VILLAGE = { x: -3, z: 4, rx: 33, rz: 22 } as const;
 
 /** How far out the edge lies in a direction (radians, from the middle), as a share of the oval. */
 export function villageEdge(angle: number): number {
@@ -114,24 +115,26 @@ export const VILLAGE_ROADS: readonly VillageRoad[] = [
     ],
   },
   {
-    // Between the barn and the market, past the warung and the workers' hut, to the spice garden.
+    // Past the barn and the workers' hut, through the market square (v1.14) and out by the
+    // gapura to the spice garden.
     id: 'west-road',
     width: 2.4,
     points: [
       [-6.3, 6.3],
       [-13.0, 6.4],
-      [-21.0, 6.2],
-      [-27.5, 6.0],
-      [-36.0, 4.3],
+      [-20.5, 6.1],
+      [-34.2, 6.0],
+      [-38.0, 4.4],
       [-50.0, 4.4],
     ],
     fadeOut: 6,
   },
   {
-    // South of the field, along the fruit trees, to the paddies.
+    // South of the field, along the fruit trees, to the paddies; v1.14: from the worker hut.
     id: 'south-lane',
     width: 1.8,
     points: [
+      [-11.2, 11.6],
       [-6.5, 11.6],
       [2.0, 11.7],
       [10.2, 11.6],
@@ -199,7 +202,10 @@ export const STREET_LAMPS: readonly StreetLamp[] = [
   { id: 'meadow', x: -0.3, z: -14.0, facing: Math.PI / 2 },
   { id: 'order-board', x: -7.8, z: 1.4, facing: Math.PI / 2 },
   { id: 'west-road', x: -14.0, z: 4.6, facing: 0 },
-  { id: 'warung-road', x: -24.0, z: 7.7, facing: Math.PI },
+  // v1.14: the market square, on its north side (the stalls across the road keep the south side
+  // clear for the buyers' line, the warung's customers and the villagers walking by).
+  { id: 'market-north', x: -27.6, z: 3.4, facing: 0 },
+  { id: 'market-arch', x: -21.6, z: 3.3, facing: 0 },
   { id: 'orchard', x: 2.0, z: 10.0, facing: 0 },
   { id: 'sawah', x: 11.8, z: 5.6, facing: -Math.PI / 2 },
   { id: 'embung', x: 12.6, z: 18.6, facing: Math.PI * 0.8 },
@@ -221,7 +227,7 @@ export const GAPURA_PILLAR = 0.3;
 
 /** Where each main road leaves the village, a gapura over it. */
 export const GAPURAS: readonly Gapura[] = [
-  { id: 'west', x: -24.6, z: 6.07, rotY: Math.atan2(-27.5 - -21.0, 6.0 - 6.2) },
+  { id: 'west', x: -33.6, z: 6.0, rotY: Math.atan2(-34.2 - -20.5, 6.0 - 6.1) },
   { id: 'east', x: 28.0, z: 4.2, rotY: Math.PI / 2 },
   { id: 'north', x: 2.5, z: -17.4, rotY: Math.atan2(2.7 - 1.6, -18.5 - -13.0) },
 ];

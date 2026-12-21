@@ -9,7 +9,11 @@ import { mark } from '../i18n/i18n';
  * A buyer served quickly leaves a tip. Pure rules, with the randomness passed in.
  */
 
-export const BUYER_NAMES: readonly string[] = ['Bu Sari', 'Pak Budi', 'Mbak Ayu', 'Kang Ujang', 'Ci Lan', 'Mas Bayu', 'Nek Siti', 'Dik Rara', 'Bu Endang', 'Pak Harun'];
+/**
+ * v1.14: buyers are people who come from other villages, so none shares a villager's name (Bu
+ * Sari keeps the stall; Pak Budi is the miller).
+ */
+export const BUYER_NAMES: readonly string[] = ['Bu Wati', 'Pak Joko', 'Mbak Ayu', 'Kang Ujang', 'Ci Lan', 'Mas Bayu', 'Nek Siti', 'Dik Rara', 'Bu Endang', 'Pak Harun'];
 /** Faces to draw: headscarf, cap, bare hair... */
 export const BUYER_LOOKS = 6;
 

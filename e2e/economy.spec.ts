@@ -1,30 +1,35 @@
 import { expect, test } from '@playwright/test';
 import { marketPrice } from '../src/economy/prices';
 import { middlemanPrice } from '../src/economy/buyers';
-import { STAND, advanceSavedClock, continueFromPreparedSave, enableDiagnostics, readSaved, serveBuyer, watchErrors } from './helpers';
+import { STAND, advanceSavedClock, callBuyer, continueFromPreparedSave, enableDiagnostics, readSaved, serveBuyer, watchErrors } from './helpers';
 
 test.skip(({ isMobile }) => isMobile, 'desktop economy flows');
 
 const coinPill = '.coin-pill';
 
-test('market: serve a buyer yourself, sell the rest to the tengkulak, buy seeds, saved immediately', async ({ page }) => {
+test('market: a buyer walks up to the stall, is served by hand; the rest to the tengkulak; seeds at the kiosk across the square', async ({ page }) => {
   const errors = watchErrors(page);
   await enableDiagnostics(page);
-  await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: [{ itemId: 'corn', quantity: 12 }] });
+  await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: [{ itemId: 'corn', quantity: 12 }], hour: 10 });
   // Since v1.4 the price of corn moves from day to day around the usual 6 coins (the farm clock's date).
   const now = await page.evaluate(() => (window as unknown as { __kebunDebug: { now(): number } }).__kebunDebug.now());
   const price = marketPrice('corn', now);
-  await expect(page.locator('.action-touch')).toContainText('Visit the market');
-  // The building's card says what it is for.
-  await expect(page.getByRole('region', { name: 'Building details' })).toContainText('Sell harvest · buy seeds');
+  await expect(page.locator('.action-touch')).toContainText('Serve buyers');
+  // The building's card says what it is for (v1.14: selling only; seeds are at the kiosk).
+  await expect(page.getByRole('region', { name: 'Building details' })).toContainText('Sell your harvest to buyers');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Market stall' });
   await expect(dialog).toBeVisible();
 
-  // v1.12: a buyer comes up and asks for corn, the only thing there is; the offer is a little
-  // under the day's price, and the patience bar runs.
+  // v1.14: nobody is at the counter yet: a buyer sets off from the gapura and walks up (about
+  // ten seconds); the stall says who is coming meanwhile.
   const buyer = dialog.getByRole('region', { name: /^Buyer: / });
-  await expect(buyer).toContainText(/I’d like \d corn, please\. \d+ each\?/);
+  await expect(buyer).toHaveCount(0);
+  await expect(dialog.locator('.buyer--away')).toContainText(/is on the way to your stall|A buyer is coming|The next one comes by/);
+  await expect(buyer).toBeVisible({ timeout: 30_000 });
+  // v1.12: they ask for corn, the only thing there is; the offer is a little under the day's
+  // price, and the patience bar runs.
+  await expect(buyer).toContainText(/I’d like \d+ corn, please\. \d+ each\?/);
   await expect(buyer.getByRole('meter', { name: 'Patience' })).toBeVisible();
   // Handing over waits until the scale holds what was asked for; a wrong pick is told off.
   await expect(dialog.getByRole('button', { name: 'Hand over' })).toBeDisabled();
@@ -35,37 +40,62 @@ test('market: serve a buyer yourself, sell the rest to the tengkulak, buy seeds,
   await expect(page.locator('.toast').filter({ hasText: new RegExp(`bought ${sold.quantity} corn: \\d+ coins, with a \\d+-coin tip\\.`) })).toBeVisible();
   const earned = sold.quantity * sold.offer + Math.max(1, Math.round(sold.quantity * sold.offer * 0.1));
   await expect(page.locator(coinPill)).toContainText(String(60 + earned));
-  // The next buyer steps up (after a moment in which the last one's thanks is shown).
-  await expect(dialog.getByRole('region', { name: /^Buyer: / })).toBeVisible();
+  // v1.14: the next one doesn't step up at once: they come by every so often.
+  await expect(buyer).toHaveCount(0);
+  const line = await page.evaluate(() => (window as unknown as { __kebunDebug: { market(): { today: number; nextInMs: number } } }).__kebunDebug.market());
+  expect(line.today).toBe(1);
 
-  // The tengkulak takes the rest at once, for less.
+  // The tengkulak takes the rest at once, for less; the item of the day is named there.
   await dialog.getByRole('tab', { name: 'Tengkulak' }).click();
+  await expect(dialog.locator('.market__today--hot')).toContainText('In demand today:');
   const left = 12 - sold.quantity;
   const cheap = middlemanPrice(price);
   expect(cheap).toBeLessThan(price);
   await dialog.getByRole('button', { name: 'Sell all Corn' }).click();
   await expect(page.locator('.toast').filter({ hasText: `The tengkulak took ${left} corn for ${left * cheap} coins.` })).toBeVisible();
   await expect(page.locator(coinPill)).toContainText(String(60 + earned + left * cheap));
-  // With nothing left a buyer would want, the stall says so.
+  // With nothing left a buyer would want, the stall says so; it sells nothing else.
   await dialog.getByRole('tab', { name: 'Serve buyers' }).click();
   await expect(dialog).toContainText('Nothing a buyer would want yet.');
-  await dialog.getByRole('tab', { name: 'Buy', exact: true }).click();
-  // Seeds keep their price.
-  await dialog.getByRole('button', { name: 'Buy 1 Corn seeds' }).click();
+  await expect(dialog.getByRole('tab', { name: 'Buy', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  // v1.14: seeds at the kiosk across the square, keeping their price.
+  await page.evaluate(() => (window as unknown as { __kebunDebug: { open(id: string): void } }).__kebunDebug.open('seed-shop'));
+  const kiosk = page.getByRole('dialog', { name: 'Seed kiosk' });
+  await expect(kiosk).toBeVisible();
+  await kiosk.getByRole('button', { name: 'Buy 1 Corn seeds' }).click();
   await expect(page.locator(coinPill)).toContainText(String(60 + earned + left * cheap - 3));
   await expect.poll(() => readSaved(page, 'coins')).toBe(60 + earned + left * cheap - 3);
   await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
+  await expect(kiosk).toHaveCount(0);
+  await expect(page.locator(coinPill)).toContainText(String(60 + earned + left * cheap - 3));
+  expect(errors).toEqual([]);
+});
+
+test('seed kiosk: walk up to it on the square and buy seeds', async ({ page }) => {
+  const errors = watchErrors(page);
+  await continueFromPreparedSave(page, { ...STAND.seedShop, coins: 60 });
+  await expect(page.locator('.action-touch')).toContainText('Buy seeds');
+  await expect(page.getByRole('region', { name: 'Building details' })).toContainText('Seeds and compost');
+  await page.keyboard.press('KeyE');
+  const kiosk = page.getByRole('dialog', { name: 'Seed kiosk' });
+  await expect(kiosk).toBeVisible();
+  await expect(kiosk).toContainText('Sell your harvest at Bu Sari’s stall across the road.');
+  await kiosk.getByRole('button', { name: 'Buy 5 Corn seeds' }).click();
+  await expect.poll(() => readSaved(page, 'coins')).toBe(60 - 15);
   expect(errors).toEqual([]);
 });
 
 test('market: asking a buyer for more works while their face says so; asked too much twice, they leave', async ({ page }) => {
   const errors = watchErrors(page);
+  await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: [{ itemId: 'chili', quantity: 5 }] });
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Market stall' });
   const buyer = dialog.getByRole('region', { name: /^Buyer: / });
-  await expect(buyer).toBeVisible();
+  await callBuyer(page);
   const name = (await buyer.getAttribute('aria-label'))!.replace('Buyer: ', '');
   // Ask until the buyer looks unsure: each ask while pleased is agreed.
   for (let i = 0; i < 6 && (await buyer.getAttribute('class'))!.includes('buyer--happy'); i += 1) {

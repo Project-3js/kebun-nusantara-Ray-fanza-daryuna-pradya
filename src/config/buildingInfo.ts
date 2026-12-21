@@ -12,7 +12,9 @@ export interface BuildingInfo {
 export const BUILDING_INFO: Readonly<Record<FacilityId | 'farmhouse', BuildingInfo>> = {
   farmhouse: { name: 'Farmhouse', purpose: 'Home · sleep here at night' },
   barn: { name: 'Barn', purpose: 'Stores your harvest and goods' },
-  market: { name: 'Market Stall', purpose: 'Sell harvest · buy seeds' },
+  market: { name: 'Market Stall', purpose: 'Sell your harvest to buyers' },
+  // v1.14: buying moved to a kiosk of its own across the road.
+  'seed-shop': { name: 'Seed Kiosk', purpose: 'Seeds and compost' },
   'order-board': { name: 'Order Board', purpose: 'Village orders for coins' },
   'corn-mill': { name: 'Mill', purpose: 'Beras, corn flour, chili powder' },
   'sambal-kitchen': { name: 'Sambal Kitchen', purpose: 'Sambal, sauces and snacks' },

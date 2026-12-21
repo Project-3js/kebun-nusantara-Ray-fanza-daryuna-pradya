@@ -1,5 +1,5 @@
 import { DISCOVERIES } from '../config/exploration';
-import { FACILITY_SITES, WORKSHOP_IDS } from './layout';
+import { FACILITY_SITES, WORKSHOP_IDS, insideMarketSquare } from './layout';
 import { REGION_DAYS, regionWays } from '../npc/regionDay';
 import { kaliKeepOut } from './kali';
 import { naturalHeight } from './terrain';
@@ -33,6 +33,14 @@ for (const id of WORKSHOP_IDS) {
   const s = FACILITY_SITES[id];
   const half = Math.max(s.width, s.depth) / 2;
   CLEARINGS.push({ x: s.x, z: s.z, all: half + 1.6, big: half + 3.4 });
+}
+
+// v1.14: the worker hut, moved from beside the barn to south of the field: room round it, no
+// tree on its roof.
+{
+  const s = FACILITY_SITES['worker-hut'];
+  const half = Math.max(s.width, s.depth) / 2;
+  CLEARINGS.push({ x: s.x, z: s.z, all: half + 1.2, big: half + 3.0 });
 }
 
 // The region villagers' ways (v1.9): nothing tall to walk into.
@@ -76,6 +84,8 @@ for (const r of VILLAGE_ROADS) {
 
 /** Whether a scattered plant at (x, z) is left out; `big` for trees, bushes and rocks. */
 export function sceneryCleared(x: number, z: number, big: boolean): boolean {
+  // v1.14: the market square, and a little round it for anything tall.
+  if (insideMarketSquare(x, z, big ? 1.5 : 0)) return true;
   for (const c of CLEARINGS) {
     const d = Math.hypot(x - c.x, z - c.z);
     if (d < (big ? c.big : c.all)) return true;

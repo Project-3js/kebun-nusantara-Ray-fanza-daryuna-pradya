@@ -10,7 +10,7 @@ import { planTake, type LedgerOp } from '../inventory/ledger';
 import { getItem } from '../config/items';
 import type { GameState, PlacedStructure } from '../game/state';
 import { playerLevel } from '../progression/progression';
-import { COMPOST_BIN_POS, FACILITY_SITES, FENCE, HOUSE, POND, SAWAH, SEED_CRATE_POS, WELL } from '../world/layout';
+import { COMPOST_BIN_POS, FACILITY_SITES, FENCE, HOUSE, MARKET_SQUARE, POND, SAWAH, SEED_CRATE_POS, WELL } from '../world/layout';
 import { naturalHeight, terrainHeight } from '../world/terrain';
 import { kaliKeepOut } from '../world/kali';
 import { REGION_DAYS, regionWays } from '../npc/regionDay';
@@ -64,6 +64,8 @@ function fixedBlockers(): { rects: Rect[]; circles: Array<{ x: number; z: number
     // the way (saved buildings are checked again when a farm loads).
     { minX: SAWAH.minX, maxX: SAWAH.maxX, minZ: SAWAH.minZ, maxZ: SAWAH.maxZ },
     { minX: SAWAH_CENTRE.x - 0.5, maxX: SAWAH_CENTRE.x + 0.5, minZ: SAWAH.minZ - 2.1, maxZ: SAWAH.minZ },
+    // v1.14: the market square, stalls, square and all (schema 15 moves out what stood there).
+    { ...MARKET_SQUARE },
   ];
   for (const s of Object.values(FACILITY_SITES)) {
     const r = Math.max(s.width, s.depth) / 2 + 1.2;

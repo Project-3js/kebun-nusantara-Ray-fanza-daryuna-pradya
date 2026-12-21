@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { REGION_AREAS, distanceToSegment, type RegionArea } from '../config/worldMap';
 import { smoothstep } from '../core/math';
 import { createRng } from '../core/rng';
-import { FACILITY_SITES, FENCE, POND, distanceToPath, insideSawah, sawahGround } from './layout';
+import { FACILITY_SITES, FENCE, LEVEL_GROUND, POND, distanceToPath, insideSawah, sawahGround } from './layout';
 import { villageGround } from './village';
 import { pondTexture } from '../rendering/water';
 import { carveKali, nearKali } from './kali';
@@ -43,7 +43,8 @@ export function terrainHeight(x: number, z: number): number {
 export function naturalHeight(x: number, z: number): number {
   const base = rolling(x, z);
   const farmDist = Math.hypot(x + 3, z);
-  let h = base * smoothstep(16, 30, farmDist);
+  // v1.14: the market square is level like the farm, easing into the rolling ground round it.
+  let h = base * smoothstep(16, 30, farmDist) * (1 - marketLevel(x, z));
   let regionWeight = 0;
   let plateau = 0;
   for (const r of OUTER) {
@@ -65,6 +66,20 @@ export function naturalHeight(x: number, z: number): number {
   const sawah = sawahGround(x, z);
   if (sawah.weight > 0) h += (sawah.level - h) * sawah.weight;
   return h;
+}
+
+/**
+ * How much the ground is levelled (v1.14: the market square and the worker hut's yard): 1 on
+ * them, easing to 0 round them.
+ */
+function marketLevel(x: number, z: number): number {
+  let level = 0;
+  for (const r of LEVEL_GROUND) {
+    const dx = Math.max(r.minX - x, 0, x - r.maxX);
+    const dz = Math.max(r.minZ - z, 0, z - r.maxZ);
+    level = Math.max(level, 1 - smoothstep(0, 6, Math.hypot(dx, dz)));
+  }
+  return level;
 }
 
 /**

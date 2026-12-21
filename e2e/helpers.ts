@@ -60,14 +60,19 @@ export interface SavePatch {
 
 /** Stand points in front of each facility (see src/world/layout.ts). */
 export const STAND = {
-  market: { x: -8.1, z: 9.4, facing: -Math.PI / 2 },
+  // v1.14: the market is a square of its own by the west gapura: behind Bu Sari's counter,
+  // facing the buyers' side (north); the seed kiosk across the square, facing it (south).
+  market: { x: -24.6, z: 11.4, facing: Math.PI },
+  seedShop: { x: -24.6, z: 4.6, facing: Math.PI },
   barn: { x: -8.2, z: 3.2, facing: -Math.PI / 2 },
   board: { x: -6.15, z: -0.9, facing: -Math.PI / 2 },
   mill: { x: 4.6, z: -4.3, facing: Math.PI },
   highlandGate: { x: 0, z: -53.2, facing: Math.PI },
-  workerHut: { x: -15.2, z: 3.4, facing: -Math.PI / 2 },
-  // In front of her warung's bench (v1.6), across the table from where she cooks.
-  mbokIjah: { x: -15.0, z: 8.5, facing: -Math.PI / 2 },
+  // v1.14: south of the field by the fruit trees, its door to the north.
+  workerHut: { x: -9.5, z: 12.8, facing: 0 },
+  // In front of her warung's bench (v1.6), across the table from where she cooks (v1.14: on the
+  // market square).
+  mbokIjah: { x: -30.6, z: 8.4, facing: 0 },
   shrine: { x: -32.2, z: -20.4, facing: -2.4 },
   /** South of an open meadow at grid (24, -10): a 3×3 coop placed ahead lands exactly there. */
   meadow: { x: 25.5, z: -11.6, facing: 0 },
@@ -248,10 +253,14 @@ export async function moveToDryWeather(page: Page, dryMs = 12 * 60_000): Promise
   const now = await page.evaluate(() => Date.now());
   // The game clock may already run slightly ahead of this reading; allow a margin.
   const margin = 5_000;
-  if (!rainedOn('tropical-lowland', now, now + margin + dryMs)) return;
+  // A sowing's head start (v1.12) counts a crop as planted up to 12% of its growing time
+  // earlier, so the dry spell must reach back a minute too: landing one second into a dry slot
+  // after rain, a crop sown at once counted as watered by that rain (v1.14).
+  const back = 60_000;
+  if (!rainedOn('tropical-lowland', now - back, now + margin + dryMs)) return;
   let t = (Math.floor(now / WEATHER_SLOT_MS) + 1) * WEATHER_SLOT_MS;
-  while (rainedOn('tropical-lowland', t, t + margin + dryMs)) t += WEATHER_SLOT_MS;
-  await advanceGameTime(page, t + 1_000 - now);
+  while (rainedOn('tropical-lowland', t, t + back + margin + dryMs)) t += WEATHER_SLOT_MS;
+  await advanceGameTime(page, t + back - now);
 }
 
 /**
@@ -342,14 +351,26 @@ export async function sowSeeds(page: Page): Promise<number> {
 }
 
 /**
+ * v1.14: buyers walk to the stall from the gapura (ten seconds or more, every 20 to 50 seconds);
+ * this calls one straight to the counter, of `kind` if given (the stall must be open).
+ */
+export async function callBuyer(page: Page, kind?: 'regular' | 'hurried' | 'haggler' | 'bulk'): Promise<void> {
+  await page.evaluate((k) => (window as unknown as { __kebunDebug: { summonBuyer(kind?: string): void } }).__kebunDebug.summonBuyer(k), kind);
+  await expect(page.getByRole('dialog', { name: 'Market stall' }).getByRole('region', { name: /^Buyer: / })).toBeVisible();
+}
+
+/**
  * v1.12: serves the buyer at the open market stall: puts what they ask for on the scale, one
  * at a time from the crates, and hands it over. Returns what was sold and for how much each.
+ * v1.14: with nobody at the counter yet, one is called there (callBuyer).
  */
 export async function serveBuyer(page: Page): Promise<{ itemId: string; name: string; quantity: number; offer: number }> {
   const touch = await isTouch(page);
   const go = (l: Locator): Promise<void> => (touch ? l.tap() : l.click());
   const stall = page.getByRole('dialog', { name: 'Market stall' });
   const buyer = stall.getByRole('region', { name: /^Buyer: / });
+  await expect(stall).toBeVisible();
+  if (!(await buyer.isVisible())) await callBuyer(page);
   await expect(buyer).toBeVisible();
   const crate = stall.locator('.crate.is-asked');
   const quantity = await stall.locator('.scale__slot').count();

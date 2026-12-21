@@ -6,7 +6,8 @@ import { ItemName, Price, Swatch, TodayPrice } from './rowBits';
 import { useT } from './useT';
 
 type MarketView = Extract<PanelView, { kind: 'market' }>;
-type Tab = 'serve' | 'middleman' | 'buy';
+type SeedShopView = Extract<PanelView, { kind: 'seed-shop' }>;
+type Tab = 'serve' | 'middleman';
 
 const SKIN = ['#e7b48a', '#c98c5e', '#a8714a', '#f0c49b', '#8d5b3a', '#d9a173'];
 const CLOTH = ['#c0392b', '#2e86ab', '#7d5ba6', '#e1a522', '#3c8d5a', '#d35d8d'];
@@ -71,7 +72,7 @@ function Serve({ view }: { view: MarketView }): ReactElement {
         </section>
       ) : (
         <p className="buyer buyer--away" aria-live="polite">
-          {view.farewell ?? t('The next buyer is coming…')}
+          {view.farewell ?? view.status ?? t('The next buyer is coming…')}
         </p>
       )}
       {b && (
@@ -168,7 +169,7 @@ function Middleman({ view }: { view: MarketView }): ReactElement {
   );
 }
 
-function Shop({ view }: { view: MarketView }): ReactElement {
+function Shop({ view }: { view: SeedShopView }): ReactElement {
   const { commands, store } = useGame();
   const coins = useUi(store, (s) => s.coins);
   const t = useT();
@@ -213,8 +214,25 @@ function HotToday({ hot }: { hot: { item: ItemView; price: number } | null }): R
 }
 
 /**
+ * The seed kiosk (v1.14): seeds and compost, across the road from the stall where the harvest
+ * is sold (until v1.13 the stall's third tab).
+ */
+export function SeedShopPanel({ view }: { view: SeedShopView }): ReactElement {
+  const t = useT();
+  return (
+    <div className="market">
+      <p className="market__today">
+        <span className="market__tip">{t('Seeds and compost. Sell your harvest at Bu Sari’s stall across the road.')}</span>
+      </p>
+      <Shop view={view} />
+    </div>
+  );
+}
+
+/**
  * The market stall (v1.12): serve the buyers yourself (pick what they ask for onto the scale,
- * agree a price, hand it over), sell in bulk to the tengkulak for less, or buy seeds.
+ * agree a price, hand it over), or sell in bulk to the tengkulak for less. v1.14: buying is at
+ * the seed kiosk.
  */
 export function MarketPanel({ view }: { view: MarketView }): ReactElement {
   const [tab, setTab] = useState<Tab>('serve');
@@ -222,25 +240,25 @@ export function MarketPanel({ view }: { view: MarketView }): ReactElement {
   const tabs: Array<[Tab, string]> = [
     ['serve', t('Serve buyers')],
     ['middleman', t('Tengkulak')],
-    ['buy', t('Buy')],
   ];
   return (
     <div className="market">
-      <div className="segmented segmented--three" role="tablist" aria-label={t('Market')}>
+      <div className="segmented" role="tablist" aria-label={t('Market')}>
         {tabs.map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
             {label}
           </button>
         ))}
       </div>
-      {tab === 'serve' && (
+      {tab === 'serve' && <Serve view={view} />}
+      {/* v1.14: the item of the day beside the tengkulak's prices (the serving side is a
+          short panel now, beside the buyers walking up). */}
+      {tab === 'middleman' && (
         <>
           <HotToday hot={view.hot} />
-          <Serve view={view} />
+          <Middleman view={view} />
         </>
       )}
-      {tab === 'middleman' && <Middleman view={view} />}
-      {tab === 'buy' && <Shop view={view} />}
     </div>
   );
 }

@@ -107,8 +107,11 @@ export function insideFarmClearing(x: number, z: number, margin = 0): boolean {
   return inField || nearHouse || nearWell || nearFacility(x, z, margin) || distanceToPath(x, z) < 1.8 + margin;
 }
 
-/** Phase 2 facilities around the farm; v1.9 adds a workshop in each outer region. Models face +z before rotation. */
-export type FarmFacilityId = 'barn' | 'market' | 'order-board' | 'corn-mill' | 'sambal-kitchen' | 'worker-hut';
+/**
+ * Phase 2 facilities around the farm; v1.9 adds a workshop in each outer region; v1.14 the seed
+ * kiosk in the market. Models face +z before rotation.
+ */
+export type FarmFacilityId = 'barn' | 'market' | 'seed-shop' | 'order-board' | 'corn-mill' | 'sambal-kitchen' | 'worker-hut';
 export type WorkshopId = 'tea-house' | 'spice-shed' | 'fruit-kitchen';
 export type FacilityId = FarmFacilityId | WorkshopId;
 
@@ -125,11 +128,17 @@ export interface FacilitySite {
 
 export const FACILITY_SITES: Readonly<Record<FacilityId, FacilitySite>> = {
   barn: { id: 'barn', x: -10.6, z: 3.2, rotY: Math.PI / 2, width: 3.6, depth: 2.8 },
-  market: { id: 'market', x: -10.2, z: 9.4, rotY: Math.PI / 2, width: 3.4, depth: 2.2 },
+  // v1.14: the market moved west, by the gapura, to a square of its own (MARKET_SQUARE): Bu
+  // Sari's stall (selling) on the south side of the road, facing it, and the seed kiosk (buying)
+  // across the road from it.
+  market: { id: 'market', x: -24.6, z: 9.6, rotY: Math.PI, width: 3.4, depth: 2.2 },
+  'seed-shop': { id: 'seed-shop', x: -24.6, z: 2.6, rotY: 0, width: 3.4, depth: 2.2 },
   'order-board': { id: 'order-board', x: -7.4, z: -0.9, rotY: Math.PI / 2, width: 1.8, depth: 0.5 },
   'corn-mill': { id: 'corn-mill', x: 4.6, z: -6.6, rotY: 0, width: 3.2, depth: 2.6 },
   'sambal-kitchen': { id: 'sambal-kitchen', x: 10.6, z: -4.6, rotY: -0.5, width: 3.4, depth: 2.8 },
-  'worker-hut': { id: 'worker-hut', x: -17.6, z: 3.4, rotY: Math.PI / 2, width: 3.4, depth: 2.8 },
+  // v1.14: south of the field by the fruit trees, facing the lane (it stood beside the barn, at
+  // -17.6, 3.4, facing east), leaving room round the barn and between the farm and the market.
+  'worker-hut': { id: 'worker-hut', x: -9.5, z: 15.2, rotY: Math.PI, width: 3.4, depth: 2.8 },
   // v1.9: beside each region's field, facing it, clear of its plots, finds and villager.
   'tea-house': { id: 'tea-house', x: 7.6, z: -102.5, rotY: -Math.PI / 2, width: 3.8, depth: 3.0, region: 'highland-plantation' },
   'spice-shed': { id: 'spice-shed', x: -103, z: 13.2, rotY: Math.PI, width: 3.8, depth: 3.0, region: 'spice-garden' },
@@ -143,8 +152,35 @@ export function isWorkshop(id: string): id is WorkshopId {
   return (WORKSHOP_IDS as readonly string[]).includes(id);
 }
 
-/** The farm's own facilities, as the scenery has always kept clear of them (v1.9: not the workshops). */
-const FARM_SITES = Object.values(FACILITY_SITES).filter((s) => !s.region);
+/**
+ * The farm's own facilities where the scenery was scattered around them (v1.9: not the
+ * workshops). v1.14 moved the market; scenery keeps to where they stood until v1.13, so every
+ * palm, bush and rock grows where it did (the new market square is cleared in clearings.ts).
+ */
+const FARM_SITES: ReadonlyArray<{ x: number; z: number; width: number; depth: number }> = [
+  FACILITY_SITES.barn,
+  { x: -10.2, z: 9.4, width: 3.4, depth: 2.2 },
+  FACILITY_SITES['order-board'],
+  FACILITY_SITES['corn-mill'],
+  FACILITY_SITES['sambal-kitchen'],
+  { x: -17.6, z: 3.4, width: 3.4, depth: 2.8 },
+];
+
+/** Ground levelled like the farm's (v1.14): the market square, and the worker hut's yard. */
+export const LEVEL_GROUND: ReadonlyArray<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [
+  { minX: -34.2, maxX: -19.1, minZ: -0.4, maxZ: 12.8 },
+  { minX: -12.6, maxX: -6.4, minZ: 12.2, maxZ: 18.2 },
+];
+
+/**
+ * The market square (v1.14): the stalls on both sides of the west road by the gapura, and the
+ * open ground between them. Nothing is built on it (structures/placement.ts).
+ */
+export const MARKET_SQUARE = { minX: -33.2, maxX: -20.1, minZ: 0.6, maxZ: 11.8 } as const;
+
+export function insideMarketSquare(x: number, z: number, margin = 0): boolean {
+  return x > MARKET_SQUARE.minX - margin && x < MARKET_SQUARE.maxX + margin && z > MARKET_SQUARE.minZ - margin && z < MARKET_SQUARE.maxZ + margin;
+}
 
 /** Where the player stands to use a facility: just in front of it. */
 export function facilityFront(site: FacilitySite, extra = 0.9): { x: number; z: number } {
@@ -170,6 +206,12 @@ export function isReservedForScenery(x: number, z: number, margin = 0): boolean 
 
 const SCENERY_PLOTS = allPlots().filter((s) => s.type !== 'paddy');
 
+/** Bu Sari's and Mbok Ijah's homes until v1.13 (they moved to the market square in v1.14). */
+const SCENERY_HOMES: Readonly<Record<string, { x: number; z: number }>> = {
+  'bu-sari': { x: -8.6, z: 11.9 },
+  'mbok-ijah': { x: -16.5, z: 8.5 },
+};
+
 function reserved(x: number, z: number, margin: number, plots: ReadonlyArray<{ x: number; z: number }>): boolean {
   if (insideFarmClearing(x, z, margin)) return true;
   for (const r of REGION_AREAS) {
@@ -178,7 +220,9 @@ function reserved(x: number, z: number, margin: number, plots: ReadonlyArray<{ x
   }
   for (const s of plots) if (Math.hypot(x - s.x, z - s.z) < 2.6 + margin) return true;
   for (const n of NPCS) {
-    if (Math.hypot(x - n.home.x, z - n.home.z) < 2 + margin) return true;
+    // Homes as they were until v1.13, for the scenery (see FARM_SITES).
+    const home = SCENERY_HOMES[n.id] ?? n.home;
+    if (Math.hypot(x - home.x, z - home.z) < 2 + margin) return true;
     const route = n.route ?? [];
     for (let i = 0; i < route.length; i++) {
       const a = route[i]!;

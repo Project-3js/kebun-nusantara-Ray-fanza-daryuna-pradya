@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { plotLayout, slotFor } from '../src/config/gameConfig';
 import { getCrop } from '../src/config/crops';
 import { SOW, sowHole } from '../src/crafting/minigames';
-import { STAND, advanceGameTime, continueFromPreparedSave, enableDiagnostics, patchSaveAndContinue, readSaved, readSavedJson, serveBuyer, sowSeeds, watchErrors } from './helpers';
+import { STAND, advanceGameTime, callBuyer, continueFromPreparedSave, enableDiagnostics, patchSaveAndContinue, readSaved, readSavedJson, serveBuyer, sowSeeds, watchErrors } from './helpers';
 
 /**
  * v1.13, after the mentor's second look: a seed that misses its hole is lost (and the hole waits
@@ -141,9 +141,10 @@ test.describe('desktop', () => {
     const errors = watchErrors(page);
     await enableDiagnostics(page);
     await continueFromPreparedSave(page, { ...STAND.market, items: [{ itemId: 'corn', quantity: 12 }], data: { stats: { ...STATS, sold: 10 } } });
-    await debug(page, (d) => d.nextBuyerKind('bulk'));
     await debug(page, (d) => d.open('market'));
     const stall = page.getByRole('dialog', { name: 'Market stall' });
+    // v1.14: called straight to the counter (they walk up from the gapura otherwise).
+    await callBuyer(page, 'bulk');
     const buyer = stall.getByRole('region', { name: /^Buyer: / });
     await expect(buyer).toBeVisible();
     await expect(buyer).toContainText('Buys in bulk');
@@ -192,9 +193,10 @@ test.describe('phone', () => {
     await expect(page.locator('.toast').filter({ hasText: 'Every seed in its hole! It gets a head start.' })).toBeVisible();
     await expect.poll(() => readSavedJson(page, `plots.${FIELD_INDEX}.state.kind`)).toBe('planted');
 
-    await debug(page, (d) => d.nextBuyerKind('hurried'));
     await debug(page, (d) => d.open('market'));
     const stall = page.getByRole('dialog', { name: 'Market stall' });
+    // v1.14: called straight to the counter (they walk up from the gapura otherwise).
+    await callBuyer(page, 'hurried');
     const buyer = stall.getByRole('region', { name: /^Buyer: / });
     await expect(buyer).toContainText('In a hurry');
     const sold = await serveBuyer(page);

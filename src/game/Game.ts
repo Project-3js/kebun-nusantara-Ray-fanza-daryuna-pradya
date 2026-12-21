@@ -51,7 +51,7 @@ import {
 import { World } from '../world/World';
 import { FACILITY_SITES, facilityFront, type FacilityId } from '../world/layout';
 import { buyItem, sellToBuyer, sellToMiddleman, sellableItems, shopCrops } from '../economy/market';
-import { askMore, BUYER, BUYER_KIND_TEXT, BUYER_LINES, BUYER_VARIETY_AFTER, buyerMood, canHandOver, newBuyer, patienceLeftMs, pickItem, rulesOf, saleOf, unpickItem, type Buyer, type BuyerKind } from '../economy/buyers';
+import { askMore, BUYER_KIND_TEXT, BUYER_LINES, BUYER_VARIETY_AFTER, buyerMood, buyerWants, canHandOver, newBuyer, patienceLeftMs, pickItem, rulesOf, saleOf, unpickItem, type Buyer, type BuyerKind } from '../economy/buyers';
 import { SOW, nextStreak, sowHeadStart, sowHit, type CraftQuality } from '../crafting/minigames';
 import { createRng } from '../core/rng';
 import { hotItemOn, marketDay, marketPrice } from '../economy/prices';
@@ -77,6 +77,7 @@ import { assignWorker, hireWorker, runWorkers, setWorkerOptions, upgradeWorker }
 import { totalItems } from '../inventory/inventory';
 import { exportSaveText, parseSaveText, type ImportResult } from '../persistence/transfer';
 import { AmbienceEngine } from '../audio/AmbienceEngine';
+import { DAY_MS } from '../config/environment';
 import { ambienceMix, clockLabel, dayPhase, daylight, nextWeatherChange, plantedInSeason, seasonAt, timeOfDay, weatherAt } from '../environment/environment';
 import { SEASON_DAYS, SEASON_NAMES } from '../config/seasons';
 import { buyAnimal, collectAnimalProducts, duckCount, feedAnimals, keepsDucks, upgradeHouse } from '../livestock/animals';
@@ -106,6 +107,9 @@ import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/tree
 import { IMPACT_SECONDS, startHold, stepHold, type ChopHold } from '../nature/chopHold';
 import { NatureRenderer } from '../world/NatureRenderer';
 import { VillageView } from '../world/villageView';
+import { MarketCrowd, BUYER_LINE, BUYER_LINE_FACES, wayIn, wayOut } from '../world/marketCrowd';
+import { MARKET } from '../npc/places';
+import { FIRST_ARRIVAL_MS, MARKET_HOURS, MARKET_NEAR, WAIT_IN_LINE_MS, arrivalGap, marketOpen, marketPause } from '../economy/marketDay';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
 import { dueFirstVisit, guidePlaces, visibleLabels, type GuidePlace } from '../guide/places';
 import { guideActivities, placeHint, suggestion, thingHint, waitingOnCrops, type Advice } from '../guide/advice';
@@ -130,6 +134,19 @@ const NO_SKIP: ReadonlySet<string> = new Set();
  * looks over the farmer's shoulder at the water; closer still with a fish held up.
  */
 const FISHING_CAMERA = { pitch: 0.42, distance: 6.5, turn: 0.6, landedPitch: 0.3, landedDistance: 4.6 };
+/**
+ * The camera while serving at the stall (v1.14): high over the square's east side, by the arch,
+ * looking west along the road: the buyers walking in through the gapura, the line in front of
+ * the counter, the warung beyond. The stall's panel is on the left, so the picture moves right.
+ */
+const STALL_VIEW = {
+  from: { x: FACILITY_SITES.market.x + 6.0, y: 6.2, z: FACILITY_SITES.market.z - 4.4 },
+  to: { x: FACILITY_SITES.market.x - 3.8, y: 0.6, z: FACILITY_SITES.market.z - 2.2 },
+  /** The panel's width (as in styles.css: min(520 px, 52%) and the margin), to centre the view beside it. */
+  panel: { max: 520, share: 0.52, margin: 14 },
+  /** Seconds to ease into it and back out. */
+  ease: 0.6,
+} as const;
 /** Where a fish is landed: this share of the way from the landing out to the float (v1.11). */
 const FISH_SHORE = 0.45;
 /** Messages waiting their turn at most, and how long one is shown while others wait (v1.12). */
@@ -345,14 +362,21 @@ export class Game implements GameCommands {
   private saveInFlight: Promise<void> | null = null;
   private saveAgain = false;
   private toasts: ToastMessage[] = [];
-  /** v1.12: the buyer at the stall while it is open, and when the next one comes. */
-  private buyer: Buyer | null = null;
+  /**
+   * v1.14: the line at Bu Sari's stall: buyers on the way (to their place in it), waiting, or
+   * walking off. The first, once at the counter, is the one served.
+   */
+  private stallLine: Array<{ buyer: Buyer; slot: number; state: 'coming' | 'waiting' | 'leaving'; waitingSince: number }> = [];
+  private nextArrivalAt = 0;
+  private marketDay = { day: -1, count: 0 };
+  private wasNearMarket = false;
+  /** The market's people: sellers, shoppers and the buyers walking up (v1.14). */
+  private crowd!: MarketCrowd;
   /** Perfect hand-made batches in a row (v1.13; not saved: a streak lasts a session). */
   private craftStreak = 0;
   /** The next buyer's kind, set by the debug tools (v1.13). */
   private nextBuyerKind: BuyerKind | null = null;
   private buyerSeq = 0;
-  private nextBuyerAt = 0;
   private farewell: { text: string; until: number } | null = null;
   /**
    * v1.12: a plot being sown, a hole at a time (times on the page's clock). v1.13: a seed that
@@ -439,6 +463,9 @@ export class Game implements GameCommands {
       ...slots.map((s) => ({ id: s.id, kind: 'plot' as const, x: s.x, z: s.z, reach: INTERACTION.plotReach })),
       ...this.world.props.map((p) => ({ id: p.id, kind: p.id, x: p.x, z: p.z, reach: INTERACTION.propReach, ...(p.stand ? { stand: p.stand } : {}) })),
       ...Object.values(FACILITY_SITES).map((site) => {
+        // v1.14: the stall is used from behind its counter (where the farmer serves), but can be
+        // reached from either side: it's the stall's middle that counts.
+        if (site.id === 'market') return { id: site.id, kind: 'facility' as const, x: site.x, z: site.z, reach: 2.6, stand: { x: MARKET.seller.x, z: MARKET.seller.z } };
         const front = facilityFront(site, 0);
         return { id: site.id, kind: 'facility' as const, x: front.x, z: front.z, reach: INTERACTION.facilityReach, stand: facilityFront(site, 1.0) };
       }),
@@ -470,6 +497,8 @@ export class Game implements GameCommands {
     this.adaptive = new AdaptiveResolution(Math.min(0.75, quality.pixelRatio), quality.pixelRatio);
     this.structures = new StructureRenderer(this.cache, LIGHT_BUDGET[quality.name]);
     this.renderer.scene.add(this.structures.group);
+    this.crowd = new MarketCrowd(this.cache, (x, z) => this.world.heightAt(x, z));
+    this.renderer.scene.add(this.crowd.group);
     this.village = new VillageView(this.cache, this.structures.glowMaterial);
     this.renderer.scene.add(this.village.group);
     this.structures.setFixedLights(this.village.lights);
@@ -623,6 +652,7 @@ export class Game implements GameCommands {
     this.plots.animate(this.elapsed);
     this.world.update(this.elapsed, dt);
     this.renderer.followSun(this.player.position);
+    this.applyStallView(dt);
     if (this.debugView) {
       // Diagnostics only: a free camera for visual checks (see exposeDiagnostics).
       const cam = this.camera.camera;
@@ -731,7 +761,7 @@ export class Game implements GameCommands {
     this.updateChop(dt, input.interactHeld, manual);
     this.updateFishing(now, dt, manual, input.interactHeld);
     this.updateSowing(manual);
-    this.updateMarket(now);
+    this.updateMarket(now, dt);
     this.updateTutorialGuide(now);
     this.updateHints(dt, now, focus?.kind ?? null);
   }
@@ -957,44 +987,156 @@ export class Game implements GameCommands {
     this.publishHud(this.clock.now());
   }
 
-  // ---------------------------------------------------------------- the stall's buyers (v1.12)
+  // ---------------------------------------------------------------- the stall's buyers (v1.12; walking up since v1.14)
 
-  /** While the stall is open, buyers come one at a time; a buyer kept waiting too long leaves. */
-  private updateMarket(now: number): void {
-    if (this.panel !== 'market' || !this.state) {
-      this.buyer = null;
-      this.farewell = null;
-      return;
-    }
-    if (this.farewell && now > this.farewell.until) this.farewell = null;
-    if (this.buyer && patienceLeftMs(this.buyer, now) <= 0) {
-      this.buyerLeaves(t('{buyer} got tired of waiting and left.', { buyer: this.buyer.name }), now);
-      return;
-    }
-    if (!this.buyer && now >= this.nextBuyerAt) this.nextBuyer(now);
+  /** The buyer at the counter, being served (v1.14: the first in the line, once there). */
+  private get buyer(): Buyer | null {
+    const front = this.stallLine[0];
+    return front && front.slot === 0 && front.state === 'waiting' ? front.buyer : null;
   }
 
-  private nextBuyer(now: number): void {
+  private set buyer(b: Buyer | null) {
+    const front = this.stallLine[0];
+    if (front && b && front.buyer.id === b.id) front.buyer = b;
+  }
+
+  /**
+   * The market's day (v1.14): buyers set off for Bu Sari's stall now and then while the market
+   * is open and the farmer is there with something to sell, walk in from the gapura, wait in
+   * line and are served at the counter; whoever waits too long walks off. Runs whether or not the
+   * stall's panel is open (the farmer may step away and come back).
+   */
+  private updateMarket(now: number, dt: number): void {
     const s = this.state;
     if (!s) return;
-    const stock = sellableItems(s, now).map((v) => ({ itemId: v.itemId, have: v.inBackpack + v.inWarehouse, price: v.price, hot: v.hot }));
+    if (this.farewell && now > this.farewell.until) this.farewell = null;
+    const day = Math.floor(now / DAY_MS);
+    if (day !== this.marketDay.day) this.marketDay = { day, count: 0 };
+    const hour = dayPhase(now) * 24;
+    const open = marketOpen(hour);
+    const site = FACILITY_SITES.market;
+    const near = Math.hypot(this.player.position.x - site.x, this.player.position.z - site.z) < MARKET_NEAR;
+    // Coming to the market: the first buyer sets off soon.
+    if (near && !this.wasNearMarket) this.nextArrivalAt = Math.max(this.nextArrivalAt, now + FIRST_ARRIVAL_MS);
+    this.wasNearMarket = near;
+    this.crowd.update(dt, this.player.position, open);
+
+    // The tutorial's buyer is waiting at the counter already, whatever the hour.
+    if (this.stallLine.length === 0 && currentTutorialStep(s.tutorial)?.event === 'sold') this.summonBuyer(now, null);
+
+    // Walking in: at the end of the way, they take their place in the line.
+    let changed = false;
+    for (const q of this.stallLine) {
+      if (q.state === 'coming' && this.crowd.arrived(q.buyer.id)) {
+        q.state = 'waiting';
+        q.waitingSince = now;
+        if (q.slot === 0) q.buyer = { ...q.buyer, arrivedAt: now };
+        changed = true;
+      }
+    }
+    // Patience: the buyer at the counter by their own rules, those behind for a while longer.
+    const front = this.buyer;
+    if (front && patienceLeftMs(front, now) <= 0) {
+      this.buyerLeaves(t('{buyer} got tired of waiting and left.', { buyer: front.name }), now);
+      return;
+    }
+    for (const q of [...this.stallLine]) {
+      if (q.slot > 0 && q.state === 'waiting' && now - q.waitingSince > WAIT_IN_LINE_MS) this.leaveLine(q, now);
+    }
+    // Gone off along the road: out of the world.
+    for (const q of [...this.stallLine]) {
+      if (q.state === 'leaving' && this.crowd.arrived(q.buyer.id)) {
+        this.crowd.removeBuyer(q.buyer.id);
+        this.stallLine.splice(this.stallLine.indexOf(q), 1);
+      }
+    }
+    // Someone new sets off, now and then.
+    const stock = this.stallStock(now);
+    const inLine = this.stallLine.filter((q) => q.state !== 'leaving').length;
+    const pause = marketPause({ hour, today: this.marketDay.count, inLine, hasStock: stock.length > 0, near });
+    if (pause === null && now >= this.nextArrivalAt) {
+      this.buyerSetsOff(now, stock);
+      changed = true;
+    }
+    if (changed && this.panel === 'market') this.publishHud(now);
+  }
+
+  /** What the farmer has that buyers want, at today's prices. */
+  private stallStock(now: number): Array<{ itemId: string; have: number; price: number; hot: boolean }> {
+    if (!this.state) return [];
+    return sellableItems(this.state, now)
+      .map((v) => ({ itemId: v.itemId, have: v.inBackpack + v.inWarehouse, price: v.price, hot: v.hot }))
+      .filter((v) => v.have > 0 && buyerWants(v.itemId));
+  }
+
+  /** A new buyer, of whatever kind comes (once the stall is known, v1.13), wanting what the farmer has. */
+  private makeBuyer(now: number, stock: ReturnType<Game['stallStock']>, kind: BuyerKind | null): Buyer | null {
+    const s = this.state!;
     this.buyerSeq += 1;
     const rng = createRng((Math.floor(now) ^ Math.imul(this.buyerSeq, 2654435761)) >>> 0);
     // In the tutorial the first buyer wants the corn just harvested.
     const prefer = currentTutorialStep(s.tutorial)?.event === 'sold' ? 'corn' : undefined;
-    // v1.13: once the stall is known, buyers of other kinds come too.
     const variety = s.tutorial.status !== 'active' && s.stats.sold >= BUYER_VARIETY_AFTER;
-    const kind = this.nextBuyerKind ?? undefined;
+    const forced = kind ?? this.nextBuyerKind ?? undefined;
     this.nextBuyerKind = null;
-    this.buyer = newBuyer(rng, this.buyerSeq, stock, now, prefer, { variety, ...(kind ? { kind } : {}) });
-    // Nothing a buyer would want: look again in a moment.
-    if (!this.buyer) this.nextBuyerAt = now + 2000;
+    return newBuyer(rng, this.buyerSeq, stock, now, prefer, { variety, ...(forced ? { kind: forced } : {}) });
+  }
+
+  /** A buyer sets off from the gapura for the last free place in the line. */
+  private buyerSetsOff(now: number, stock: ReturnType<Game['stallStock']>): void {
+    const buyer = this.makeBuyer(now, stock, null);
+    if (!buyer) return;
+    const slot = this.stallLine.filter((q) => q.state !== 'leaving').length;
+    // Patience starts at the counter; until then the buyer is on the way.
+    this.stallLine.push({ buyer: { ...buyer, arrivedAt: Number.POSITIVE_INFINITY }, slot, state: 'coming', waitingSince: now });
+    this.crowd.addBuyer(buyer.id, buyer.look, wayIn(slot), BUYER_LINE_FACES[slot]!);
+    this.marketDay.count += 1;
+    this.nextArrivalAt = now + arrivalGap(createRng((Math.floor(now) ^ 0x5bd1e995) >>> 0));
+  }
+
+  /**
+   * A buyer straight at the counter, waiting (the tutorial's first buyer, and the debug tools'
+   * for tests): whoever is there now steps back.
+   */
+  private summonBuyer(now: number, kind: BuyerKind | null): void {
+    const stock = this.stallStock(now);
+    const buyer = this.makeBuyer(now, stock, kind);
+    if (!buyer) return;
+    for (const q of [...this.stallLine]) if (q.state !== 'leaving') this.leaveLine(q, now);
+    const at = BUYER_LINE[0]!;
+    this.stallLine.unshift({ buyer: { ...buyer, arrivedAt: now }, slot: 0, state: 'waiting', waitingSince: now });
+    this.crowd.placeBuyer(buyer.id, buyer.look, at, BUYER_LINE_FACES[0]!);
+    this.publishHud(now);
+  }
+
+  /** A buyer leaves the line and walks off; those behind them step up. */
+  private leaveLine(q: { buyer: Buyer; slot: number; state: 'coming' | 'waiting' | 'leaving'; waitingSince: number }, now: number): void {
+    if (q.state === 'leaving') return;
+    const from = q.state === 'waiting' ? q.slot : null;
+    q.state = 'leaving';
+    const here = this.crowd.buyerPositions().find((p) => p.id === q.buyer.id);
+    const out = from !== null ? wayOut(from) : [{ x: here?.x ?? -30, z: here?.z ?? 6 }, ...wayOut(0).slice(2)];
+    this.crowd.walkBuyer(q.buyer.id, out, null);
+    // Everyone behind moves up a place.
+    for (const other of this.stallLine) {
+      if (other === q || other.state === 'leaving' || other.slot <= q.slot) continue;
+      other.slot -= 1;
+      const pos = this.crowd.buyerPositions().find((p) => p.id === other.buyer.id);
+      const target = BUYER_LINE[other.slot]!;
+      this.crowd.walkBuyer(other.buyer.id, [{ x: pos?.x ?? target.x, z: pos?.z ?? target.z }, target], BUYER_LINE_FACES[other.slot]!);
+      if (other.state === 'waiting') other.state = 'coming';
+    }
+    // The one leaving goes to the back of the list (its place is free).
+    this.stallLine.splice(this.stallLine.indexOf(q), 1);
+    this.stallLine.push(q);
+    this.stallLine.sort((a, b) => (a.state === 'leaving' ? 1 : 0) - (b.state === 'leaving' ? 1 : 0) || a.slot - b.slot);
+    void now;
   }
 
   private buyerLeaves(farewell: string, now: number): void {
-    this.buyer = null;
+    const front = this.stallLine[0];
+    if (front && front.state === 'waiting' && front.slot === 0) this.leaveLine(front, now);
     this.farewell = { text: farewell, until: now + 2600 };
-    this.nextBuyerAt = now + BUYER.gapMs;
     this.publishHud(now);
   }
 
@@ -1033,14 +1175,30 @@ export class Game implements GameCommands {
       this.buyerLeaves(t('{buyer} left without buying.', { buyer: b.name }), now);
       return;
     }
-    this.buyer = null;
+    // The buyer walks off with the goods.
+    this.crowd.setBuyerCarry(b.id, true);
+    this.leaveLine(this.stallLine[0]!, now);
     this.farewell = { text: sale.bonus > 0 ? t('“All of it, thank you! A bonus for the whole lot.”') : sale.tip > 0 ? t('“So quick! Here’s a little extra.”') : t('“Thank you!”'), until: now + 2600 };
-    this.nextBuyerAt = now + BUYER.gapMs;
     this.commit(r, 'sold', [{ type: 'sell', itemId: b.itemId, quantity: b.quantity, coins: r.state.coins - before }]);
   }
 
   buyerSendAway(): void {
     if (this.buyer) this.buyerLeaves(t('{buyer} will come back another time.', { buyer: this.buyer.name }), this.clock.now());
+  }
+
+  /** What the stall says while nobody is at the counter (v1.14). */
+  private stallStatus(now: number): string {
+    const s = this.state;
+    if (!s) return '';
+    const coming = this.stallLine.find((q) => q.state !== 'leaving');
+    if (coming) return t('{buyer} is on the way to your stall…', { buyer: coming.buyer.name });
+    const hour = dayPhase(now) * 24;
+    const pause = marketPause({ hour, today: this.marketDay.count, inLine: 0, hasStock: this.stallStock(now).length > 0, near: true });
+    if (pause === 'closed') return t('The market is closed for the night. Buyers come from {open}:00 to {close}:00; the tengkulak buys at any hour.', { open: String(MARKET_HOURS.open).padStart(2, '0'), close: MARKET_HOURS.close });
+    if (pause === 'sold-out') return t('That was the last buyer today. More come tomorrow; the tengkulak buys at any hour.');
+    if (pause === 'nothing-to-sell') return t('Nothing a buyer would want yet. Harvest crops, catch fish or make products, then come back.');
+    const wait = Math.max(0, this.nextArrivalAt - now);
+    return wait > 4000 ? t('No buyer at the stall. The next one comes by in about {s} s.', { s: Math.round(wait / 1000) }) : t('A buyer is coming…');
   }
 
   /** The buyer as the stall shows it. */
@@ -1864,17 +2022,66 @@ export class Game implements GameCommands {
     if (!this.state || this.mode !== 'playing') return;
     this.lastActivityAt = this.elapsed;
     this.tickEconomy(this.clock.now(), false);
+    if (this.panel === 'market' && id !== 'market') this.leaveStallShot();
     this.panel = id;
     this.backpackOpen = false;
     this.interaction.cancelAutoMove(true);
     this.input.reset();
     this.input.enabled = false;
     this.player.setTool('none');
+    if (id === 'market') this.standAtStall();
     this.publishHud(this.clock.now());
+  }
+
+  /** The stall's framing ends with its panel (closed, or another opened in its place). */
+  private leaveStallShot(): void {
+    this.camera.screenShift = { x: 0, y: 0 };
+  }
+
+  /** 0 the player's own camera, 1 the stall's view (eased in and out). */
+  private stallBlend = 0;
+  private readonly stallPose = (() => {
+    // A camera, not a plain Object3D: only cameras look down their -z at the target.
+    const o = new THREE.PerspectiveCamera();
+    o.position.set(STALL_VIEW.from.x, STALL_VIEW.from.y, STALL_VIEW.from.z);
+    o.lookAt(STALL_VIEW.to.x, STALL_VIEW.to.y, STALL_VIEW.to.z);
+    return { position: o.position.clone(), quaternion: o.quaternion.clone() };
+  })();
+
+  /** Blends the camera from where the player has it to the stall's view, while serving. */
+  private applyStallView(dt: number): void {
+    const want = this.panel === 'market' && this.state !== null;
+    this.stallBlend = Math.min(1, Math.max(0, this.stallBlend + (want ? dt : -dt) / STALL_VIEW.ease));
+    if (this.stallBlend <= 0) return;
+    const k = this.stallBlend * this.stallBlend * (3 - 2 * this.stallBlend);
+    const cam = this.camera.camera;
+    const ground = this.world.heightAt(STALL_VIEW.from.x, STALL_VIEW.from.z);
+    this.stallAt.copy(this.stallPose.position).setY(this.stallPose.position.y + ground);
+    cam.position.lerp(this.stallAt, k);
+    cam.quaternion.slerp(this.stallPose.quaternion, k);
+    cam.updateMatrixWorld();
+  }
+
+  private readonly stallAt = new THREE.Vector3();
+
+  /**
+   * v1.14: serving at the stall, the farmer stands behind its counter, facing the square; the
+   * camera looks over the square from its east side, beside the stall's panel on the left: the
+   * road the buyers come in on, the line and the buyer at the counter.
+   */
+  private standAtStall(): void {
+    const at = MARKET.seller;
+    this.player.place(at.x, at.z, at.face, this.world.heightAt(at.x, at.z));
+    // The camera eases into STALL_VIEW (see applyStallView); the panel is on the left, so the
+    // picture moves right by half the panel's share of the width (a quarter on a phone).
+    const width = Math.max(1, this.renderer.canvas.clientWidth);
+    const panel = (Math.min(STALL_VIEW.panel.max, STALL_VIEW.panel.share * width) + STALL_VIEW.panel.margin) / width;
+    this.camera.screenShift = { x: -Math.min(0.28, panel / 2), y: 0 };
   }
 
   closePanel(): void {
     if (this.panel === null) return;
+    if (this.panel === 'market') this.leaveStallShot();
     this.panel = null;
     this.input.reset();
     this.input.enabled = this.mode === 'playing';
@@ -2109,6 +2316,18 @@ export class Game implements GameCommands {
         this.renderer.scene.fog = fog;
         return url;
       },
+      /**
+       * v1.14: a buyer straight at the stall's counter, waiting (of this kind if given), for tests
+       * that serve one without waiting for one to walk up.
+       */
+      summonBuyer: (kind?: BuyerKind) => this.summonBuyer(this.clock.now(), kind ?? null),
+      /** v1.14: the line at the stall, today's count, and when the next buyer sets off. */
+      market: () => ({
+        line: this.stallLine.map((q) => ({ id: q.buyer.id, name: q.buyer.name, slot: q.slot, state: q.state })),
+        today: this.marketDay.count,
+        nextInMs: Math.round(this.nextArrivalAt - this.clock.now()),
+        walkers: this.crowd.buyerPositions(),
+      }),
       /** The next buyer at the stall is of this kind (v1.13), then they come as they will. */
       nextBuyerKind: (kind: BuyerKind) => {
         this.nextBuyerKind = kind;
@@ -3204,7 +3423,7 @@ export class Game implements GameCommands {
       return npcView(s, id, now, { kind, label: kind ? this.world.npcs.activityOf(panel) : null, raining: this.lowlandRain });
     }
     const view = buildPanelView(s, panel as FacilityId, now);
-    if (view.kind === 'market') return { ...view, buyer: this.buyerView(now), farewell: this.farewell?.text ?? null };
+    if (view.kind === 'market') return { ...view, buyer: this.buyerView(now), farewell: this.farewell?.text ?? null, status: this.buyer ? null : this.stallStatus(now) };
     return view;
   }
 
@@ -3359,6 +3578,12 @@ export class Game implements GameCommands {
     this.clock.useFarm(state.clockOffsetMs, state.lastSeenAt);
     this.state = state;
     this.panel = null;
+    // v1.14: nobody waits at the stall in a farm just opened.
+    for (const q of this.stallLine) this.crowd.removeBuyer(q.buyer.id);
+    this.stallLine = [];
+    this.wasNearMarket = false;
+    this.farewell = null;
+    this.camera.screenShift = { x: 0, y: 0 };
     const settled = addXp(this.state, 0);
     this.state = settled.state;
     this.tickEconomy(this.clock.now(), false);
@@ -3488,6 +3713,7 @@ export class Game implements GameCommands {
     this.input.enabled = false;
     this.input.reset();
     this.state = null;
+    if (this.panel === 'market') this.leaveStallShot();
     this.panel = null;
     this.placing = null;
     this.structures.setGhost(null);

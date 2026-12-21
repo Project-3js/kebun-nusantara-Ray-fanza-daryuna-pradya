@@ -81,12 +81,13 @@ test('the market shows today’s price and the usual one, names the item of the 
   await expect(dialog.locator('.crate').filter({ hasText: 'Unhulled rice' })).toContainText('6');
   const now = await farmNow(page);
   const hot = hotItemOn(now)!;
-  await expect(dialog.locator('.market__today').first()).toContainText(`In demand today: ${getItem(hot)!.name}`);
 
-  // v1.12: everything at once goes to the tengkulak, at less than the day's price.
+  // v1.12: everything at once goes to the tengkulak, at less than the day's price. v1.14: the
+  // item of the day is named there (the serving side is a short panel beside the buyers).
   const tab = dialog.getByRole('tab', { name: 'Tengkulak' });
   if (isMobile) await tab.tap();
   else await tab.click();
+  await expect(dialog.locator('.market__today--hot')).toContainText(`In demand today: ${getItem(hot)!.name}`);
   const row = dialog.locator('.row').filter({ hasText: 'Chili' });
   const price = marketPrice('chili', now);
   const usual = getItem('chili')!.sellPrice;

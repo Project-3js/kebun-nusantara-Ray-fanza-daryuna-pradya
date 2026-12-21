@@ -139,7 +139,7 @@ test('the quest card shows the next step with Show it; the seed list opens from 
   await press(isMobile, seeds);
   const menu = page.getByRole('menu', { name: 'Choose seeds' });
   await expect(menu).toContainText('Which seeds to plant?');
-  await expect(menu).toContainText('More kinds of seeds are sold at the market stall.');
+  await expect(menu).toContainText('More kinds of seeds are sold at the seed kiosk in the market.');
   await press(isMobile, menu.getByRole('menuitemradio', { name: /Chili/ }));
   await expect(menu).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Seeds: Chili' })).toBeVisible();

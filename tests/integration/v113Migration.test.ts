@@ -26,7 +26,7 @@ describe('v1.12 → v1.13 (schema 14: "Secrets of the lowland" leaves the main q
   it('is gone from the chain, and the chain is one shorter', () => {
     expect(MAIN_QUESTS.some((q) => q.id === 'main-explore')).toBe(false);
     expect(OLD_IDS[RETIRED_EXPLORE_INDEX]).toBe('main-explore');
-    expect(SCHEMA_VERSION).toBe(14);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(14);
   });
 
   it('a farm before it keeps its quest and progress', async () => {

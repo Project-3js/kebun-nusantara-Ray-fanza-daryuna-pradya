@@ -3,8 +3,12 @@ import { swallowGhostClick } from '../input/ghostClick';
 import { CloseIcon } from './icons';
 import { useT } from './useT';
 
-/** Accessible modal panel used for confirmations, settings and about. */
-export function Dialog({ title, onClose, children, actions, wide, headerExtra }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean; headerExtra?: ReactNode }): ReactElement {
+/**
+ * Accessible modal panel used for confirmations, settings and about. `sheet` (v1.14) docks it
+ * down the left side of the screen without dimming the world beside it (the market stall, so
+ * the buyers walking up and waiting in line stay in view).
+ */
+export function Dialog({ title, onClose, children, actions, wide, headerExtra, sheet }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean; headerExtra?: ReactNode; sheet?: boolean }): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const t = useT();
   // The latest close handler, so the setup below runs once per opening. Callers pass a new
@@ -32,7 +36,7 @@ export function Dialog({ title, onClose, children, actions, wide, headerExtra }:
 
   return (
     <div
-      className="scrim"
+      className={`scrim${sheet ? ' scrim--sheet' : ''}`}
       onPointerDown={(e) => {
         if (e.target !== e.currentTarget) return;
         // Closed at the press: the tap's click must not press what was behind the dialog.
@@ -40,7 +44,7 @@ export function Dialog({ title, onClose, children, actions, wide, headerExtra }:
         onClose();
       }}
     >
-      <div ref={ref} className={`panel dialog${wide ? ' dialog--wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <div ref={ref} className={`panel dialog${wide ? ' dialog--wide' : ''}${sheet ? ' dialog--sheet' : ''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title">
         <div className="dialog__head">
           <h2 id="dialog-title">{title}</h2>
           {headerExtra && <span className="dialog__extra">{headerExtra}</span>}

@@ -368,11 +368,11 @@ function planFor(action: FarmAction, plot: Plot, ctx: ActionContext): ActionPlan
       if (!seed) {
         const slot = slotFor(plot.id);
         const reason = slot?.type === 'orchard'
-          ? t('This is a tree slot. Plant a sapling here; the market sells saplings once you reach their level.')
+          ? t('This is a tree slot. Plant a sapling here; the seed kiosk sells saplings once you reach their level.')
           : slot?.type === 'paddy'
-            ? t('This is a rice paddy. Plant rice seedlings here; the market sells them.')
+            ? t('This is a rice paddy. Plant rice seedlings here; the seed kiosk sells them.')
             : slot && slot.region !== 'tropical-lowland'
-            ? t('You have no seeds that grow in this region. Check the market.')
+            ? t('You have no seeds that grow in this region. Check the seed kiosk.')
             : t('You’re out of seeds. The seed crate by the gate has free corn seeds.');
         return { action, tool, label: t('Plant'), enabled: false, reason };
       }

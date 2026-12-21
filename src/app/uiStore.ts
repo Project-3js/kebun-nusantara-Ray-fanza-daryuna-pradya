@@ -271,16 +271,19 @@ export type PanelView =
       warehouseUsed: number;
       warehouseCapacity: number;
     }
+  /** v1.14: the seed kiosk in the market square (buying; the stall is for selling). */
+  | { kind: 'seed-shop'; shop: ShopRow[] }
   | {
       kind: 'market';
       sell: SellRow[];
-      shop: ShopRow[];
       hot: { item: ItemView; price: number } | null;
       /** v1.12: the buyer being served (null while the next one comes), and the crates to pick from. */
       buyer: BuyerView | null;
       crates: ItemView[];
       /** What a farewell said, for a moment after a buyer leaves. */
       farewell: string | null;
+      /** v1.14: with nobody at the counter, why (on the way, closed, none left today…). */
+      status: string | null;
     }
   | { kind: 'orders'; orders: OrderView[]; nextOrderInMs: number | null }
   | {

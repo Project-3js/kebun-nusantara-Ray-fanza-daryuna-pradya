@@ -88,14 +88,16 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
           inWarehouse: v.inWarehouse,
           middleman: middlemanPrice(v.price),
         })),
-        shop: shopItems(state).map((v) => ({ item: itemView(v.itemId, 1), price: v.price, owned: have(state, v.itemId), season: seedSeason(v.itemId, now) })),
         hot: hotView(now),
         buyer: null,
         crates: sellableItems(state, now)
           .filter((v) => buyerWants(v.itemId))
           .map((v) => itemView(v.itemId, v.inBackpack + v.inWarehouse)),
         farewell: null,
+        status: null,
       };
+    case 'seed-shop':
+      return { kind: 'seed-shop', shop: shopItems(state).map((v) => ({ item: itemView(v.itemId, 1), price: v.price, owned: have(state, v.itemId), season: seedSeason(v.itemId, now) })) };
     case 'order-board': {
       const due = state.orders.refillAt.length ? Math.min(...state.orders.refillAt) - now : null;
       return {
@@ -166,6 +168,7 @@ export function buildPanelView(state: GameState, panel: FacilityId, now: number)
 const FACILITY_TITLES: Record<FacilityId, string> = {
   barn: mark('Barn (lumbung)'),
   market: mark('Market stall'),
+  'seed-shop': mark('Seed kiosk'),
   'order-board': mark('Order board'),
   'corn-mill': mark('Mill'),
   'sambal-kitchen': mark('Sambal kitchen'),
@@ -186,7 +189,9 @@ export function facilityPrompt(state: GameState, id: FacilityId): PromptView {
     case 'barn':
       return { label: t('Open the barn'), tool: null, enabled: true };
     case 'market':
-      return { label: t('Visit the market'), tool: null, enabled: true };
+      return { label: t('Serve buyers'), tool: null, enabled: true };
+    case 'seed-shop':
+      return { label: t('Buy seeds'), tool: null, enabled: true };
     case 'order-board':
       return { label: t('Read the orders'), tool: null, enabled: true };
     case 'corn-mill':
@@ -208,7 +213,9 @@ export function facilityCard(state: GameState, id: FacilityId, now: number): Plo
     case 'barn':
       return { ...base, detail: t("{storage} of {capacity} slots used", { storage: usedSlots(state.warehouse.storage), capacity: state.warehouse.storage.capacity }) };
     case 'market':
-      return { ...base, detail: t('Sell your harvest. Buy seeds and compost.') };
+      return { ...base, detail: t('Sell your harvest to the buyers who come by, or all at once to the tengkulak.') };
+    case 'seed-shop':
+      return { ...base, detail: t('Seeds of every crop you can grow, and compost.') };
     case 'worker-hut': {
       const max = maxWorkers(state);
       return { ...base, detail: max === 0 ? t('Hiring opens at level 3') : t('{n} of {max} workers hired', { n: state.workers.list.length, max }) };

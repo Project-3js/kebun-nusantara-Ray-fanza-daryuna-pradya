@@ -18,6 +18,7 @@ import { constrainToWorld } from './walkable';
 import { freeze } from '../rendering/adaptiveResolution';
 import type { WalkInBuilding } from './walkIn';
 import { buildWarung, warungColliders, warungPlayerColliders } from './warung';
+import { buildMarketSquare, type MarketSquareSet } from './marketSquare';
 import { buildKali, type KaliSet } from './kaliView';
 import { buildFishingSpots, type FishingView } from './fishingView';
 import type { FishingSpot } from '../config/fishing';
@@ -62,6 +63,8 @@ export class World {
   private activeNpc: Collider[];
   /** Warung Mbok Ijah (v1.6). */
   readonly warung: THREE.Mesh;
+  /** The market square by the west gapura (v1.14): paving, the fruit stall, the arch, pennants. */
+  readonly marketSquare: MarketSquareSet;
   private unlockedKey = '';
   private gateColliders: Collider[] = [];
   private readonly dynamic = new Map<string, readonly Collider[]>();
@@ -82,11 +85,12 @@ export class World {
     this.farmhouse = new Farmhouse(cache, capingGeometry);
     this.sawah = new Sawah(cache);
     this.warung = buildWarung(cache);
+    this.marketSquare = buildMarketSquare(cache);
     this.fishing = buildFishingSpots(cache, (x, z) => this.heightAt(x, z));
-    this.root.add(terrain, this.water, this.kali.group, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group, this.sawah.group, this.warung, this.fishing.group);
+    this.root.add(terrain, this.water, this.kali.group, structures.group, this.farmhouse.group, this.facilities.group, this.regionProps.group, this.vegetation.group, this.npcs.group, this.sawah.group, this.warung, this.marketSquare.group, this.fishing.group);
     // The sambal kitchen's walls only stand once it is built (setExtraColliders, 'kitchen').
     const fixedBuildings = this.buildings.filter((b) => b.id !== 'sambal-kitchen');
-    const shared = [...structures.colliders, ...farmhouseColliders(), ...fixedBuildings.flatMap((b) => b.colliders), ...this.vegetation.colliders, ...this.kali.colliders];
+    const shared = [...structures.colliders, ...farmhouseColliders(), ...fixedBuildings.flatMap((b) => b.colliders), ...this.vegetation.colliders, ...this.kali.colliders, ...this.marketSquare.colliders];
     // v1.7: the farmer no longer walks into the embung (villagers' walking grid kept clear of it already).
     this.staticColliders = [...shared, ...this.facilities.colliders, ...warungPlayerColliders(), POND_COLLIDER];
     this.staticNpcColliders = [...shared, ...this.facilities.npcColliders, ...warungColliders()];
@@ -108,6 +112,7 @@ export class World {
       freeze(b.exterior);
     }
     for (const o of this.regionProps.group.children) freeze(o);
+    for (const o of this.marketSquare.group.children) freeze(o);
     this.props = [
       { id: 'seed-crate', x: SEED_CRATE_POS.x, z: SEED_CRATE_POS.z, mesh: structures.seedCrate },
       { id: 'compost-bin', x: COMPOST_BIN_POS.x, z: COMPOST_BIN_POS.z, mesh: structures.compostBin },

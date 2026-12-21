@@ -99,7 +99,7 @@ export function suggestion(state: GameState, now: number, skip: ReadonlySet<stri
   const field = plots.filter((p) => lowlandField(p.id));
   const seeds = totalSeeds(state.backpack);
   const growing = plots.some((p) => p.state.kind === 'planted');
-  if (seeds === 0 && field.some((p) => p.state.kind !== 'planted')) add('no-seeds', t('You’re out of seeds. Buy them at the market, or take free ones from the seed crate.'), 'seed-crate');
+  if (seeds === 0 && field.some((p) => p.state.kind !== 'planted')) add('no-seeds', t('You’re out of seeds. Buy them at the seed kiosk in the market, or take free ones from the seed crate.'), 'seed-crate');
   if (!growing && field.every((p) => p.state.kind === 'wild')) add('start', t('Start farming: till a plot in the field with the hoe, then plant seeds in it.'), 'field:tropical-lowland');
   if (seeds > 0 && field.some((p) => p.state.kind === 'tilled')) add('empty-plots', t('Tilled plots are waiting. Plant seeds in them.'), 'field:tropical-lowland');
 
@@ -164,7 +164,7 @@ export function guideActivities(state: GameState, touch: boolean): GuideActivity
   return [
     { id: 'farm', title: t('Grow crops'), how: pick(t('Till a plot with the hoe, sow the seeds (press E as each is over its hole), water, then harvest. With the Auto tool (1), E always does the right step.'), t('Till a plot with the hoe, sow the seeds (tap as each is over its hole), water, then harvest. With the Auto tool, the action button always does the right step.')), done: s.harvested > 0 },
     { id: 'care', title: t('Water and compost'), how: t('Watering makes a crop grow {water}% faster and compost {compost}% more, and both give more. Fill the can at the well; make compost at the compost bin.', { water, compost }), done: s.watered > 0 && s.fertilized > 0 },
-    { id: 'sell', title: t('Sell and buy'), how: t('Serve the buyers at the market stall yourself, or sell in bulk to the tengkulak for less. Seeds and saplings are sold there too.'), done: s.sold > 0 },
+    { id: 'sell', title: t('Sell and buy'), how: t('Serve the buyers who come to the market stall yourself, or sell in bulk to the tengkulak for less. Seeds and saplings are sold at the seed kiosk across the road.'), done: s.sold > 0 },
     { id: 'store', title: t('Store your harvest'), how: t('The barn keeps what your backpack can’t carry.'), done: state.warehouse.storage.stacks.length > 0 },
     { id: 'wood', title: t('Chop trees'), how: pick(t('Pick the axe (6) and hold E by a tree. Wood is for building, and the tree grows back.'), t('Pick the axe and hold the action button by a tree. Wood is for building, and the tree grows back.')), done: Object.keys(state.nature.trees).length > 0 },
     { id: 'weeds', title: t('Clear weeds'), how: pick(t('Pick the sickle (7) and press E by a weed patch. Weeds give fiber.'), t('Pick the sickle and tap the action button by a weed patch. Weeds give fiber.')), done: Object.keys(state.nature.weeds).length > 0 },

@@ -300,7 +300,7 @@ function Toolbar(): ReactElement {
               <span className="seed-option__qty">{s.quantity}</span>
             </button>
           ))}
-          <p className="seed-picker__more">{t('More kinds of seeds are sold at the market stall.')}</p>
+          <p className="seed-picker__more">{t('More kinds of seeds are sold at the seed kiosk in the market.')}</p>
         </div>
       )}
       <div className="toolbar" role="toolbar" aria-label={t('Tools')} data-tour="toolbar">
@@ -713,7 +713,7 @@ function BackpackPanel(): ReactElement | null {
           </section>
         );
       })}
-      <p className="hint">{t('Store harvest in the barn and sell it at the market stall, both just west of the field.')}</p>
+      <p className="hint">{t('Store harvest in the barn, just west of the field, and sell it at the market by the west gapura.')}</p>
       </div>
     </aside>
   );

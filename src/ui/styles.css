@@ -5608,3 +5608,249 @@ input[type='range'] {
     font-size: 12px;
   }
 }
+
+/* v1.14: a Journal tab with rewards ready says so, with a red badge and how many. */
+.segmented button {
+  position: relative;
+}
+
+.tab-badge {
+  position: absolute;
+  top: -4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--cabai);
+  color: #fff7ef;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  box-shadow: 0 0 0 2px var(--panel);
+  animation: tab-badge-in 260ms ease-out;
+}
+
+.segmented button.has-reward:not(.is-on) {
+  color: var(--cabai);
+}
+
+@keyframes tab-badge-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-badge {
+    animation: none;
+  }
+}
+
+/*
+ * v1.14: the market stall as a panel down the left side, the world beside it undimmed and the
+ * camera's picture moved right to match: the buyer at the counter, the line behind them and the
+ * farmer across the counter stay in view (the game is played sideways). The bars over the world
+ * step aside meanwhile.
+ */
+.scrim--sheet {
+  background: transparent;
+  place-items: start;
+  padding: 8px 0 8px var(--pad-x);
+  animation: none;
+}
+
+.dialog--sheet,
+.dialog--wide.dialog--sheet {
+  position: relative;
+  width: min(520px, 52%);
+  max-height: 100%;
+  padding: 8px 12px 6px;
+  border-radius: 18px;
+  box-shadow: 6px 0 24px rgba(43, 33, 24, 0.22);
+  animation: sheet-in 220ms ease-out;
+}
+
+.hud:has(.scrim--sheet) :is(.topbar, .hud__top, .hud__bottom, .joystick, .action-touch) {
+  visibility: hidden;
+}
+
+/* A phone on its side is short: the head (coins and the close button) sits beside the tabs,
+   its title kept for screen readers only. */
+.dialog--sheet .dialog__head {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 1;
+  margin: 0;
+  gap: 6px;
+}
+
+.dialog--sheet .dialog__head h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dialog--sheet .dialog__body {
+  gap: 6px;
+  padding-bottom: 4px;
+}
+
+.dialog--sheet .market .segmented {
+  margin-right: 128px;
+}
+
+.dialog--sheet .market .segmented button {
+  min-height: 32px;
+  font-size: 13px;
+}
+
+.dialog--sheet .stall {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  margin-top: 0;
+  gap: 6px 10px;
+}
+
+.dialog--sheet .stall > .buyer {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.dialog--sheet .stall > .buyer--away {
+  min-height: 48px;
+}
+
+.dialog--sheet .stall > .scale {
+  grid-column: 1;
+  grid-row: 2;
+  gap: 4px 8px;
+}
+
+.dialog--sheet .scale__pan {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 34px;
+  padding: 4px 8px;
+}
+
+.dialog--sheet .scale__slot {
+  width: 22px;
+  height: 22px;
+}
+
+.dialog--sheet .scale__slot .item-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.dialog--sheet .stall > .stall__deal {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  align-content: start;
+  gap: 6px;
+}
+
+/* The crates in one row, swiped sideways when there are many kinds. */
+.dialog--sheet .stall > .crates {
+  grid-column: 1;
+  grid-row: 3;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 58px;
+  gap: 5px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.dialog--sheet .stall > .crates:only-child,
+.dialog--sheet .stall > .buyer--away + .crates {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+/* The buyer in three short lines: face, name and kind; what they want; patience and the tip. */
+.dialog--sheet .buyer {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding: 5px 8px;
+  gap: 3px 8px;
+}
+
+.dialog--sheet .buyer__who {
+  grid-column: 1 / -1;
+  grid-auto-flow: column;
+  justify-content: start;
+  align-items: center;
+  gap: 6px;
+}
+
+.dialog--sheet .buyer__talk {
+  grid-column: 1 / -1;
+  gap: 4px;
+}
+
+.dialog--sheet .buyer-face {
+  width: 24px;
+  height: 24px;
+}
+
+.dialog--sheet .buyer__line {
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.dialog--sheet .buyer__tip {
+  font-size: 11px;
+}
+
+.dialog--sheet .crate {
+  gap: 1px;
+  padding: 4px 3px 3px;
+}
+
+.dialog--sheet .crate__name {
+  font-size: 11px;
+}
+
+.dialog--sheet .crate .item-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.dialog--sheet .stall__buttons {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.dialog--sheet .stall__buttons .btn {
+  min-height: 36px;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(-30%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog--sheet {
+    animation: none;
+  }
+}

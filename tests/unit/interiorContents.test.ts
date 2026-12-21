@@ -114,9 +114,9 @@ describe('the facilities with walk-in buildings', () => {
     expect(sparkle().visible).toBe(false);
   });
 
-  it('the old collider boxes of the barn, mill and hut are gone; market and order board keep theirs', () => {
+  it('the old collider boxes of the barn, mill and hut are gone; market, seed kiosk (v1.14) and order board keep theirs', () => {
     const f = buildFacilities(new AssetCache());
-    expect(f.colliders).toHaveLength(2);
+    expect(f.colliders).toHaveLength(3);
     expect(f.buildings.map((b) => b.id)).toEqual(['barn', 'corn-mill', 'sambal-kitchen', 'worker-hut']);
   });
 });

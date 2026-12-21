@@ -20,7 +20,7 @@ import { levelForXp } from '../progression/progression';
 import { BACKPACK_LEVELS, STRUCTURES, getStructure } from '../config/structures';
 import type { PlacedStructure } from '../game/state';
 import { validatePlacement } from '../structures/placement';
-import { migrateTo11 } from './v11';
+import { clearTheWay, migrateTo11 } from './v11';
 import { getFish, getFishingSpot } from '../config/fishing';
 import type { FishingState } from '../fishing/fishing';
 import { NATURE_TREES, TREE_SPECIES, WEED_PATCHES } from '../config/nature';
@@ -28,7 +28,7 @@ import { fullCan, isValidCan } from '../farming/wateringCan';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 /** Where the main quest "Secrets of the lowland" stood in MAIN_QUESTS until v1.13 removed it. */
 export const RETIRED_EXPLORE_INDEX = 9;
@@ -191,6 +191,13 @@ export const MIGRATIONS: MigrationTable = {
     if (at === RETIRED_EXPLORE_INDEX) return { ...d, quests: { ...q, mainProgress: 0 } };
     return { ...d, quests: { ...q, mainIndex: at - 1 } };
   },
+  /**
+   * v14 → v15 (v1.14): the market moved west to a square of its own by the gapura (Bu Sari's
+   * stall, the new seed kiosk, Mbok Ijah's warung, a fruit stall). Anything the player built
+   * there is moved aside (an animal house, with everything in it) or put away to be placed again
+   * for free, as v1.9 did (clearTheWay, v11.ts). Nothing else changes.
+   */
+  14: (d) => clearTheWay(d).data,
 };
 
 /** A container from saved data, if it is a sound one (the full check comes after migrating). */
