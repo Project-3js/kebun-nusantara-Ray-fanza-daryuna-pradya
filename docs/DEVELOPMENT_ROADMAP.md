@@ -1,8 +1,37 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-18.
+Last updated: 2026-12-21.
 
-## Current: v1.12 — A cleaner screen, a short tutorial, and doing it yourself (branch `feature/v1.12-interaktif`, on top of v1.11)
+## Current: v1.13 — A village you can read, sowing that counts, a quieter screen, less waiting (branch `feature/v1.13`, on top of v1.12)
+
+From the owner's QA after trying v1.12 (see CHANGELOG.md). The owner chose: the seed swings slower; a missed seed is lost and the hole tried again; the exploring quest leaves the main quests.
+
+### Implemented
+1. Sowing: a slower swing; a seed beside its hole lost and the hole tried again; planted only with all three holes filled (TD-102).
+2. The village: roads, earth inside and grass outside, boundary stones, a gapura on each road out, twelve street lamps lighting up at night; saved buildings keep their place (TD-103).
+3. Brighter nights; the embung's water like the kali's (TD-104).
+4. A quieter screen: level and save in the Menu; smaller messages and tips (TD-105).
+5. "Secrets of the lowland" out of the main quests; schema 14 (TD-106).
+6. Less of the same: buyers in a hurry, hagglers and bulk buyers; a perfect streak at the workshops; the wait said while crops grow, with something to do (TD-107).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| The seed swings slower; a missed seed doesn't plant and costs a seed | Unit- and browser-tested | `tests/unit/minigames.test.ts`, `e2e/v113.spec.ts` |
+| Street lamps light the roads at night; nights brighter | Unit- and browser-tested; screenshots inspected (emulation) | `tests/unit/village.test.ts`, `e2e/v113.spec.ts`, TESTING.md |
+| Smaller messages; no "1" or dot in the top bar | Browser-tested; screenshots inspected (emulation) | `e2e/v113.spec.ts`, TESTING.md |
+| No main quest outside the village; old saves keep their place | Integration-tested | `tests/integration/v113Migration.test.ts` |
+| Clear roads; earth in the village, grass outside, a visible edge | Unit-tested; screenshots inspected (emulation) | `tests/unit/village.test.ts`, TESTING.md |
+| The embung's water like the kali's | Screenshots inspected (emulation) | TESTING.md |
+| Fewer boring stretches (buyer kinds, streak, the wait) | Unit- and browser-tested | `tests/unit/boredom.test.ts`, `e2e/v113.spec.ts` |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (emulation in Chromium only).
+- The roads are scenery: villagers keep their own ways, and nothing makes the farmer keep to a road.
+- The village's edge follows the terrain's triangles (about 2.7 m), so it is stepped, not smooth.
+
+## v1.12 — A cleaner screen, a short tutorial, and doing it yourself (done; branch `feature/v1.12-interaktif`, on top of v1.11)
 
 From the owner's mentor, in two rounds (see CHANGELOG.md). The wish to play upright was built and turned back at the owner's call; the game stays sideways.
 

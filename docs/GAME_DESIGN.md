@@ -13,7 +13,7 @@ Oil palm is excluded from the game entirely.
 ## Core loop (Built)
 
 1. Till a wild plot with the hoe.
-2. Choose the seeds and sow them (corn, chili or tomato to start): since v1.12 three seeds, one press each while the swinging seed is over its hole; all three in their holes give the crop a 12% head start, two give 5%.
+2. Choose the seeds and sow them (corn, chili or tomato to start): since v1.12 three holes, one press each while the swinging seed is over its hole. Since v1.13 the seed swings slower (2.1 s there and back) and a seed pressed beside its hole is lost (one seed fewer) while the hole waits for another; the plot is planted when all three holes are filled, with a 12% head start if no seed was lost, 5% if one was.
 3. Optionally water it and add compost for a bigger, better harvest.
 4. The crop grows through five visible stages in real time, including while the game is closed.
 5. Harvest when it sparkles: produce plus seeds go to the backpack.
@@ -46,7 +46,7 @@ Rules: items stack (50 produce, 30 seeds, products and compost per stack); full 
 
 ### Market stall (warung)
 Since v1.12 the player sells by hand. Three tabs:
-- **Serve buyers.** Buyers come one at a time (Bu Sari, Pak Budi, Mbak Ayu…), each asking for 1–5 of a harvest, fish or product the player has (1–2 of a product; the day's wanted item three times as often). The player taps the crate of what was asked for once per piece, onto the scale, and taps **Hand over**. The buyer offers 80–92% of the day's price and would pay up to 100–132% of it: **Ask for more** raises the offer by a tenth of the day's price while there is room; the buyer's face shows whether there is (pleased: yes; unsure: no). Asked too much once, the buyer is cross and keeps the offer; twice, they walk off. A buyer waits 32 seconds (a wrong pick costs 4); served within 14 seconds they tip 10%. The next buyer comes 1.2 seconds later; **Not today** sends one away.
+- **Serve buyers.** Buyers come one at a time (Bu Sari, Pak Budi, Mbak Ayu…), each asking for 1–5 of a harvest, fish or product the player has (1–2 of a product; the day's wanted item three times as often). The player taps the crate of what was asked for once per piece, onto the scale, and taps **Hand over**. The buyer offers 80–92% of the day's price and would pay up to 100–132% of it: **Ask for more** raises the offer by a tenth of the day's price while there is room; the buyer's face shows whether there is (pleased: yes; unsure: no). Asked too much once, the buyer is cross and keeps the offer; twice, they walk off. A buyer waits 32 seconds (a wrong pick costs 4); served within 14 seconds they tip 10%. The next buyer comes 1.2 seconds later; **Not today** sends one away. Since v1.13, once 8 pieces have been sold, some buyers are of another kind, named under their face: **In a hurry** (18 s, wants one or two, tips 30% within 11 s, walks off at the first refusal), **Loves to haggle** (opens at 62–72% of the day's price but would pay 105–130%, takes three refusals, never tips), **Buys in bulk** (5–10 pieces of something the player has plenty of, or 3–4 products; 48 s; a 15% bonus for the whole lot instead of a tip). About two buyers in five are ordinary; the tutorial's buyer always is.
 - **Tengkulak.** The middleman buys any amount of anything sellable at once, at 70% of the day's price (rounded down, at least 1): quick, and cheaper.
 - **Buy.** Seeds and compost.
 Sales take from the backpack first, then the barn (see “Market prices” below for the day's price). The shop sells seeds of growable crops (half the crop’s price, at least 2 coins) and compost (10 coins). Seeds are never bought back, so seeds can’t be farmed for coins.
@@ -64,7 +64,7 @@ Three orders from villagers (Bu Sari, Pak Budi, Warung Mbok Ijah and others), ea
 | | | Tomato sauce (saus tomat) | 3 tomato | 1 min 30 s | 48 |
 | | | Spiced corn crisps (marning jagung) | 3 corn, 1 chili | 1 min 40 s | 42 |
 
-Every product is worth more than its ingredients. Since v1.12 a recipe is **made by hand**: a short task (5–8 seconds) that depends on the recipe, then the batch is in the backpack (or the barn) at once; a great job makes one extra. Or it is **queued** as before and the building makes it in the time above, with no bonus. Levels: 2/3/4 queue slots and 6/10/15 storage; upgrades cost 100 then 250 (mill) and 200 then 400 (kitchen). Ingredients are taken when a job is queued or the hand task is done.
+Every product is worth more than its ingredients. Since v1.12 a recipe is **made by hand**: a short task (5–8 seconds) that depends on the recipe, then the batch is in the backpack (or the barn) at once; a great job makes one extra. Since v1.13 every third great batch in a row (by hand, any recipe) makes one more again (a perfect streak, shown as three dots under the result; anything less starts it again). Or it is **queued** as before and the building makes it in the time above, with no bonus. Levels: 2/3/4 queue slots and 6/10/15 storage; upgrades cost 100 then 250 (mill) and 200 then 400 (kitchen). Ingredients are taken when a job is queued or the hand task is done.
 
 | Task | How | Recipes |
 | --- | --- | --- |
@@ -378,6 +378,16 @@ From the mentor's review: too many buttons on the screen, a tutorial that was to
 - **Doing it yourself.** Sowing (core loop), serving buyers (market stall), making goods by hand (production). The old quick ways stay but cost something: the tengkulak pays 70%, the queue takes its time with no bonus, hired workers are a mid-game purchase.
 - **One message at a time.** Messages (a quest done, a level, a sale) are shown one at a time in one place above the controls, with "+2" for those waiting; while others wait each stays 1.8 s, the last 3.2 s (warnings 4.2 s); a tap sends one away.
 - **The flow.** The Guide opens with how the game goes: Grow (till, sow, water, harvest) › Make (goods by hand in a workshop) › Sell (serve buyers at the stall) › Expand (level up, open new regions); the quest card at the top always shows the next step, and the tutorial's last card says the same.
+
+## A village you can read, and less waiting (v1.13)
+
+From the owner's QA after trying v1.12: sowing too fast and missed seeds planted anyway, nights too dark, messages too big, a main quest out where not everyone goes, a "1" and a dot nobody understood, green ground hiding what can be used, a world that felt endless, the embung's water unlike the river's, and the boring stretches.
+
+- **The village.** Bare earth inside an oval of about 54 × 44 m round the farm, grass outside, white boundary stones along the edge. Pale roads with darker edges join the farmhouse, well, field gate, order board, barn, market, warung, workers' hut, mill, sambal kitchen, fruit trees, paddies and the embung's landing; three main roads go out through a **gapura** (whitewashed pillars, red brick footings and caps, red and white pennants, a lantern) to the region passes. Twelve **street lamps** at the junctions glow at night with a pool of light, the nearest lighting their surroundings. Roads are scenery: walking is free, and villagers keep their ways. The meadow's weed patches, the woodlot, the old shrine and the far kali are out in the grass.
+- **Nights** are brighter; the **embung's water** is the kali's.
+- **A quieter screen.** The top bar shows only coins and the day, season and weather; the level, XP and the save state are in the Menu. Messages and tips are smaller; a message sits at the top, just before the backpack and the Menu.
+- **Main quests** stay in the village: "Secrets of the lowland" is gone from the chain (the places and their rewards stay).
+- **Less of the same.** Buyers of different kinds once the stall is known; a perfect streak at the workshops; while crops grow, after 10 s of doing nothing the game says how long the wait is and suggests something livelier first (fishing, making goods, serving buyers).
 
 ## Languages (v1.3)
 

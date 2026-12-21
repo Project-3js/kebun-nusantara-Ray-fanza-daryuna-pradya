@@ -2,6 +2,45 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.13.0] — 2026-12-21 — A village you can read: roads, a gapura on each road out, street lamps; sowing that counts; a quieter screen; less waiting (branch `feature/v1.13`, on top of v1.12)
+
+From the owner's QA after trying v1.12: the sowing seed still swings too fast; a seed that misses its hole is planted anyway, so pressing at random works just as well; nights are too dark (street lamps, say); messages are too big; the main quest out beyond the village is easy to miss (its gold sparkle looks like a lantern) and not everyone wants to explore; the "1" and the dot in the top bar look like money and nobody knows what they are; the roads should be clear and the ground not green, so what can be used stands out; the village's ground should differ from outside it (the world feels endless, and sometimes as if there is nothing more); the embung's water should look like the river's; and the boring stretches should be fixed. The owner chose: the seed swings slower while sowing; a missed seed is lost and the hole tried again; the exploring quest is taken out of the main quests (the places stay).
+
+### Changed: sowing counts
+- The seed swings **slower**: 2.1 s there and back (was 1.3 s).
+- A press with the seed **beside** its hole: the seed is **lost** (one seed fewer in the backpack, "Missed: −1 seed" over the row, "1 lost" beside it) and the **same hole** waits for another. The plot is planted only when all three holes are filled. No seed lost: a 12% head start; one lost: 5%; more: none. Out of seeds after a miss, the sowing ends ("Out of seeds: the ones that missed their holes are lost.") and the plot stays tilled. Walking off stops it; only seeds already missed are gone.
+
+### Added: the village
+- **Roads.** Pale packed-earth roads with darker worn edges join the farmhouse, the well, the field gate, the order board, the barn, the market, the warung, the workers' hut, the mill, the sambal kitchen, the fruit trees, the paddies and the embung's landing. Three main roads leave the village for the region passes (west, east and north). The roads are drawn on the ground: nobody has to keep to them, and the villagers walk the ways they always did.
+- **Village ground.** Inside the village the ground is bare, swept earth (the field's beds a darker earth); outside, the grass begins. The edge is marked by small white boundary stones. Grass tufts mostly stay outside; no tree, bush or rock stands on a road.
+- **A gapura** where each main road leaves the village: two whitewashed pillars with red brick footings and caps, a beam with red and white pennants, and a lantern.
+- **Street lamps.** Twelve lamps (a wooden post, an arm over the road, a tin shade) at the junctions and by the places the farmer works at night. After dark they glow with a pool of light on the ground, and the nearest share the real lights with the farmer's torches and lanterns (as many as the graphics quality allows).
+- A farm saved before v1.13 with a building where a lamp, a gapura or a stone now stands keeps its building; the lamp, gapura or stone makes way. New buildings can't be put on them.
+
+### Changed: brighter nights, and the embung's water
+- With **Brighter nights** on (the default) the moonlight and the sky's light at night are stronger (sun 0.9 → 1.2, sky 1.55 → 1.95, exposure 0.95 → 1.0); off, a little brighter too.
+- The **embung** has the same water as the kali that runs into it: the same blue, the same light streaks (as soft ripples that drift slowly), the same transparency.
+
+### Changed: a quieter screen
+- The top bar's left keeps only the **coins** and the **day, season and weather**. The **level** ("1") and the **save dot** are gone from the screen: the **Menu** now shows the level, the XP bar ("{into} / {needed} XP to the next level"; on a phone on its side, one line with the numbers only), the region and whether the farm is saved ("Saved automatically", "Saving…", "Last save failed").
+- **Messages are smaller**: narrower (at most 340 px or 34% of the width, 33% on a narrow phone; was 440 px or 46%), smaller text (12.5 px) and less padding, and they sit in the top bar's free stretch just before the backpack and the Menu, so they no longer cover the coins or the day. Tips too: smaller text and buttons, three lines at most.
+
+### Changed: the main quests stay in the village
+- "Secrets of the lowland" (discover two hidden places) is no longer a main quest: the next one follows straight on. The hidden places are still there to find, with their rewards.
+
+### Added: less of the same
+- **Buyers of different kinds**, once the stall is known (8 pieces sold): **In a hurry** (18 s of patience, wants one or two, tips 30% if served within 11 s), **Loves to haggle** (opens low, has room above the day's price, walks off only after the third refusal, never tips), **Buys in bulk** (5 to 10 pieces of something you have plenty of, or 3 to 4 products; 48 s of patience; a 15% bonus for the whole lot instead of a tip). A label under the buyer's name says which, and the line under the patience bar says what it means. The tutorial's buyer is always an ordinary one.
+- **A perfect streak** at the workshops: every third perfect batch in a row, by hand, gives one more on top of the great job's extra ("Perfect streak! You made … two extra."). Three dots under the result show the streak; anything less than perfect starts it again. Not saved: a streak lasts a session.
+- **While crops grow**: with everything planted watered and growing, the game suggests something to do after 10 seconds of doing nothing (was 35), and says how long the wait is ("Next harvest in about 2 min."). The livelier things come first: fishing, making goods at the mill, serving buyers, the order board, the villagers, compost, then chopping wood.
+
+### Save
+- **Schema 13 → 14** (explicit, tested): main quests are kept by their place in the list, so a farm that was on the removed quest moves on to the next one with its progress at 0; a farm past it keeps its place; a farm before it is unchanged. Nothing else changes. Buyers, the perfect streak and a sowing in progress are not saved.
+
+### Tests
+- Unit: the village (earth inside and grass outside, the farm and the market inside, the meadow, the woodlot and the old shrine outside; every road off the water and the paddies and through the villagers' roads home; every lamp beside a road and clear of everything on the farm; a gapura on each main road at the edge, its pillars off the road; the boundary stones; lamps and gapura giving way to a building saved before, and coming back when it moves; placement rules unchanged so saved buildings always load). Sowing's slower swing and head starts by seeds lost. Buyers of each kind (when they come, what they ask, patience, tips, refusals, the bulk bonus, paid in one go). The perfect streak. The wait (time to the next harvest, the order of suggestions, when it counts as waiting).
+- Integration: the schema 14 migration (before, on, past and after the removed quest).
+- End-to-end on a computer and a phone on its side (`e2e/v113.spec.ts`): a missed seed lost and the hole tried again, a smaller head start, out of seeds ends it; sowing by pressing E in time and by tapping the row in time (the presses timed in the page against the swing); street lamps lighting up at night and going dark by day; the top bar with only coins and the weather, the level and the save in the Menu; a bulk buyer and its bonus; a buyer in a hurry served by taps; the wait said while crops grow. Older specs: the sowing helper now times each press over its hole; the torch test shares its light with the lamps.
+
 ## [1.12.0] — 2026-12-18 — A cleaner screen, a short tutorial, and doing it yourself: sowing, serving buyers, making goods by hand (branch `feature/v1.12-interaktif`, on top of v1.11)
 
 From the owner's mentor, in two rounds. First: too many buttons on the screen (put them in a menu), a tutorial that is too long (make it mandatory, only the core, words in one place, say to choose the seed before planting), and the game should be played upright, truly for phones (built, then turned back at the owner's call: the game stays sideways). Then, after trying it: the flow still confuses, the gameplay feels automatic and samey, selling and milling are just pressing a button, and achievement messages pile down the screen. The owner chose: only the backpack on screen and the rest in a Menu; the game played sideways (a phone held upright is asked to turn, a computer fills its window); the tutorial's words under the top bar; all of it in one v1.12; serving buyers at the stall; a different hand task per kind of work; the old quick ways kept but costing something.
