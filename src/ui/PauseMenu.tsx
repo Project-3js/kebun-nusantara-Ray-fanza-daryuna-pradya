@@ -14,6 +14,12 @@ import { useT } from './useT';
 export function PauseMenu(): ReactElement {
   const { store, commands } = useGame();
   const badge = useUi(store, (s) => s.journalBadge);
+  const level = useUi(store, (s) => s.level);
+  const xpRatio = useUi(store, (s) => s.xpRatio);
+  const xpInto = useUi(store, (s) => s.xpInto);
+  const xpNeeded = useUi(store, (s) => s.xpNeeded);
+  const regionName = useUi(store, (s) => s.regionName);
+  const saving = useUi(store, (s) => s.saving);
   const t = useT();
   const [view, setView] = useState<'menu' | 'settings'>('menu');
   const [busy, setBusy] = useState(false);
@@ -34,6 +40,23 @@ export function PauseMenu(): ReactElement {
 
   return (
     <Dialog title={t('Menu')} onClose={() => commands.resume()}>
+      {/* v1.13: the farmer's level and the save, said in words, here rather than on the screen. */}
+      <div className="menu-status">
+        <div className="menu-status__level" aria-label={t('Level {level}, {into} of {needed} XP to the next level', { level, into: xpInto, needed: xpNeeded })}>
+          <strong>{t('Level {level}', { level })}</strong>
+          <span className="menu-status__bar">
+            <span style={{ width: `${Math.round(xpRatio * 100)}%` }} />
+          </span>
+          <span className="menu-status__xp">
+            {t('{into} / {needed} XP', { into: xpInto, needed: xpNeeded })}
+            <span className="menu-status__xp-more"> {t('to the next level')}</span>
+          </span>
+        </div>
+        <div className="menu-status__save">
+          <span>{regionName}</span>
+          <span className={`menu-status__saved menu-status__saved--${saving}`}>{saving === 'error' ? t('Last save failed') : saving === 'saving' ? t('Saving…') : t('Saved automatically')}</span>
+        </div>
+      </div>
       <div className="pause-list">
         <button className="btn btn--primary" onClick={() => commands.resume()}>
           {t('Resume')}

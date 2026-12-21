@@ -2,7 +2,9 @@ import { BEDTIME_HOUR } from '../config/environment';
 import { getItem } from '../config/items';
 import { slotFor } from '../config/gameConfig';
 import { canSleep } from '../sleep/sleep';
-import { COMPOST_SPEEDUP, WATER_SPEEDUP, isPaddy, isReady, isWatered, paddyNeedsWater } from '../farming/farming';
+import { COMPOST_SPEEDUP, WATER_SPEEDUP, isPaddy, isReady, isWatered, paddyNeedsWater, plotRemainingMs } from '../farming/farming';
+import { recipesFor } from '../config/production';
+import { handMadeAvailability } from '../economy/production';
 import { totalSeeds } from '../farming/farmProps';
 import type { GameState } from '../game/state';
 import { claimableCount } from '../game/worldView';
@@ -105,17 +107,45 @@ export function suggestion(state: GameState, now: number, skip: ReadonlySet<stri
   if (produce.reduce((n, s) => n + s.quantity, 0) >= 6) add('sell', t('Sell some of your harvest at the market for coins.'), 'market');
   if (claimableCount(state) > 0) add('reward', t('A reward is waiting in your Journal.'), null);
 
-  // While crops grow, there is plenty else to do.
+  // While crops grow, there is plenty else to do. v1.13: how long the wait is comes first, and
+  // the livelier things (fishing, making goods, serving buyers) before chopping wood.
   if (growing) {
-    add('wait-chop', t('While crops grow: chop trees for wood with the axe. Wood is for building.'), null);
-    add('wait-orders', t('While crops grow: see what villagers want at the order board.'), 'order-board');
-    add('wait-talk', t('While crops grow: talk to the villagers. Some have jobs for you.'), 'warung');
-    if (produce.some((s) => s.quantity >= 4)) add('wait-compost', t('While crops grow: make compost from 4 of any crop at the compost bin.'), 'compost-bin');
+    const wait = nextHarvestMs(state, now);
+    const when = wait === null ? '' : wait < 60_000 ? t('Next harvest in under a minute.') : t('Next harvest in about {n} min.', { n: Math.round(wait / 60_000) });
+    const w = (text: string): string => (when ? `${when} ${text}` : text);
     // v1.10: fishing at the embung.
-    if (fishLeft(state, 'embung', now) > 0) add('wait-fish', t('While crops grow: go fishing at the landing by the embung.'), 'fishing:embung');
+    if (fishLeft(state, 'embung', now) > 0) add('wait-fish', w(t('While crops grow: go fishing at the landing by the embung.')), 'fishing:embung');
+    if (recipesFor('corn-mill').some((r) => handMadeAvailability(state, 'corn-mill', r).ok)) add('wait-make', w(t('While crops grow: make goods by hand at the mill. They sell for more.')), 'corn-mill');
+    if (produce.length > 0) add('wait-sell', w(t('While crops grow: serve the buyers at the market stall.')), 'market');
+    add('wait-orders', w(t('While crops grow: see what villagers want at the order board.')), 'order-board');
+    add('wait-talk', w(t('While crops grow: talk to the villagers. Some have jobs for you.')), 'warung');
+    if (produce.some((s) => s.quantity >= 4)) add('wait-compost', w(t('While crops grow: make compost from 4 of any crop at the compost bin.')), 'compost-bin');
+    add('wait-chop', w(t('While crops grow: chop trees for wood with the axe. Wood is for building.')), null);
   }
   return out[0] ?? null;
 }
+
+/** How long until the first growing crop is ready (v1.13); null when nothing is growing. */
+export function nextHarvestMs(state: GameState, now: number): number | null {
+  let best: number | null = null;
+  for (const p of state.plots) {
+    if (p.state.kind !== 'planted' || isReady(p, now)) continue;
+    const left = plotRemainingMs(p, now);
+    if (best === null || left < best) best = left;
+  }
+  return best;
+}
+
+/**
+ * Nothing on the farm needs the farmer now and something is growing (v1.13): the wait the
+ * game fills with a suggestion sooner than when the player has simply stopped.
+ */
+export function waitingOnCrops(state: GameState, now: number): boolean {
+  const first = suggestion(state, now, NOTHING_SAID);
+  return first !== null && first.id.startsWith('wait-');
+}
+
+const NOTHING_SAID: ReadonlySet<string> = new Set();
 
 export interface GuideActivity {
   id: string;

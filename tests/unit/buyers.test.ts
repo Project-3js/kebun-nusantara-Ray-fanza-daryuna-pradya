@@ -28,7 +28,7 @@ function ok(r: { ok: true; state: GameState } | { ok: false; message: string }):
 
 const farmer = (items: Record<string, number>, over: Partial<GameState> = {}): GameState => ({ ...createNewGameState(T0), backpack: bag(items), ...over });
 
-const buyer = (over: Partial<Buyer> = {}): Buyer => ({ id: 1, name: 'Bu Sari', look: 0, itemId: 'corn', quantity: 3, price: 10, offer: 9, max: 11, refusals: 0, onScale: 0, arrivedAt: T0, lostMs: 0, line: 'ask', ...over });
+const buyer = (over: Partial<Buyer> = {}): Buyer => ({ id: 1, kind: 'regular', name: 'Bu Sari', look: 0, itemId: 'corn', quantity: 3, price: 10, offer: 9, max: 11, refusals: 0, onScale: 0, arrivedAt: T0, lostMs: 0, line: 'ask', ...over });
 
 describe('a new buyer', () => {
   const stock = [
@@ -104,7 +104,7 @@ describe('serving a buyer', () => {
 
   it('a quick sale earns a tip; a slow one does not', () => {
     const b = buyer({ offer: 10, quantity: 3 });
-    expect(saleOf(b, T0 + 5_000)).toEqual({ unit: 10, total: 30, tip: 3 });
+    expect(saleOf(b, T0 + 5_000)).toEqual({ unit: 10, total: 30, tip: 3, bonus: 0 });
     expect(saleOf(b, T0 + BUYER.tipWithinMs + 1).tip).toBe(0);
     // Wrong picks eat into the time for a tip too.
     expect(saleOf({ ...b, lostMs: BUYER.tipWithinMs }, T0 + 1).tip).toBe(0);

@@ -191,7 +191,7 @@ test('a farm saved by v1.8 loads: the workshops added, a coop in the way moved w
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
-  await expect(page.locator('.save-dot--saved')).toBeVisible();
+  await expect(page.locator('.hud')).toHaveAttribute('data-saving', 'saved');
   // Saved again in v1.9's shape: the coop moved off the tea house's site, the fence put away.
   await expect.poll(async () => ((await readSavedJson(page, 'buildings')) as unknown[]).length).toBe(5);
   const structures = (await readSavedJson(page, 'structures')) as typeof record.data.structures;

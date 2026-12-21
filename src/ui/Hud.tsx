@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
 import { useGame } from '../app/GameContext';
 import { useUi, type UiSnapshot, type UiStore } from '../app/uiStore';
 import { TOOLS, type ToolId } from '../farming/farming';
@@ -19,28 +19,14 @@ function TopBar(): ReactElement {
   const { store, commands } = useGame();
   const used = useUi(store, (s) => s.backpackUsed);
   const capacity = useUi(store, (s) => s.backpackCapacity);
-  const saving = useUi(store, (s) => s.saving);
   const coins = useUi(store, (s) => s.coins);
-  const level = useUi(store, (s) => s.level);
-  const xpRatio = useUi(store, (s) => s.xpRatio);
-  const xpInto = useUi(store, (s) => s.xpInto);
-  const xpNeeded = useUi(store, (s) => s.xpNeeded);
-  const regionName = useUi(store, (s) => s.regionName);
   const badge = useUi(store, (s) => s.journalBadge);
   const t = useT();
   return (
     <div className="topbar">
+      {/* v1.13: the level (a "1" taken for money) and the save light (a dot nobody could read)
+          moved into the Menu; up here, the coins and the day. */}
       <div className="topbar__left" data-tour="status">
-        <div className="level-pill" style={{ '--xp': xpRatio.toFixed(3) } as CSSProperties} aria-label={t('Level {level}, {into} of {needed} XP to the next level', { level, into: xpInto, needed: xpNeeded })} title={`${xpInto} / ${xpNeeded} XP`}>
-          <span className="level-pill__num">{level}</span>
-          <span className="level-pill__bar">
-            <span style={{ width: `${Math.round(xpRatio * 100)}%` }} />
-          </span>
-        </div>
-        <div className="region-pill">
-          <span className="region-pill__name">{regionName}</span>
-          <span className={`save-dot save-dot--${saving}`} title={saving === 'error' ? t('Last save failed') : t('Progress saves automatically')} />
-        </div>
         <div className="coin-pill">
           <Coins amount={coins} />
         </div>
@@ -511,7 +497,8 @@ function ActionControl(): ReactElement | null {
  */
 /**
  * Sowing (v1.12): the seed swings along the row; the action button (or a tap here) drops it.
- * Each seed has its hole; the one to aim for glows.
+ * The holes are filled in turn; the one to aim for glows. v1.13: a seed dropped beside it is
+ * lost ("−1 seed") and that hole waits for another.
  */
 function SowingBar(): ReactElement | null {
   const { store, commands } = useGame();
@@ -532,20 +519,27 @@ function SowingBar(): ReactElement | null {
   }, [startedAt]);
   if (!sow) return null;
   return (
-    <div className="sow" role="status" aria-label={t('Sowing')}>
+    <div className="sow" role="status" aria-label={t('Sowing')} data-started-at={sow.startedAt}>
       <p className="sow__say">{device === 'touch' ? t('Tap when the seed is over the glowing hole.') : t('Press E when the seed is over the glowing hole.')}</p>
       <button className="sow__row" onPointerDown={(e) => {
         e.preventDefault();
         commands.interact(e.timeStamp);
       }} aria-label={t('Drop the seed')}>
         {Array.from({ length: sow.seeds }, (_, i) => {
-          const done = sow.results[i];
-          const state = done === true ? 'hit' : done === false ? 'miss' : i === sow.seed ? 'next' : 'wait';
+          const state = i < sow.seed ? 'hit' : i === sow.seed ? 'next' : 'wait';
           return <span key={i} className={`sow__hole sow__hole--${state}`} style={{ left: `${sowHole(i) * 100}%` }} />;
         })}
         <span ref={marker} className="sow__seed" />
+        {sow.missedAt !== null && (
+          <span key={sow.missedAt} className="sow__miss" aria-hidden="true">
+            {t('Missed: −1 seed')}
+          </span>
+        )}
       </button>
-      <span className="sow__count">{t('Seed {n} of {total}', { n: Math.min(sow.seed + 1, sow.seeds), total: sow.seeds })}</span>
+      <span className="sow__count">
+        {t('Seed {n} of {total}', { n: Math.min(sow.seed + 1, sow.seeds), total: sow.seeds })}
+        {sow.misses > 0 && <span className="sow__lost"> · {t('{n} lost', { n: sow.misses })}</span>}
+      </span>
     </div>
   );
 }
@@ -785,6 +779,7 @@ export function Hud(): ReactElement {
   const { store } = useGame();
   const device = useUi(store, (s) => s.inputDevice);
   const placing = useUi(store, (s) => s.placing);
+  const saving = useUi(store, (s) => s.saving);
   const sleeping = useUi(store, (s) => s.sleeping);
   // On a touch screen a tip sits where the quest card is; the card steps aside meanwhile.
   // v1.10: suggestions live in the quest card, so only a first-meeting tip takes its place.
@@ -795,7 +790,7 @@ export function Hud(): ReactElement {
   return (
     // v1.12: one layout, the phone's, played sideways; `hud--keys` adds the keyboard's keys to
     // the buttons (and leaves the joystick out: W A S D walk).
-    <div className={`hud hud--touch${device === 'desktop' ? ' hud--keys' : ''}${sleeping !== 'none' ? ' hud--asleep' : ''}${tip ? ' hud--tip' : ''}${fishing ? ' hud--fishing' : ''}${landed ? ' hud--catch' : ''}`}>
+    <div data-saving={saving} className={`hud hud--touch${device === 'desktop' ? ' hud--keys' : ''}${sleeping !== 'none' ? ' hud--asleep' : ''}${tip ? ' hud--tip' : ''}${fishing ? ' hud--fishing' : ''}${landed ? ' hud--catch' : ''}`}>
       {/* Also while placing: the joystick walks the farmer, a finger elsewhere moves the building. */}
       <Joystick />
       <TopBar />

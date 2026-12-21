@@ -50,7 +50,8 @@ export const MAIN_QUESTS: readonly QuestDefinition[] = [
   { id: 'main-extra-hands', title: 'Extra hands', description: 'Hire a worker at the worker hut.', objective: { kind: 'hire', count: 1 }, reward: { coins: 40, xp: 30 } },
   { id: 'main-sambal', title: 'Sambal season', description: 'Build the sambal kitchen.', objective: { kind: 'own-building', buildingId: 'sambal-kitchen' }, reward: { coins: 50, xp: 40 } },
   { id: 'main-pineapple', title: 'Sweet as pineapple', description: 'Harvest 3 pineapples.', objective: { kind: 'harvest', count: 3, cropId: 'pineapple' }, reward: { coins: 80, xp: 60 } },
-  { id: 'main-explore', title: 'Secrets of the lowland', description: 'Discover 2 hidden places.', objective: { kind: 'discover', count: 2 }, reward: { coins: 60, xp: 50 } },
+  // (v1.13: "Secrets of the lowland", discover 2 hidden places, stood here: the places are out
+  // of the village and not everyone explores. They are still there to find. Saves: schema 14.)
   { id: 'main-highland', title: 'Up into the hills', description: 'Open the gate to the Highland Plantation (level 5).', objective: { kind: 'unlock-region', regionId: 'highland-plantation' }, reward: { coins: 100, xp: 80, items: [{ itemId: 'seed-tea', quantity: 4 }] } },
   { id: 'main-first-tea', title: 'First flush', description: 'Harvest 5 tea.', objective: { kind: 'harvest', count: 5, cropId: 'tea' }, reward: { coins: 120, xp: 100 } },
   { id: 'main-spice', title: 'The spice road', description: 'Open the gate to the Spice Garden (level 7).', objective: { kind: 'unlock-region', regionId: 'spice-garden' }, reward: { coins: 150, xp: 120, items: [{ itemId: 'seed-ginger', quantity: 4 }, { itemId: 'seed-lemongrass', quantity: 2 }] } },

@@ -28,7 +28,10 @@ import { fullCan, isValidCan } from '../farming/wateringCan';
 import type { NatureState, TreeState } from '../game/state';
 
 /** Bump when the shape of GameState changes, and add a migration from the old version. */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
+
+/** Where the main quest "Secrets of the lowland" stood in MAIN_QUESTS until v1.13 removed it. */
+export const RETIRED_EXPLORE_INDEX = 9;
 
 /** Rice seedlings every farm gets with the paddies (v1.4), to try them straight away. */
 export const PADDY_GIFT = { itemId: 'seed-rice', quantity: 4 } as const;
@@ -173,6 +176,20 @@ export const MIGRATIONS: MigrationTable = {
     const tut = d.tutorial;
     if (!isRecord(tut) || typeof tut.status !== 'string' || !Number.isInteger(tut.stepIndex) || !Array.isArray(tut.seen)) return d;
     return { ...d, tutorial: migrateV14Tutorial({ status: tut.status, stepIndex: tut.stepIndex as number, seen: tut.seen.filter((e): e is string => typeof e === 'string') }) };
+  },
+  /**
+   * v13 → v14 (v1.13): the main quest "Secrets of the lowland" (discover two hidden places out
+   * of the village) is no longer in the chain. A farm past it keeps its place (one step back in
+   * the shorter list); a farm on it moves on to the next main quest, from the start; before it,
+   * nothing changes. Nothing else changes.
+   */
+  13: (d) => {
+    const q = d.quests;
+    if (!isRecord(q) || !Number.isInteger(q.mainIndex)) return d;
+    const at = q.mainIndex as number;
+    if (at < RETIRED_EXPLORE_INDEX) return d;
+    if (at === RETIRED_EXPLORE_INDEX) return { ...d, quests: { ...q, mainProgress: 0 } };
+    return { ...d, quests: { ...q, mainIndex: at - 1 } };
   },
 };
 

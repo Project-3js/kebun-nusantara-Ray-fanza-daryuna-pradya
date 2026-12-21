@@ -21,6 +21,18 @@ export function qualityOf(score: number): CraftQuality {
 
 /** Extra pieces made by a great job. */
 export const GREAT_BONUS = 1;
+/**
+ * v1.13: every this-many perfect batches in a row (any recipe, by hand) gives one more on top:
+ * a reason to keep each task tidy rather than rush it.
+ */
+export const STREAK_EVERY = 3;
+
+/** The streak after a batch of this quality, and the extra it earns (0 or 1). */
+export function nextStreak(count: number, quality: CraftQuality): { count: number; bonus: number } {
+  if (quality !== 'great') return { count: 0, bonus: 0 };
+  const next = count + 1;
+  return { count: next, bonus: next % STREAK_EVERY === 0 ? 1 : 0 };
+}
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
@@ -235,10 +247,12 @@ export function roastScore(s: RoastState): number {
 // ---------------------------------------------------------------- sowing a plot
 
 /**
- * Sowing (v1.12): a seed swings back and forth over the row; a press drops it. Three seeds,
- * each over its own planting hole. Dropped in the hole, the crop gets a head start.
+ * Sowing (v1.12): a seed swings back and forth over the row; a press drops it. Three holes,
+ * each to be filled in turn. v1.13: slower, and a seed dropped beside its hole is lost (one
+ * seed fewer) and the hole must be tried again; the plot is planted only when all three holes
+ * are filled, with a head start if no seed, or only one, was lost.
  */
-export const SOW = { seeds: 3, periodMs: 1300, holes: [0.2, 0.5, 0.8], halfWidth: 0.12 } as const;
+export const SOW = { seeds: 3, periodMs: 2100, holes: [0.2, 0.5, 0.8], halfWidth: 0.12 } as const;
 
 /** Where the swinging seed is, 0 (left end of the row) to 1 (right end). */
 export function sowMarker(ms: number): number {
@@ -254,7 +268,7 @@ export function sowHit(seed: number, ms: number): boolean {
   return Math.abs(sowMarker(ms) - sowHole(seed)) <= SOW.halfWidth;
 }
 
-/** The head start, as a share of the crop's growing time, for seeds dropped in their holes. */
-export function sowHeadStart(hits: number): number {
-  return hits >= SOW.seeds ? 0.12 : hits === SOW.seeds - 1 ? 0.05 : 0;
+/** The head start, as a share of the crop's growing time, by the seeds lost on the way (v1.13). */
+export function sowHeadStart(misses: number): number {
+  return misses <= 0 ? 0.12 : misses === 1 ? 0.05 : 0;
 }

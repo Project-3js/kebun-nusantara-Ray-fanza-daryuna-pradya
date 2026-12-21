@@ -5329,3 +5329,282 @@ input[type='range'] {
     overflow: hidden;
   }
 }
+
+/* Sowing (v1.13): a seed dropped beside its hole is lost. */
+.sow__hole--hit {
+  background: radial-gradient(circle at 50% 60%, #7fbf5a 0 35%, #3b2616 36%);
+}
+
+.sow__miss {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--cabai);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: sow-missed 1.2s ease-out forwards;
+}
+
+.sow__lost {
+  color: var(--cabai);
+}
+
+@keyframes sow-missed {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+
+  15% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  75% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+/* v1.13: the level and the save, in the Menu. */
+.menu-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+  background: var(--santan-2);
+}
+
+.menu-status__level {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.menu-status__bar {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.menu-status__bar span {
+  display: block;
+  height: 100%;
+  background: var(--daun);
+}
+
+.menu-status__xp {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.menu-status__save {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.menu-status__saved--saved {
+  color: var(--daun);
+  font-weight: 700;
+}
+
+.menu-status__saved--error {
+  color: var(--cabai);
+  font-weight: 700;
+}
+
+/* v1.13: messages smaller ("still too big"): one line of small text, narrower. */
+.toasts {
+  width: min(340px, 40cqw);
+}
+
+.toast {
+  padding: 6px 12px;
+  min-height: 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+  border-radius: 12px;
+}
+
+.toast__more {
+  font-size: 10.5px;
+  padding: 0 6px;
+}
+
+/*
+ * v1.13: tips are smaller still: smaller text (three lines at most) and smaller buttons, so the
+ * card is a note at the side rather than a panel over the farm.
+ */
+.hint-chip {
+  gap: 3px 8px;
+  padding: 7px 10px;
+  border-left-width: 4px;
+  border-radius: 12px;
+}
+
+.hint-chip__icon {
+  width: 22px;
+  height: 22px;
+}
+
+.hint-chip__icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.hint-chip__text,
+.hud--touch .hint-chip__text {
+  font-size: 12px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hint-chip__actions {
+  gap: 6px;
+}
+
+.hint-chip__actions .btn {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.hud--touch .hint-chip {
+  width: min(320px, 40cqw);
+}
+
+/* v1.13: what sort of buyer this is, under their name. */
+.buyer__kind {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--kunyit);
+  color: #3a2a12;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.buyer--hurried .buyer__kind {
+  background: #e8604a;
+  color: #fff;
+}
+
+.buyer--haggler .buyer__kind {
+  background: #7d5ba6;
+  color: #fff;
+}
+
+.buyer--bulk .buyer__kind {
+  background: var(--daun);
+  color: #fff;
+}
+
+.buyer--hurried .buyer__wait-fill {
+  background: #e8604a;
+}
+
+/* v1.13: the perfect streak under a hand-made result. */
+.craft__streak {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.craft__streak-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.craft__streak-dots > span {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--kunyit-deep);
+  border-radius: 50%;
+}
+
+.craft__streak-dots > span.is-on {
+  background: var(--kunyit);
+}
+
+.craft__streak.is-bonus {
+  color: var(--kunyit-deep);
+  animation: hint-in 260ms ease-out;
+}
+
+/*
+ * v1.13: a message sits in the top bar's free stretch, just before the backpack and the Menu,
+ * so it never covers the coins or the day (centred, a long one reached over them on a phone).
+ */
+.toasts {
+  left: auto;
+  right: calc(var(--pad-r) + 152px);
+  transform: none;
+  justify-items: end;
+  width: min(340px, 34cqw);
+}
+
+/* On a phone on its side the Menu's status takes one line, so the buttons stay in view. */
+@media (max-height: 460px) {
+  .menu-status {
+    margin-bottom: 8px;
+    padding: 6px 10px;
+  }
+
+  .menu-status__level {
+    grid-template-columns: auto minmax(40px, 1fr) auto;
+  }
+
+  .menu-status__xp {
+    grid-column: auto;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .menu-status__xp-more {
+    display: none;
+  }
+
+  .menu-status__save > span:first-child {
+    display: none;
+  }
+}
+
+/* A narrow phone: the backpack and the Menu take less room, the day pill as much; keep clear of both. */
+@media (max-width: 700px) {
+  .toasts {
+    right: calc(var(--pad-r) + 132px);
+    width: min(340px, 33cqw);
+  }
+
+  .toast {
+    font-size: 12px;
+  }
+}

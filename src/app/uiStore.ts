@@ -158,6 +158,12 @@ export interface RecipeView {
 /** v1.12: the buyer at the stall. */
 export interface BuyerView {
   id: number;
+  /** v1.13: what sort of buyer, with the stall's label and note for it (none for an ordinary one). */
+  kind: 'regular' | 'hurried' | 'haggler' | 'bulk';
+  kindLabel: string | null;
+  kindNote: string | null;
+  /** A bulk buyer's bonus for the whole lot (0 for others). */
+  bonus: number;
   name: string;
   look: number;
   mood: 'happy' | 'unsure' | 'cross';
@@ -179,9 +185,12 @@ export interface BuyerView {
 /** v1.12: sowing a plot, a seed at a time. `startedAt` is on the page's clock (performance.now). */
 export interface SowingView {
   startedAt: number;
+  /** Holes filled so far (the next one is `seed`), of `seeds`. */
   seed: number;
   seeds: number;
-  results: boolean[];
+  /** Seeds lost beside their holes (v1.13), and when the last one was (page clock). */
+  misses: number;
+  missedAt: number | null;
 }
 
 export interface QueueView {
@@ -468,6 +477,11 @@ export interface UiSnapshot {
   nextStep: { id: string; text: string; placeId: string | null } | null;
   fishing: FishingView | null;
   sowing: SowingView | null;
+  /**
+   * v1.13: perfect hand-made batches in a row (any recipe), and the extra the last batch got
+   * for its streak (every STREAK_EVERY-th in a row gives one more).
+   */
+  craftStreak: { count: number; bonus: number };
   /** Set only while a chop swing is under way; cleared when it lands or stops. */
   chopSwing: ChopSwingView | null;
   /** Going to bed or getting up ('settling': controls inert) or asleep (night falls). */
@@ -516,6 +530,7 @@ export const INITIAL_SNAPSHOT: UiSnapshot = {
   nextStep: null,
   fishing: null,
   sowing: null,
+  craftStreak: { count: 0, bonus: 0 },
   chopSwing: null,
   sleeping: 'none',
   panel: null,

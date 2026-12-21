@@ -11,7 +11,7 @@ import { STAND, WORKSHOP_STATES, continueFromPreparedSave, enableDiagnostics, pa
  * time.
  */
 
-type Debug = { now(): number; open(id: string): void; sowAt(ms: number): boolean[] | null };
+type Debug = { now(): number; open(id: string): void; sowAt(ms: number): { filled: number; misses: number } | null };
 const debug = <T>(page: Page, fn: (d: Debug) => T): Promise<T> => page.evaluate(`(${fn.toString()})(window.__kebunDebug)`) as Promise<T>;
 
 const FIELD = slotFor('plot-0-0')!;
@@ -70,10 +70,10 @@ test.describe('desktop', () => {
     for (let seed = 0; seed < SOW.seeds; seed += 1) {
       const at = (sowHole(seed) * SOW.periodMs) / 2 + seed * SOW.periodMs;
       const results = await page.evaluate((ms) => (window as unknown as { __kebunDebug: Debug }).__kebunDebug.sowAt(ms), at);
-      if (seed < SOW.seeds - 1) expect(results).toEqual(Array(seed + 1).fill(true));
+      if (seed < SOW.seeds - 1) expect(results).toEqual({ filled: seed + 1, misses: 0 });
     }
     await expect(bar).toBeHidden();
-    await expect(page.locator('.toast').filter({ hasText: 'All three seeds in their holes! It gets a head start.' })).toBeVisible();
+    await expect(page.locator('.toast').filter({ hasText: 'Every seed in its hole! It gets a head start.' })).toBeVisible();
     await expect.poll(() => readSavedJson(page, `plots.${FIELD_INDEX}.state.kind`)).toBe('planted');
     const plantedAt = (await readSavedJson(page, `plots.${FIELD_INDEX}.state.plantedAt`)) as number;
     const growMs = getCrop('corn')!.growthDurationSec * 1000;

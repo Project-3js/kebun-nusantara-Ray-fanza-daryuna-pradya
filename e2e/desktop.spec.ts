@@ -107,7 +107,7 @@ test('movement and the tutorial: walking with WASD before Start is remembered; t
 
 test('new game asks before replacing an existing farm', async ({ page }) => {
   await startNewGame(page);
-  await expect(page.locator('.save-dot--saved')).toBeVisible();
+  await expect(page.locator('.hud')).toHaveAttribute('data-saving', 'saved');
   await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();
   await page.getByRole('button', { name: 'New game' }).click();

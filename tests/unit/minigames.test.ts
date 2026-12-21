@@ -213,10 +213,14 @@ describe('sowing', () => {
     }
   });
 
-  it('all three in their holes give the biggest head start; one or none, nothing', () => {
-    expect(sowHeadStart(3)).toBeGreaterThan(sowHeadStart(2));
-    expect(sowHeadStart(2)).toBeGreaterThan(0);
-    expect(sowHeadStart(1)).toBe(0);
-    expect(sowHeadStart(0)).toBe(0);
+  it('no seed lost gives the biggest head start; one lost a small one; more, none (v1.13)', () => {
+    expect(sowHeadStart(0)).toBeGreaterThan(sowHeadStart(1));
+    expect(sowHeadStart(1)).toBeGreaterThan(0);
+    expect(sowHeadStart(2)).toBe(0);
+    expect(sowHeadStart(5)).toBe(0);
+  });
+
+  it('swings slowly enough to aim: over two seconds there and back (v1.13)', () => {
+    expect(SOW.periodMs).toBeGreaterThanOrEqual(2000);
   });
 });

@@ -30,7 +30,7 @@ describe('v1.11 → v1.12 (schema 13: the core tutorial)', () => {
     await m.save(loaded.state, Date.now());
     const again = await m.load();
     expect(again.status === 'ok' && again.state.tutorial).toEqual(loaded.state.tutorial);
-    expect(SCHEMA_VERSION).toBe(13);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(13);
   });
 
   it('a finished or skipped tutorial stays finished, with what it had seen', async () => {

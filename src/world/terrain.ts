@@ -3,6 +3,8 @@ import { REGION_AREAS, distanceToSegment, type RegionArea } from '../config/worl
 import { smoothstep } from '../core/math';
 import { createRng } from '../core/rng';
 import { FACILITY_SITES, FENCE, POND, distanceToPath, insideSawah, sawahGround } from './layout';
+import { villageGround } from './village';
+import { pondTexture } from '../rendering/water';
 import { carveKali, nearKali } from './kali';
 
 export const TERRAIN_SIZE = 340;
@@ -103,12 +105,18 @@ const HIGHLAND = new THREE.Color('#3f8f52');
 const HIGHLAND_TERRACE = new THREE.Color('#2f7442');
 const SPICE = new THREE.Color('#4b7a35');
 const ORCHARD = new THREE.Color('#86a845');
+/** v1.13: the village's swept earth, and the field's beds inside the fence. */
+const EARTH_A = new THREE.Color('#c2a877');
+const EARTH_B = new THREE.Color('#b0956a');
+const FIELD_EARTH = new THREE.Color('#a38a62');
 
 /**
  * The ground's colour at a point (before the season's tint and each triangle's small random
  * shade): grass, the regions' own greens, paths, the farm, the sandy embung shore, the kali's
  * wet banks. v1.9: shared with the kali's banks, which are drawn over the terrain.
  */
+const earth = new THREE.Color();
+
 export function groundColour(cx: number, cy: number, cz: number, c: THREE.Color): THREE.Color {
   c.copy(GRASS_A).lerp(GRASS_B, 0.5 + 0.5 * Math.sin(cx * 0.31 + cz * 0.17) * Math.cos(cz * 0.23));
   c.lerp(GRASS_DRY, 0.25 * (0.5 + 0.5 * Math.sin(cx * 0.05 - cz * 0.09)));
@@ -119,8 +127,12 @@ export function groundColour(cx: number, cy: number, cz: number, c: THREE.Color)
   } else if (tint.id === 'spice-garden') c.lerp(SPICE, tint.w * 0.75);
   else if (tint.id === 'fruit-orchard') c.lerp(ORCHARD, tint.w * 0.6);
   else if (cy > 2.5) c.lerp(HILL, Math.min(1, (cy - 2.5) / 6));
+  // v1.13: inside the village the ground is bare earth, so what can be used stands out on it and
+  // the grass beyond shows where the village ends.
+  const village = villageGround(cx, cz);
+  if (village > 0) c.lerp(earth.copy(EARTH_A).lerp(EARTH_B, 0.5 + 0.5 * Math.sin(cx * 0.43 + 1.1) * Math.cos(cz * 0.37)), village * 0.94);
   const inField = cx > FENCE.minX && cx < FENCE.maxX && cz > FENCE.minZ && cz < FENCE.maxZ;
-  if (inField) c.lerp(FIELD_FLOOR, 0.55);
+  if (inField) c.lerp(village > 0.5 ? FIELD_EARTH : FIELD_FLOOR, 0.55);
   const pathD = distanceToPath(cx, cz);
   if (pathD < 1.25) c.lerp(DIRT, 1 - smoothstep(0.7, 1.25, pathD) * 0.6);
   for (const r of OUTER) {
@@ -179,11 +191,19 @@ export function buildTerrain(): THREE.Mesh {
   return mesh;
 }
 
+/**
+ * The embung's water. v1.13: the same water as the kali that runs into it (its colour, its light
+ * streaks, how much it lets through), drifting gently; until then a flat, darker blue.
+ */
 export function buildWater(): THREE.Mesh {
   const geo = new THREE.CircleGeometry(POND.radius + 0.6, 28);
   geo.rotateX(-Math.PI / 2);
-  const mat = new THREE.MeshStandardMaterial({ color: '#4fa8c7', roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.86, flatShading: true });
+  // The ripples about 1.6 m apart, as the kali's streaks are.
+  const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2.6, uv.getY(i) * 2.6);
+  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: pondTexture(), transparent: true, roughness: 0.2, metalness: 0.05, depthWrite: false });
   const water = new THREE.Mesh(geo, mat);
+  water.renderOrder = 2;
   water.position.set(POND.x, -0.62, POND.z);
   water.name = 'pond';
   return water;

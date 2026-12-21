@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { AssetCache } from '../assets/AssetCache';
 import type { UiStore, UiSnapshot, ToastMessage, PromptView, PlotCardView, TutorialView, PanelView, GuideTab, FishingLive } from '../app/uiStore';
 import { CameraRig } from '../camera/CameraRig';
-import { STAGE_LABELS, getCrop } from '../config/crops';
+import { CROPS, STAGE_LABELS, getCrop } from '../config/crops';
 import { AUTOSAVE_INTERVAL_MS, INTERACTION, PLAYER, SAWAH_CENTRE, plotLayout, slotFor } from '../config/gameConfig';
 import { FERTILIZER_ITEM_ID, getItem } from '../config/items';
 import { GameClock } from '../core/clock';
@@ -31,7 +31,7 @@ import { formatDuration } from '../farming/growth';
 import { PlotRenderer } from '../farming/PlotRenderer';
 import { InputManager, type InputFrame } from '../input/InputManager';
 import { InteractionSystem, type InteractionTarget } from '../interaction/InteractionSystem';
-import { countItem, usedSlots } from '../inventory/inventory';
+import { applyDeltas, countItem, usedSlots } from '../inventory/inventory';
 import { SaveManager, SaveValidationError } from '../persistence/SaveManager';
 import { sanitizeSettings } from '../persistence/schema';
 import type { ToolVisual } from '../player/characterModel';
@@ -51,8 +51,8 @@ import {
 import { World } from '../world/World';
 import { FACILITY_SITES, facilityFront, type FacilityId } from '../world/layout';
 import { buyItem, sellToBuyer, sellToMiddleman, sellableItems, shopCrops } from '../economy/market';
-import { askMore, BUYER, BUYER_LINES, buyerMood, canHandOver, newBuyer, patienceLeftMs, pickItem, saleOf, unpickItem, type Buyer } from '../economy/buyers';
-import { SOW, sowHeadStart, sowHit, type CraftQuality } from '../crafting/minigames';
+import { askMore, BUYER, BUYER_KIND_TEXT, BUYER_LINES, BUYER_VARIETY_AFTER, buyerMood, canHandOver, newBuyer, patienceLeftMs, pickItem, rulesOf, saleOf, unpickItem, type Buyer, type BuyerKind } from '../economy/buyers';
+import { SOW, nextStreak, sowHeadStart, sowHit, type CraftQuality } from '../crafting/minigames';
 import { createRng } from '../core/rng';
 import { hotItemOn, marketDay, marketPrice } from '../economy/prices';
 import { deliverOrder, discardOrder } from '../economy/orders';
@@ -105,9 +105,10 @@ import { CAN_CAPACITY, fillCan, pourWater } from '../farming/wateringCan';
 import { chopTree, treeBlocked, treeObstacles, treeStatus } from '../nature/trees';
 import { IMPACT_SECONDS, startHold, stepHold, type ChopHold } from '../nature/chopHold';
 import { NatureRenderer } from '../world/NatureRenderer';
+import { VillageView } from '../world/villageView';
 import { createNewGameState, DEFAULT_SETTINGS, type GameSettings, type GameState } from './state';
 import { dueFirstVisit, guidePlaces, visibleLabels, type GuidePlace } from '../guide/places';
-import { guideActivities, placeHint, suggestion, thingHint, type Advice } from '../guide/advice';
+import { guideActivities, placeHint, suggestion, thingHint, waitingOnCrops, type Advice } from '../guide/advice';
 import { PlaceLabels, type ScreenBox } from '../rendering/PlaceLabels';
 import { FISHING_SPOTS, getFish, getFishingSpot } from '../config/fishing';
 import { FishingController } from '../fishing/FishingController';
@@ -116,6 +117,11 @@ import { isWarning, thrashLevel } from '../fishing/tug';
 
 /** Seconds without doing anything before the game suggests what to do next (v1.8). */
 export const IDLE_SUGGEST_S = 35;
+/**
+ * v1.13: sooner when the farmer is only waiting for crops to grow (everything planted is
+ * watered and growing), with how long the wait is and something to do meanwhile.
+ */
+export const WAIT_SUGGEST_S = 10;
 /** What sits over the game, where no place's name should hide half under (v1.9). */
 /** Nothing skipped: the next step is always the most useful one (v1.10). */
 const NO_SKIP: ReadonlySet<string> = new Set();
@@ -298,6 +304,8 @@ export class Game implements GameCommands {
   private npcTargets: InteractionTarget[] = [];
   private structures!: StructureRenderer;
   private nature!: NatureRenderer;
+  /** The village's roads, gapura, street lamps and boundary stones (v1.13). */
+  private village!: VillageView;
   private rain!: RainEffect;
   private audio: AmbienceEngine | null = null;
   private envTimer = 0;
@@ -339,11 +347,18 @@ export class Game implements GameCommands {
   private toasts: ToastMessage[] = [];
   /** v1.12: the buyer at the stall while it is open, and when the next one comes. */
   private buyer: Buyer | null = null;
+  /** Perfect hand-made batches in a row (v1.13; not saved: a streak lasts a session). */
+  private craftStreak = 0;
+  /** The next buyer's kind, set by the debug tools (v1.13). */
+  private nextBuyerKind: BuyerKind | null = null;
   private buyerSeq = 0;
   private nextBuyerAt = 0;
   private farewell: { text: string; until: number } | null = null;
-  /** v1.12: a plot being sown, a seed at a time (times on the page's clock). */
-  private sowing: { plotId: string; startedAt: number; results: boolean[] } | null = null;
+  /**
+   * v1.12: a plot being sown, a hole at a time (times on the page's clock). v1.13: a seed that
+   * misses its hole is lost and the hole tried again.
+   */
+  private sowing: { plotId: string; seedItemId: string; startedAt: number; filled: number; misses: number; missedAt: number | null } | null = null;
   private toastSeq = 0;
   /** The message on screen (the first in `toasts`) goes away by this timer (v1.12: one at a time). */
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -455,6 +470,10 @@ export class Game implements GameCommands {
     this.adaptive = new AdaptiveResolution(Math.min(0.75, quality.pixelRatio), quality.pixelRatio);
     this.structures = new StructureRenderer(this.cache, LIGHT_BUDGET[quality.name]);
     this.renderer.scene.add(this.structures.group);
+    this.village = new VillageView(this.cache, this.structures.glowMaterial);
+    this.renderer.scene.add(this.village.group);
+    this.structures.setFixedLights(this.village.lights);
+    this.world.setExtraColliders(this.village.colliders, 'village');
     this.nature = new NatureRenderer(this.cache);
     this.renderer.scene.add(this.nature.group);
     this.rain = new RainEffect(quality.name === 'low' ? 220 : quality.name === 'balanced' ? 400 : 650);
@@ -804,7 +823,7 @@ export class Game implements GameCommands {
     return { now, backpack: s.backpack, selectedSeedCropId: s.selectedSeedCropId, canWater: s.wateringCan.water, ducks: keepsDucks(s) };
   }
 
-  private interactPlot(plotId: string, sown?: { hits: number }): void {
+  private interactPlot(plotId: string, sown?: { misses: number }): void {
     this.syncTime();
     const s = this.state!;
     const now = this.clock.now();
@@ -833,7 +852,8 @@ export class Game implements GameCommands {
     }
     // v1.12: planting is done by sowing the seeds one at a time, then it happens below.
     if (plan.action === 'plant' && !sown) {
-      this.beginSowing(plotId);
+      const sowCrop = result.plot.state.kind === 'planted' ? getCrop(result.plot.state.cropId) : undefined;
+      if (sowCrop) this.beginSowing(plotId, sowCrop.seed.itemId);
       return;
     }
     // Rice planted into a paddy the pump has just flooded starts out watered (v1.7).
@@ -841,7 +861,7 @@ export class Game implements GameCommands {
     const intoWater = plan.action === 'plant' && planted.state.kind === 'planted' && slotFor(plotId)?.type === 'paddy' && !paddiesFlooded(now) && ploughedPaddyFlooded(now, this.pumpedAt);
     const wet = intoWater && planted.state.kind === 'planted' ? { id: planted.id, state: { ...planted.state, wateredAt: now } } : planted;
     // Seeds dropped in their holes give the crop a head start (v1.12).
-    const headStart = sown ? sowHeadStart(sown.hits) : 0;
+    const headStart = sown ? sowHeadStart(sown.misses) : 0;
     const sownCrop = wet.state.kind === 'planted' ? getCrop(wet.state.cropId) : undefined;
     const placed = headStart > 0 && sownCrop && wet.state.kind === 'planted' ? { id: wet.id, state: { ...wet.state, plantedAt: wet.state.plantedAt - Math.round(headStart * sownCrop.growthDurationSec * 1000) } } : wet;
     s.plots = s.plots.map((p, i) => (i === index ? placed : p));
@@ -868,8 +888,8 @@ export class Game implements GameCommands {
     if (plan.action === 'harvest') this.audio?.playEffect('harvest');
     if (sown) {
       this.toast(
-        sown.hits >= SOW.seeds ? t('All three seeds in their holes! It gets a head start.') : sown.hits === SOW.seeds - 1 ? t('Two seeds in their holes: a small head start.') : t('Sown. Drop each seed over its hole for a head start.'),
-        sown.hits >= SOW.seeds - 1 ? 'success' : 'info',
+        sown.misses === 0 ? t('Every seed in its hole! It gets a head start.') : sown.misses === 1 ? t('Sown, one seed lost: a small head start.') : t('Sown, {n} seeds lost.', { n: sown.misses }),
+        sown.misses <= 1 ? 'success' : 'info',
       );
     }
     if (result.harvest) {
@@ -885,26 +905,44 @@ export class Game implements GameCommands {
 
   // ---------------------------------------------------------------- sowing (v1.12)
 
-  /** The seeds are to be sown one at a time: the action button drops the next one. */
-  private beginSowing(plotId: string): void {
-    this.sowing = { plotId, startedAt: performance.now(), results: [] };
+  /** The seeds are to be sown a hole at a time: the action button drops the next one. */
+  private beginSowing(plotId: string, seedItemId: string): void {
+    this.sowing = { plotId, seedItemId, startedAt: performance.now(), filled: 0, misses: 0, missedAt: null };
     this.player.setTool(TOOL_VISUAL.seeds);
     this.publishHud(this.clock.now());
   }
 
+  /**
+   * A press while sowing. Over its hole, the seed goes in; beside it, the seed is lost (one fewer
+   * in the backpack, v1.13) and the same hole waits for another. All three filled: planted.
+   */
   private sowSeed(at?: number): void {
     const sow = this.sowing;
-    if (!sow) return;
-    const seed = sow.results.length;
-    const hit = sowHit(seed, (at ?? performance.now()) - sow.startedAt);
-    sow.results = [...sow.results, hit];
+    const s = this.state;
+    if (!sow || !s) return;
     this.player.playAction(ACTION_ANIMATION.plant);
-    if (sow.results.length < SOW.seeds) {
-      this.publishHud(this.clock.now());
+    if (sowHit(sow.filled, (at ?? performance.now()) - sow.startedAt)) {
+      sow.filled += 1;
+      if (sow.filled < SOW.seeds) {
+        this.publishHud(this.clock.now());
+        return;
+      }
+      this.sowing = null;
+      this.interactPlot(sow.plotId, { misses: sow.misses });
       return;
     }
-    this.sowing = null;
-    this.interactPlot(sow.plotId, { hits: sow.results.filter(Boolean).length });
+    const lost = applyDeltas(s.backpack, [{ itemId: sow.seedItemId, delta: -1 }]);
+    if (lost.ok) s.backpack = lost.container;
+    sow.misses += 1;
+    sow.missedAt = performance.now();
+    this.markDirty(true);
+    // The plot still needs its seed: with none left, the sowing ends.
+    const need = CROPS.find((c) => c.seed.itemId === sow.seedItemId)?.seed.quantity ?? 1;
+    if (countItem(s.backpack, sow.seedItemId) < need) {
+      this.sowing = null;
+      this.toast(t('Out of seeds: the ones that missed their holes are lost.'), 'warning');
+    }
+    this.publishHud(this.clock.now());
   }
 
   /** Walking off, or the plot no longer waiting for seeds, ends the sowing (nothing is used). */
@@ -915,7 +953,7 @@ export class Game implements GameCommands {
     const away = manual || this.interaction.goal !== null || this.panel !== null || this.placing !== null;
     if (plot?.state.kind === 'tilled' && !away) return;
     this.sowing = null;
-    if (manual) this.toast(t('You stopped sowing. Nothing was used.'), 'info');
+    if (manual) this.toast(sow.misses > 0 ? t('You stopped sowing. Only the missed seeds were lost.') : t('You stopped sowing. Nothing was used.'), 'info');
     this.publishHud(this.clock.now());
   }
 
@@ -944,7 +982,11 @@ export class Game implements GameCommands {
     const rng = createRng((Math.floor(now) ^ Math.imul(this.buyerSeq, 2654435761)) >>> 0);
     // In the tutorial the first buyer wants the corn just harvested.
     const prefer = currentTutorialStep(s.tutorial)?.event === 'sold' ? 'corn' : undefined;
-    this.buyer = newBuyer(rng, this.buyerSeq, stock, now, prefer);
+    // v1.13: once the stall is known, buyers of other kinds come too.
+    const variety = s.tutorial.status !== 'active' && s.stats.sold >= BUYER_VARIETY_AFTER;
+    const kind = this.nextBuyerKind ?? undefined;
+    this.nextBuyerKind = null;
+    this.buyer = newBuyer(rng, this.buyerSeq, stock, now, prefer, { variety, ...(kind ? { kind } : {}) });
     // Nothing a buyer would want: look again in a moment.
     if (!this.buyer) this.nextBuyerAt = now + 2000;
   }
@@ -985,14 +1027,14 @@ export class Game implements GameCommands {
     const now = this.clock.now();
     const sale = saleOf(b, now);
     const before = this.state.coins;
-    const r = sellToBuyer(this.state, b.itemId, b.quantity, sale.unit, sale.tip, b.name);
+    const r = sellToBuyer(this.state, b.itemId, b.quantity, sale.unit, sale.tip, b.name, undefined, sale.bonus);
     if (!r.ok) {
       this.toast(r.message, 'warning');
       this.buyerLeaves(t('{buyer} left without buying.', { buyer: b.name }), now);
       return;
     }
     this.buyer = null;
-    this.farewell = { text: sale.tip > 0 ? t('“So quick! Here’s a little extra.”') : t('“Thank you!”'), until: now + 2600 };
+    this.farewell = { text: sale.bonus > 0 ? t('“All of it, thank you! A bonus for the whole lot.”') : sale.tip > 0 ? t('“So quick! Here’s a little extra.”') : t('“Thank you!”'), until: now + 2600 };
     this.nextBuyerAt = now + BUYER.gapMs;
     this.commit(r, 'sold', [{ type: 'sell', itemId: b.itemId, quantity: b.quantity, coins: r.state.coins - before }]);
   }
@@ -1008,9 +1050,15 @@ export class Game implements GameCommands {
     const item = itemView(b.itemId, b.quantity);
     const lineText = t(BUYER_LINES[b.line], { n: b.quantity, item: item.name.toLowerCase(), price: b.offer });
     const left = patienceLeftMs(b, now);
-    const used = BUYER.patienceMs - left;
+    const rules = rulesOf(b);
+    const used = rules.patienceMs - left;
+    const kindText = b.kind === 'regular' ? null : BUYER_KIND_TEXT[b.kind];
     return {
       id: b.id,
+      kind: b.kind,
+      kindLabel: kindText ? t(kindText.label) : null,
+      kindNote: kindText ? t(kindText.note) : null,
+      bonus: saleOf(b, now).bonus,
       name: b.name,
       look: b.look,
       mood: buyerMood(b),
@@ -1021,9 +1069,9 @@ export class Game implements GameCommands {
       offer: b.offer,
       price: b.price,
       total: b.offer * b.quantity,
-      patienceMs: BUYER.patienceMs,
+      patienceMs: rules.patienceMs,
       leftMs: left,
-      tipLeftMs: Math.max(0, BUYER.tipWithinMs - used),
+      tipLeftMs: rules.tipShare > 0 ? Math.max(0, rules.tipWithinMs - used) : 0,
     };
   }
 
@@ -1580,7 +1628,9 @@ export class Game implements GameCommands {
         return;
       }
     }
-    if (this.elapsed - this.lastActivityAt < IDLE_SUGGEST_S || this.elapsed - this.lastSuggestAt < SUGGEST_GAP_S) return;
+    const idle = this.elapsed - this.lastActivityAt;
+    if (idle < WAIT_SUGGEST_S || this.elapsed - this.lastSuggestAt < SUGGEST_GAP_S) return;
+    if (idle < IDLE_SUGGEST_S && !waitingOnCrops(s, now)) return;
     const recent = new Set([...this.suggested].filter(([, at]) => this.elapsed - at < SUGGEST_REPEAT_S).map(([id]) => id));
     const next = suggestion(s, now, recent);
     if (next) this.showHint(next, 'suggest');
@@ -1905,7 +1955,13 @@ export class Game implements GameCommands {
   makeByHand(buildingId: string, recipeId: string, quality: CraftQuality): void {
     if (!this.state) return;
     this.syncTime();
-    const r = makeByHand(this.state, buildingId, recipeId, quality);
+    // v1.13: perfect batches in a row; every third gives one more.
+    const streak = nextStreak(this.craftStreak, quality);
+    const r = makeByHand(this.state, buildingId, recipeId, quality, undefined, streak.bonus);
+    if (r.ok) {
+      this.craftStreak = streak.count;
+      this.store.patch({ craftStreak: streak });
+    }
     const itemId = getRecipe(recipeId)?.output.itemId ?? '';
     // What is made by hand counts as collected from the building, for quests and XP.
     this.commit(r, undefined, r.ok && r.made ? [{ type: 'collect', itemId, quantity: r.made }] : []);
@@ -2033,12 +2089,38 @@ export class Game implements GameCommands {
     }
     if (!enabled) return;
     (window as unknown as { __kebunDebug?: unknown }).__kebunDebug = {
+      /**
+       * v1.13: the farm seen from straight above, `size` metres across, centred on (x, z): a map
+       * for checking the village's layout (a JPEG data URL of the canvas).
+       */
+      mapShot: (size = 90, x = 0, z = 0) => {
+        if (!this.renderer) return '';
+        const canvas = this.renderer.canvas;
+        const aspect = canvas.width / Math.max(1, canvas.height);
+        const cam = new THREE.OrthographicCamera((-size / 2) * aspect, (size / 2) * aspect, size / 2, -size / 2, 1, 600);
+        cam.position.set(x, 220, z);
+        cam.up.set(0, 0, -1);
+        cam.lookAt(x, 0, z);
+        // Without the haze, which would whiten everything seen from that high.
+        const fog = this.renderer.scene.fog;
+        this.renderer.scene.fog = null;
+        this.renderer.renderer.render(this.renderer.scene, cam);
+        const url = canvas.toDataURL('image/jpeg', 0.88);
+        this.renderer.scene.fog = fog;
+        return url;
+      },
+      /** The next buyer at the stall is of this kind (v1.13), then they come as they will. */
+      nextBuyerKind: (kind: BuyerKind) => {
+        this.nextBuyerKind = kind;
+      },
+      /** The buyer at the stall now (v1.13): kind, what they want and their prices. */
+      buyer: () => (this.buyer ? { kind: this.buyer.kind, itemId: this.buyer.itemId, quantity: this.buyer.quantity, offer: this.buyer.offer, max: this.buyer.max, price: this.buyer.price } : null),
       /** Opens a panel (a facility, building, journal...) without walking there (v1.12). */
       open: (id: string) => this.openPanel(id),
       /** Sowing (v1.12): drops the next seed as if pressed `ms` after the sowing began. */
       sowAt: (ms: number) => {
         if (this.sowing) this.interact(this.sowing.startedAt + ms);
-        return this.sowing ? this.sowing.results : null;
+        return this.sowing ? { filled: this.sowing.filled, misses: this.sowing.misses } : null;
       },
       camera: () => {
         const dir = this.camera.camera.getWorldDirection(new THREE.Vector3());
@@ -2557,9 +2639,22 @@ export class Game implements GameCommands {
 
   // ---------------------------------------------------------------- structures
 
+  /** Lamps, gapura and stones make way for a building a farm saved before v1.13 has there. */
+  private syncVillage(state: GameState): void {
+    const before = this.village.lights;
+    this.village.sync(state.structures.flatMap((s) => {
+      const def = getStructure(s.kind);
+      return def ? [footprint(def, s.gx, s.gz, s.rot)] : [];
+    }));
+    if (this.village.lights === before) return;
+    this.structures.setFixedLights(this.village.lights);
+    this.world.setExtraColliders(this.village.colliders, 'village');
+  }
+
   private syncStructures(state: GameState): void {
     this.structures.sync(state.structures);
     this.world.setExtraColliders(this.structures.colliders);
+    this.syncVillage(state);
     this.syncNature(state, this.clock.now());
     const key = state.structures.map((s) => `${s.id}:${s.gx}:${s.gz}:${s.rot}`).join('|');
     if (key === this.structureKey) return;
@@ -2737,7 +2832,7 @@ export class Game implements GameCommands {
     const { gx, gz } = cellForCentre(cx, cz, w, d);
     let checked = p.checked;
     if (gx !== p.gx || gz !== p.gz || !checked) {
-      const check = validatePlacement(this.state, p.kind, gx, gz, p.rot, { ...(p.moveId ? { ignoreId: p.moveId } : {}), extraCircles: [...this.world.treesNear(cx, cz, 8), ...treeObstacles(this.state), ...weedObstacles(this.state, this.clock.now())] });
+      const check = validatePlacement(this.state, p.kind, gx, gz, p.rot, { ...(p.moveId ? { ignoreId: p.moveId } : {}), extraCircles: [...this.world.treesNear(cx, cz, 8), ...this.village.obstacles, ...treeObstacles(this.state), ...weedObstacles(this.state, this.clock.now())] });
       checked = check.ok ? { ok: true, reason: t('Ready to place') } : { ok: false, reason: check.reason };
     }
     // The farmer must not end up inside what they place.
@@ -2854,7 +2949,7 @@ export class Game implements GameCommands {
       this.toast(p.reason, 'warning');
       return;
     }
-    const options = { extraCircles: [...this.world.treesNear(p.gx, p.gz, 10), ...treeObstacles(this.state), ...weedObstacles(this.state, this.clock.now())] };
+    const options = { extraCircles: [...this.world.treesNear(p.gx, p.gz, 10), ...this.village.obstacles, ...treeObstacles(this.state), ...weedObstacles(this.state, this.clock.now())] };
     const result = p.moveId ? moveStructure(this.state, p.moveId, p.gx, p.gz, p.rot, options) : placeStructure(this.state, p.kind, p.gx, p.gz, p.rot, options);
     if (!result.ok) {
       this.toast(result.message, 'warning');
@@ -3035,7 +3130,7 @@ export class Game implements GameCommands {
       else prompt = { label: t('Fish here'), tool: null, enabled: true };
     }
 
-    if (this.sowing) prompt = { label: t('Sow seed {n} of {total}', { n: this.sowing.results.length + 1, total: SOW.seeds }), tool: 'seeds', enabled: true };
+    if (this.sowing) prompt = { label: t('Sow seed {n} of {total}', { n: this.sowing.filled + 1, total: SOW.seeds }), tool: 'seeds', enabled: true };
 
     const backpack = itemsView(s.backpack);
     const seedOptions = availableSeeds(s.backpack).map((c) => ({ cropId: c.id, name: t(c.displayName), quantity: countItem(s.backpack, c.seed.itemId), color: c.visual.produce }));
@@ -3075,7 +3170,7 @@ export class Game implements GameCommands {
       tracker: mainQuestView(s),
       nextStep: this.nextStepFor(s, now),
       fishing: this.fishingView(),
-      sowing: this.sowing ? { startedAt: this.sowing.startedAt, seed: this.sowing.results.length, seeds: SOW.seeds, results: this.sowing.results } : null,
+      sowing: this.sowing ? { startedAt: this.sowing.startedAt, seed: this.sowing.filled, seeds: SOW.seeds, misses: this.sowing.misses, missedAt: this.sowing.missedAt } : null,
       journalBadge: claimableCount(s),
       env: this.envView(now),
       placing: this.placing ? { name: t(getStructure(this.placing.kind)?.name ?? ''), valid: this.placing.valid, reason: this.placing.reason, moving: this.placing.moveId !== null, anchored: this.placing.anchor !== null } : null,

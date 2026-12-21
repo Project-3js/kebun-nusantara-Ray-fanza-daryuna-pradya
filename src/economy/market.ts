@@ -57,17 +57,23 @@ export function sellItem(state: GameState, itemId: string, quantity: number, now
  * Sells to a buyer at the stall (v1.12): the agreed price for each piece plus any tip, taken from
  * the backpack first, then the barn, in one transaction.
  */
-export function sellToBuyer(state: GameState, itemId: string, quantity: number, unitPrice: number, tip: number, buyerName: string, from: readonly StorageId[] = ['backpack', 'warehouse']): EconomyResult {
+export function sellToBuyer(state: GameState, itemId: string, quantity: number, unitPrice: number, tip: number, buyerName: string, from: readonly StorageId[] = ['backpack', 'warehouse'], bonus = 0): EconomyResult {
   const item = getItem(itemId);
   if (!item || item.sellPrice <= 0) return { ok: false, message: t('The market doesn’t buy that.') };
-  if (!Number.isInteger(quantity) || quantity <= 0 || !Number.isInteger(unitPrice) || unitPrice <= 0 || !Number.isInteger(tip) || tip < 0) return { ok: false, message: t('That amount isn’t valid.') };
+  if (!Number.isInteger(quantity) || quantity <= 0 || !Number.isInteger(unitPrice) || unitPrice <= 0 || !Number.isInteger(tip) || tip < 0 || !Number.isInteger(bonus) || bonus < 0) return { ok: false, message: t('That amount isn’t valid.') };
   const ops = planTake(ledgerOf(state), itemId, quantity, from);
   if (!ops) return { ok: false, message: t("You don’t have {quantity} {name}.", { quantity, name: t(item.name).toLowerCase() }) };
-  const earned = unitPrice * quantity + tip;
+  const earned = unitPrice * quantity + tip + bonus;
   const r = applyToState(state, ops, earned);
   if (!r.ok) return { ok: false, message: ledgerMessage(r.result.error, r.result.storage, r.result.itemId) };
   const name = t(item.name).toLowerCase();
-  const message = tip > 0 ? t('{buyer} bought {quantity} {name}: {earned} coins, with a {tip}-coin tip.', { buyer: buyerName, quantity, name, earned, tip }) : t('{buyer} bought {quantity} {name}: {earned} coins.', { buyer: buyerName, quantity, name, earned });
+  // v1.13: a bulk buyer's bonus for the whole lot.
+  const message =
+    bonus > 0
+      ? t('{buyer} bought {quantity} {name} in bulk: {earned} coins, with a {bonus}-coin bonus.', { buyer: buyerName, quantity, name, earned, bonus })
+      : tip > 0
+        ? t('{buyer} bought {quantity} {name}: {earned} coins, with a {tip}-coin tip.', { buyer: buyerName, quantity, name, earned, tip })
+        : t('{buyer} bought {quantity} {name}: {earned} coins.', { buyer: buyerName, quantity, name, earned });
   return { ok: true, state: { ...r.state, stats: { ...r.state.stats, sold: r.state.stats.sold + quantity } }, message };
 }
 

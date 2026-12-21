@@ -47,17 +47,26 @@ function Serve({ view }: { view: MarketView }): ReactElement {
   return (
     <div className="stall">
       {b ? (
-        <section className={`buyer buyer--${b.mood}`} aria-label={t('Buyer: {name}', { name: b.name })}>
+        <section className={`buyer buyer--${b.mood} buyer--${b.kind}`} aria-label={t('Buyer: {name}', { name: b.name })} data-kind={b.kind}>
           <div className="buyer__who">
             <BuyerFace look={b.look} mood={b.mood} />
             <span className="buyer__name">{b.name}</span>
+            {b.kindLabel && <span className="buyer__kind">{b.kindLabel}</span>}
           </div>
           <div className="buyer__talk">
             <p className="buyer__line">{b.line}</p>
             <div className="buyer__wait" role="meter" aria-label={t('Patience')} aria-valuemin={0} aria-valuemax={b.patienceMs} aria-valuenow={b.leftMs}>
               <span className="buyer__wait-fill" style={{ width: `${Math.round((b.leftMs / b.patienceMs) * 100)}%` }} />
             </div>
-            <p className="buyer__tip">{b.tipLeftMs > 0 ? t('Serve quickly for a tip: {s} s', { s: Math.ceil(b.tipLeftMs / 1000) }) : t('Too slow for a tip now.')}</p>
+            <p className="buyer__tip">
+              {b.kind === 'bulk'
+                ? t('Bonus for the whole lot: +{n} coins', { n: b.bonus })
+                : b.kind === 'haggler'
+                  ? b.kindNote
+                  : b.tipLeftMs > 0
+                    ? t('Serve quickly for a tip: {s} s', { s: Math.ceil(b.tipLeftMs / 1000) })
+                    : t('Too slow for a tip now.')}
+            </p>
           </div>
         </section>
       ) : (

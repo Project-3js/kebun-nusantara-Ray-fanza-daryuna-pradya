@@ -20,6 +20,7 @@ import {
   poundScore,
   poundTap,
   qualityOf,
+  STREAK_EVERY,
   roastDone,
   roastProgress,
   roastScore,
@@ -425,6 +426,7 @@ const STAGES: Record<CraftKind, (p: StageProps) => ReactElement> = { pound: Poun
 export function CraftGame({ buildingId, recipe, onClose }: { buildingId: string; recipe: RecipeView; onClose: () => void }): ReactElement {
   const { commands, store } = useGame();
   const device = useUi(store, (s) => s.inputDevice);
+  const streak = useUi(store, (s) => s.craftStreak);
   const t = useT();
   const [round, setRound] = useState(0);
   const [result, setResult] = useState<CraftQuality | null>(null);
@@ -458,7 +460,20 @@ export function CraftGame({ buildingId, recipe, onClose }: { buildingId: string;
         <div className={`craft__result craft__result--${result}`} role="status">
           <p className="craft__verdict">{t(RESULT[result])}</p>
           <p className="craft__made">
-            <ItemIcon itemId={recipe.output.itemId} color={recipe.output.color} size={26} />+{recipe.output.quantity + (result === 'great' ? 1 : 0)} {recipe.output.name}
+            <ItemIcon itemId={recipe.output.itemId} color={recipe.output.color} size={26} />+{recipe.output.quantity + (result === 'great' ? 1 + streak.bonus : 0)} {recipe.output.name}
+          </p>
+          {/* v1.13: perfect batches in a row; every third gives one more. */}
+          <p className={`craft__streak${streak.bonus > 0 ? ' is-bonus' : ''}`} aria-label={t('Perfect in a row: {n}', { n: streak.count })}>
+            <span className="craft__streak-dots" aria-hidden="true">
+              {Array.from({ length: STREAK_EVERY }, (_, i) => (
+                <span key={i} className={i < (streak.count === 0 ? 0 : ((streak.count - 1) % STREAK_EVERY) + 1) ? 'is-on' : ''} />
+              ))}
+            </span>
+            {streak.bonus > 0
+              ? t('{n} perfect in a row: one more for the streak!', { n: streak.count })
+              : streak.count > 0
+                ? t('Perfect in a row: {n}. {left} more for a bonus.', { n: streak.count, left: STREAK_EVERY - (streak.count % STREAK_EVERY) })
+                : t('Three perfect in a row earn a bonus.')}
           </p>
           <div className="button-row">
             <button

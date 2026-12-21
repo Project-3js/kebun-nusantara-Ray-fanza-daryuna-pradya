@@ -38,9 +38,10 @@ test('building: a torch placed at night lights its surroundings, and goes dark b
   };
   await goToHour(22);
   await expect(page.locator('.env-pill')).toContainText('22:');
-  // Low graphics quality (as in all tests) still has one real light.
+  // Low graphics quality (as in all tests) still has one real light. v1.13: the village's street
+  // lamps share it, so before the torch it may be on a lamp, never anywhere else.
   expect((await debug()).budget).toBe(1);
-  expect((await debug()).lights.every((l) => l.intensity === 0)).toBe(true);
+  expect((await debug()).lights.every((l) => l.intensity === 0 || (l.id ?? '').startsWith('village:'))).toBe(true);
 
   await fromMenu(page, 'Build');
   await page.getByRole('dialog', { name: 'Build' }).getByRole('tab', { name: 'Decor' }).click();
@@ -51,9 +52,14 @@ test('building: a torch placed at night lights its surroundings, and goes dark b
   const id = (await readSavedJson(page, 'structures.0.id')) as string;
   const gx = (await readSavedJson(page, 'structures.0.gx')) as number;
   const gz = (await readSavedJson(page, 'structures.0.gz')) as number;
-  await expect.poll(async () => (await debug()).sources).toEqual([id]);
+  await expect.poll(async () => (await debug()).sources.filter((s) => !s.startsWith('village:'))).toEqual([id]);
   // The light fades in on the new torch's flame, in the middle of its 1×1 cell.
-  await expect.poll(async () => (await debug()).lights[0]!.intensity).toBeGreaterThan(3);
+  await expect
+    .poll(async () => {
+      const l = (await debug()).lights[0]!;
+      return l.id === id && l.intensity > 3;
+    })
+    .toBe(true);
   const light = (await debug()).lights[0]!;
   expect(light.id).toBe(id);
   expect(light.x).toBeCloseTo(gx + 0.5, 3);

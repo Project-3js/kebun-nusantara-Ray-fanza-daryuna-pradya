@@ -245,5 +245,8 @@ export class World {
     this.regionProps.update(time);
     this.kali.update(dt);
     this.water.position.y = this.embungLevel + Math.sin(time * 0.8) * 0.02;
+    // v1.13: the ripples drift slowly, as on still water.
+    const ripples = (this.water.material as THREE.MeshStandardMaterial).map;
+    if (ripples) ripples.offset.set(Math.sin(time * 0.05) * 0.4, (time * 0.015) % 1);
   }
 }

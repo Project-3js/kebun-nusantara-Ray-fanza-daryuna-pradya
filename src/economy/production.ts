@@ -153,7 +153,7 @@ export function handMadeAvailability(state: GameState, buildingId: string, recip
  * first, then the barn) and what was made goes straight into the backpack, or the barn if the
  * backpack has no room, in one transaction. No waiting, and a great job gives one more.
  */
-export function makeByHand(state: GameState, buildingId: string, recipeId: string, quality: CraftQuality, from: readonly StorageId[] = ['backpack', 'warehouse']): EconomyResult & { made?: number } {
+export function makeByHand(state: GameState, buildingId: string, recipeId: string, quality: CraftQuality, from: readonly StorageId[] = ['backpack', 'warehouse'], streakBonus = 0): EconomyResult & { made?: number } {
   const recipe = getRecipe(recipeId);
   if (!recipe || recipe.buildingId !== buildingId) return { ok: false, message: t('That recipe isn’t made here.') };
   if (!getBuildingState(state, buildingId)?.owned) return { ok: false, message: t('Build this first.') };
@@ -164,7 +164,8 @@ export function makeByHand(state: GameState, buildingId: string, recipeId: strin
     if (!ops) return { ok: false, message: t('Not enough ingredients.') };
     takes.push(...ops);
   }
-  const made = handMadeQuantity(recipe, quality);
+  // v1.13: a perfect streak's extra (see nextStreak).
+  const made = handMadeQuantity(recipe, quality) + (quality === 'great' ? streakBonus : 0);
   const name = t(getItem(recipe.output.itemId)?.name ?? recipe.output.itemId).toLowerCase();
   for (const destination of ['backpack', 'warehouse'] as const) {
     const r = applyToState(state, [...takes, { storage: destination, itemId: recipe.output.itemId, delta: made }]);
@@ -173,7 +174,9 @@ export function makeByHand(state: GameState, buildingId: string, recipeId: strin
       return { ok: false, message: ledgerMessage(r.result.error, r.result.storage, r.result.itemId) };
     }
     const message =
-      quality === 'great'
+      quality === 'great' && streakBonus > 0
+        ? t('Perfect streak! You made {n} {name}, two extra.', { n: made, name })
+        : quality === 'great'
         ? t('Perfect! You made {n} {name}, one extra.', { n: made, name })
         : quality === 'good'
           ? t('Well done! You made {n} {name}.', { n: made, name })

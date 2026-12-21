@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BUILDINGS } from '../src/config/production';
 import { createBuildingState } from '../src/game/state';
+import { SOW } from '../src/crafting/minigames';
 
 /**
  * The region workshops' states as a new farm has them (v1.9, schema 11: every building is in
@@ -79,7 +80,7 @@ export const STAND = {
  */
 export async function continueFromPreparedSave(page: Page, patch: SavePatch): Promise<void> {
   await startNewGame(page);
-  await expect(page.locator('.save-dot--saved')).toBeVisible();
+  await expect(page.locator('.hud')).toHaveAttribute('data-saving', 'saved');
   await patchSaveAndContinue(page, patch);
 }
 
@@ -291,18 +292,50 @@ export async function fromMenu(page: Page, name: 'Guide' | 'Journal' | 'Build'):
 }
 
 /**
- * v1.12: planting is sowing, a seed at a time. After the action that starts it, presses the
- * action three more times (any timing: seeds missing their holes are still sown) and waits
- * for the row to go. Returns how many seeds landed in their holes.
+ * Sows a plot's three seeds (the sowing row must be showing). v1.13: a seed that misses its
+ * hole is lost, so each press is timed in the page against the swing (the row carries the time
+ * it started): a key press or a tap on the row, sent while the seed is over its hole. A press the
+ * page couldn't send in time is not sent at all, and the next pass over the hole is used.
  */
 export async function sowSeeds(page: Page): Promise<number> {
   const touch = await isTouch(page);
   const bar = page.getByRole('status', { name: 'Sowing' });
   await expect(bar).toBeVisible();
-  for (let i = 1; i <= 3; i += 1) {
-    await expect(bar).toContainText(`Seed ${i} of 3`);
-    if (touch) await page.locator('.action-button').tap();
-    else await page.keyboard.press('KeyE');
+  for (let i = 1; i <= SOW.seeds; i += 1) {
+    await expect(bar).toContainText(`Seed ${i} of ${SOW.seeds}`);
+    const sent = await page.evaluate(
+      async ({ touch, hole, period }) => {
+        const row = document.querySelector<HTMLElement>('.sow');
+        if (!row) return false;
+        const start = Number(row.dataset.startedAt);
+        const since = (): number => performance.now() - start;
+        // The seed is over its hole twice a swing: on the way out and on the way back.
+        const next = (): number => {
+          const now = since();
+          const k = Math.floor(now / period);
+          return [k, k + 1, k + 2].flatMap((c) => [c * period + (hole / 2) * period, c * period + (1 - hole / 2) * period]).filter((at) => at > now + 450).sort((a, b) => a - b)[0]!;
+        };
+        for (let tries = 0; tries < 8; tries += 1) {
+          const at = next();
+          // Woken well before, then the last stretch waited out here: a slow frame of the game
+          // can't land in between (a timer fires only between frames).
+          await new Promise((r) => setTimeout(r, Math.max(0, at - since() - 400)));
+          while (since() < at - 2) {
+            /* waiting out the last stretch */
+          }
+          if (Math.abs(since() - at) > 60) continue;
+          if (touch) row.querySelector('.sow__row')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true }));
+          else {
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true, cancelable: true }));
+            window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true }));
+          }
+          return true;
+        }
+        return false;
+      },
+      { touch, hole: SOW.holes[i - 1]!, period: SOW.periodMs },
+    );
+    expect(sent, `seed ${i} sent over its hole`).toBe(true);
   }
   await expect(bar).toBeHidden();
   return 0;
