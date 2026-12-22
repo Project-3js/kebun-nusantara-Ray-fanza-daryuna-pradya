@@ -75,12 +75,16 @@ export class CameraRig {
    */
   screenShift = { x: 0, y: 0 };
   private shift = { x: 0, y: 0 };
+  /** The screen's width over its height (the camera's own is overwritten by a view offset). */
+  private aspect: number;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 600);
+    this.aspect = aspect;
   }
 
   setAspect(aspect: number): void {
+    this.aspect = aspect;
     this.camera.aspect = aspect;
     // v1.12: on a tall, narrow screen a wider vertical view keeps enough of the farm in sight
     // from side to side; a wide screen (the game is played sideways) keeps the usual 50°.
@@ -196,8 +200,17 @@ export class CameraRig {
     const k = damp(6, dt);
     this.shift.x += (this.screenShift.x - this.shift.x) * k;
     this.shift.y += (this.screenShift.y - this.shift.y) * k;
-    if (Math.abs(this.shift.x) > 0.002 || Math.abs(this.shift.y) > 0.002) this.camera.setViewOffset(1000, 1000, this.shift.x * 1000, this.shift.y * 1000, 1000, 1000);
-    else if (this.camera.view?.enabled) this.camera.clearViewOffset();
+    // three.js takes the camera's aspect from the full view's width over its height, so the full
+    // view must have the screen's shape: a square one (v1.14 as first released) squashed the
+    // picture on a wide screen, and kept it squashed after the offset was cleared.
+    const height = 1000;
+    const width = height * this.aspect;
+    if (Math.abs(this.shift.x) > 0.002 || Math.abs(this.shift.y) > 0.002) this.camera.setViewOffset(width, height, this.shift.x * width, this.shift.y * height, width, height);
+    else if (this.camera.view?.enabled) {
+      this.camera.clearViewOffset();
+      this.camera.aspect = this.aspect;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   private measure(target: THREE.Vector3, occluders: readonly THREE.Object3D[]): number {

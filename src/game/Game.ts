@@ -135,13 +135,16 @@ const NO_SKIP: ReadonlySet<string> = new Set();
  */
 const FISHING_CAMERA = { pitch: 0.42, distance: 6.5, turn: 0.6, landedPitch: 0.3, landedDistance: 4.6 };
 /**
- * The camera while serving at the stall (v1.14): high over the square's east side, by the arch,
- * looking west along the road: the buyers walking in through the gapura, the line in front of
- * the counter, the warung beyond. The stall's panel is on the left, so the picture moves right.
+ * The camera while serving at the stall (v1.14): high over the square's east side, looking west
+ * along the road: the buyers walking in through the gapura, the line in front of the counter, the
+ * warung beyond. The stall's panel is on the left, so the picture moves right.
  */
 const STALL_VIEW = {
-  from: { x: FACILITY_SITES.market.x + 6.0, y: 6.2, z: FACILITY_SITES.market.z - 4.4 },
-  to: { x: FACILITY_SITES.market.x - 3.8, y: 0.6, z: FACILITY_SITES.market.z - 2.2 },
+  // v1.14.1: nearer and lower than v1.14's (which was set while the picture was drawn squashed;
+  // see CameraRig): the buyer at the counter in the lower middle of the view, the line and the
+  // road behind them, the gapura at the top.
+  from: { x: FACILITY_SITES.market.x + 2.6, y: 5.6, z: FACILITY_SITES.market.z - 3.6 },
+  to: { x: FACILITY_SITES.market.x - 3.4, y: 0, z: FACILITY_SITES.market.z - 2.4 },
   /** The panel's width (as in styles.css: min(520 px, 52%) and the margin), to centre the view beside it. */
   panel: { max: 520, share: 0.52, margin: 14 },
   /** Seconds to ease into it and back out. */
@@ -2343,7 +2346,11 @@ export class Game implements GameCommands {
       },
       camera: () => {
         const dir = this.camera.camera.getWorldDirection(new THREE.Vector3());
-        return { yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom, lookY: dir.y, y: this.camera.camera.position.y };
+        // v1.14.1: the picture's shape as drawn (a perspective matrix's [5] over [0]), to check it
+        // matches the canvas's.
+        const m = this.camera.camera.projectionMatrix.elements;
+        const canvas = this.renderer.canvas;
+        return { yaw: this.camera.yaw, pitch: this.camera.pitch, zoom: this.camera.zoom, lookY: dir.y, y: this.camera.camera.position.y, drawnAspect: m[5]! / m[0]!, canvasAspect: canvas.clientWidth / Math.max(1, canvas.clientHeight) };
       },
       player: () => ({ x: this.player.position.x, y: this.player.position.y, z: this.player.position.z, facing: this.player.facing, pose: this.player.visualPose() }),
       house: () => ({ open: this.world.farmhouse.isOpen, level: this.interaction.level }),

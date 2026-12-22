@@ -2,6 +2,21 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.14.1] — 2026-12-22 — Fix: the picture squashed at the market stall, and after it (branch `feature/v1.14.1`, on top of 1.14.0 on `main`)
+
+From the owner's phone after 1.14.0 went live: at the stall "everything looks squashed" (a photo from a phone on its side, its screen about 860 × 290 with the browser's bars).
+
+### Fixed
+- **The picture was squashed while serving at the stall, and stayed so after closing it** until the phone was turned or the window resized: people, hats and buildings drawn too wide. To keep the buyers in view beside the stall's panel, 1.14.0 moves the picture sideways with three.js's view offset; that call takes the camera's width-over-height from the size of the "full view" it is given, and it was given a square one, so the picture was drawn square and stretched over the wide screen (about 2.4 times on a Pixel 7, 3 times on the owner's screen); clearing the offset did not put the shape back. Now the full view has the screen's shape, and the shape is restored when the picture moves back (TD-111). The screenshots checked for 1.14.0 showed it, and I did not see it.
+
+### Changed
+- **The stall's camera** is nearer and lower (1.14.0's was chosen while the picture was squashed): the buyer at the counter in the lower middle of the view, the line and the road behind them, the gapura at the top.
+- **On a short screen** (under 330 px high: a phone on its side with the browser's bars showing) the stall's panel fits a buyer and the sale without scrolling: the buyer on one row, the two buttons side by side, smaller crates.
+
+### Tests
+- Unit (`cameraRig.test.ts`): with the picture moved by a quarter of the screen, the drawn shape stays the screen's (16:9, 2.2, 3.0 and a tall 0.6), the picture moves by exactly that share, and after moving back there is no offset and the shape is still the screen's; a new screen shape while moved is taken at once. These fail on 1.14.0 (5 of them) and pass now.
+- End-to-end (`e2e/v114.spec.ts`): the drawn shape matches the canvas's while serving and after closing the stall (`__kebunDebug.camera()` now gives `drawnAspect` and `canvasAspect`).
+
 ## [1.14.0] — 2026-12-21 — A market with people: buyers who walk up and wait in line, a market square by the west gapura, a seed kiosk; the Journal marks its rewards (branch `feature/v1.14`, on top of v1.13)
 
 From the owner's QA after trying v1.13: the Journal should mark a tab that has a reward to claim, so nobody has to open each one; selling is boring, it should feel like real people coming to buy; the buildings are crammed together, they should be spaced out, with a livelier market area clearly apart from the houses; and buying seeds and selling the harvest should be different shops. The owner chose: buyers walk up to the stall and queue; the market by the west gapura; a seed kiosk of its own at the market. And buyers should not keep coming without end: they come at a pace that makes sense.

@@ -202,7 +202,17 @@ Under software rendering frames are slow, so a test must wait for the state it n
 
 Wait for a panel’s opening animation to finish before tapping inside it. If a tap is held up (for example by something covering the target), Playwright retries after scrolling the target into view, which can leave a scrolling list a few pixels down; in v1.1 this failed the journal scrolling test once on GitHub’s runner (list 6 px down, exactly the Daily tab’s offset), and never locally.
 
-## Latest results (2026-12-21, v1.14.0 on `feature/v1.14`)
+## Latest results (2026-12-22, v1.14.1 on `feature/v1.14.1`)
+
+| Check | Result |
+| --- | --- |
+| Type check, lint | Pass; oxlint 0 warnings, 0 errors |
+| Unit + integration | 742 passed, 0 failed (83 files). New in `cameraRig.test.ts`: the drawn shape kept while the picture is moved aside and after, at four screen shapes, the share moved, a new shape while moved; 5 of them fail on 1.14.0's `CameraRig` (checked by putting it back) |
+| End-to-end, the full run | 177 passed, 0 failed, 75 skipped (by design) in 1.9 hours, on this fix's build (the version string was set to 1.14.1 after the build; nothing tests it). `v114.spec.ts` now also checks the drawn shape against the canvas while serving and after closing |
+| Screenshots (Chromium, inspected) | Before and after on a Pixel 7: the stall (people and hats squashed wide before), with a buyer, and after closing (the farmer's hat a wide oval before); the stall's new camera on a Pixel 7, an 860 × 290 phone (the owner's screen), a 640 × 360 phone and a 1366 × 657 laptop: a buyer walking in, at the counter, the scale filled, after closing; on 860 × 290 the stall's panel without scrolling (measured: its height equals its content), and the farm, the Menu, the Journal, the seed kiosk, the barn, the order board and the tengkulak's tab |
+| Physical devices | Not done here; emulation in Chromium only |
+
+## Results for v1.14.0 (2026-12-21, `feature/v1.14`)
 
 | Check | Result |
 | --- | --- |

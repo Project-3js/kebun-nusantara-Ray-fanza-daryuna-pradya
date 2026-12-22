@@ -1,8 +1,12 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-21.
+Last updated: 2026-12-22.
 
-## Current: v1.14 — A market with people, a market square by the west gapura, a seed kiosk, the Journal's badges (branch `feature/v1.14`, on top of v1.13)
+## Current: v1.14.1 — the picture squashed at the stall, fixed (branch `feature/v1.14.1`, on top of 1.14.0 on `main`)
+
+Serving at the stall, 1.14.0 drew the picture square and stretched it over the screen, and left it so after the stall was closed (TD-111). Fixed, with tests that fail on 1.14.0; the stall's camera placed again; the stall's panel fitted to short screens (under 330 px high). Tested in emulation only (Chromium), as before.
+
+## v1.14 — A market with people, a market square by the west gapura, a seed kiosk, the Journal's badges (done; merged to `main` in PR #13)
 
 From the owner's QA after trying v1.13 (see CHANGELOG.md). The owner chose: buyers walk up to the stall and queue; the market by the west gapura; a seed kiosk of its own at the market; buyers at a pace that makes sense, not without end.
 
