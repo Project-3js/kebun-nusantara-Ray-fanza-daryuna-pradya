@@ -39,6 +39,8 @@ export class StructureRenderer {
   private readonly nightGlow = new THREE.Group();
   private readonly haloMat: THREE.SpriteMaterial;
   private sources: LightSource[] = [];
+  /** Lights that belong to the world rather than to a placed structure (v1.13: the village's lamps). */
+  private fixed: NightLight[] = [];
   private readonly views = new Map<string, View>();
   private readonly cache: AssetCache;
   private readonly glowMat: THREE.MeshStandardMaterial;
@@ -63,6 +65,26 @@ export class StructureRenderer {
 
   get colliders(): readonly Collider[] {
     return this.colliderList;
+  }
+
+  /** The glowing material of flames and lamps, brighter at night (shared with the village's lamps). */
+  get glowMaterial(): THREE.Material {
+    return this.glowMat;
+  }
+
+  /**
+   * Lights that stand in the world (v1.13: the village's street lamps and gapura lanterns). They
+   * glow and share the pool of real lights with the torches: the nearest flames get one.
+   */
+  setFixedLights(lights: readonly LightSource[]): void {
+    for (const l of this.fixed) this.removeGlow(l);
+    // A street lamp hangs higher than a torch's flame: its pool of light spreads wider.
+    this.fixed = lights.map((s) => this.glowAt(s, 1.35));
+    this.refreshSources();
+  }
+
+  private refreshSources(): void {
+    this.sources = [...this.fixed.map((l) => l.source), ...[...this.views.values()].flatMap((v) => (v.light ? [v.light.source] : []))];
   }
 
   get pickables(): THREE.Object3D[] {
@@ -127,7 +149,7 @@ export class StructureRenderer {
       this.removeView(v);
       this.views.delete(id);
     }
-    this.sources = [...this.views.values()].flatMap((v) => (v.light ? [v.light.source] : []));
+    this.refreshSources();
     this.colliderList = structures
       .filter((s) => !getStructure(s.kind)?.walkable)
       .map((s) => {
@@ -138,10 +160,13 @@ export class StructureRenderer {
 
   private removeView(v: View): void {
     this.group.remove(v.root);
-    if (!v.light) return;
-    this.nightGlow.remove(v.light.halo, v.light.pool);
-    v.light.pool.geometry.dispose();
-    v.light.pool.material.dispose();
+    if (v.light) this.removeGlow(v.light);
+  }
+
+  private removeGlow(light: NightLight): void {
+    this.nightGlow.remove(light.halo, light.pool);
+    light.pool.geometry.dispose();
+    light.pool.material.dispose();
   }
 
   /** The flame's halo and its pool of light on the ground, for a structure that gives light. */
@@ -149,11 +174,17 @@ export class StructureRenderer {
     const anchor = lightAnchor(kind);
     if (!anchor) return null;
     const at = new THREE.Vector3(anchor.x, anchor.y, anchor.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), root.rotation.y).add(root.position);
+    return this.glowAt({ id, x: at.x, y: at.y, z: at.z, flicker: anchor.flicker }, 1);
+  }
+
+  /** A halo round a flame and its pool of light on the ground (`spread` scales the pool). */
+  private glowAt(source: LightSource, spread: number): NightLight {
+    const at = new THREE.Vector3(source.x, source.y, source.z);
     const halo = new THREE.Sprite(this.haloMat);
     halo.position.copy(at);
-    halo.scale.setScalar(HALO_SIZE * (anchor.flicker > 0.5 ? 1 : 0.8));
+    halo.scale.setScalar(HALO_SIZE * (source.flicker > 0.5 ? 1 : 0.8));
     // A disc that follows the ground under the flame, so it lies flat on slopes too.
-    const geo = new THREE.RingGeometry(0, POOL_RADIUS, 24, 4);
+    const geo = new THREE.RingGeometry(0, POOL_RADIUS * spread, 24, 4);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.getAttribute('position');
     for (let i = 0; i < pos.count; i++) pos.setY(i, terrainHeight(at.x + pos.getX(i), at.z + pos.getZ(i)) + 0.06);
@@ -176,12 +207,16 @@ export class StructureRenderer {
     this.nightGlow.add(halo, pool);
     freeze(halo);
     freeze(pool);
-    return { source: { id, x: at.x, y: at.y, z: at.z, flicker: anchor.flicker }, halo, pool };
+    return { source, halo, pool };
   }
 
   /** Torches and lanterns that light their surroundings at night (world positions of the flames). */
   get lightSources(): readonly LightSource[] {
     return this.sources;
+  }
+
+  private poolGlow(light: NightLight, night: number): void {
+    light.pool.material.opacity = night * POOL_GLOW * (1 - 0.6 * this.lights.level(light.source.id));
   }
 
   /** Shows (or hides) the placement preview, tinted by validity. */
@@ -221,10 +256,9 @@ export class StructureRenderer {
     this.nightGlow.visible = night > 0.01 && this.sources.length > 0;
     if (this.nightGlow.visible) {
       this.haloMat.opacity = night * 0.85;
-      for (const v of this.views.values()) {
-        // Nearby flames have a real light on the ground already; the pool makes up the rest.
-        if (v.light) v.light.pool.material.opacity = night * POOL_GLOW * (1 - 0.6 * this.lights.level(v.light.source.id));
-      }
+      // Nearby flames have a real light on the ground already; the pool makes up the rest.
+      for (const v of this.views.values()) if (v.light) this.poolGlow(v.light, night);
+      for (const l of this.fixed) this.poolGlow(l, night);
     }
     for (const v of this.views.values()) {
       for (const a of v.animals) {

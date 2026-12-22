@@ -69,7 +69,7 @@ async function use(page: Page, isMobile: boolean): Promise<void> {
 
 async function expectPrompt(page: Page, isMobile: boolean, label: string): Promise<void> {
   if (isMobile) await expect(page.locator('.action-button')).toHaveAttribute('aria-label', label);
-  else await expect(page.locator('.prompt')).toContainText(label);
+  else await expect(page.locator('.action-touch')).toContainText(label);
 }
 
 const CASES = [

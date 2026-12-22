@@ -1,6 +1,7 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { BUILDINGS } from '../src/config/production';
 import { createBuildingState } from '../src/game/state';
+import { SOW } from '../src/crafting/minigames';
 
 /**
  * The region workshops' states as a new farm has them (v1.9, schema 11: every building is in
@@ -59,14 +60,19 @@ export interface SavePatch {
 
 /** Stand points in front of each facility (see src/world/layout.ts). */
 export const STAND = {
-  market: { x: -8.1, z: 9.4, facing: -Math.PI / 2 },
+  // v1.14: the market is a square of its own by the west gapura: behind Bu Sari's counter,
+  // facing the buyers' side (north); the seed kiosk across the square, facing it (south).
+  market: { x: -24.6, z: 11.4, facing: Math.PI },
+  seedShop: { x: -24.6, z: 4.6, facing: Math.PI },
   barn: { x: -8.2, z: 3.2, facing: -Math.PI / 2 },
   board: { x: -6.15, z: -0.9, facing: -Math.PI / 2 },
   mill: { x: 4.6, z: -4.3, facing: Math.PI },
   highlandGate: { x: 0, z: -53.2, facing: Math.PI },
-  workerHut: { x: -15.2, z: 3.4, facing: -Math.PI / 2 },
-  // In front of her warung's bench (v1.6), across the table from where she cooks.
-  mbokIjah: { x: -15.0, z: 8.5, facing: -Math.PI / 2 },
+  // v1.14: south of the field by the fruit trees, its door to the north.
+  workerHut: { x: -9.5, z: 12.8, facing: 0 },
+  // In front of her warung's bench (v1.6), across the table from where she cooks (v1.14: on the
+  // market square).
+  mbokIjah: { x: -30.6, z: 8.4, facing: 0 },
   shrine: { x: -32.2, z: -20.4, facing: -2.4 },
   /** South of an open meadow at grid (24, -10): a 3×3 coop placed ahead lands exactly there. */
   meadow: { x: 25.5, z: -11.6, facing: 0 },
@@ -79,8 +85,16 @@ export const STAND = {
  */
 export async function continueFromPreparedSave(page: Page, patch: SavePatch): Promise<void> {
   await startNewGame(page);
-  await expect(page.locator('.save-dot--saved')).toBeVisible();
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.locator('.hud')).toHaveAttribute('data-saving', 'saved');
+  await patchSaveAndContinue(page, patch);
+}
+
+/**
+ * From a farm being played: saves, goes to the title, changes the save as `patch` says (the
+ * farmer's place, the backpack…) and continues it (v1.12; before, part of the one above).
+ */
+export async function patchSaveAndContinue(page: Page, patch: SavePatch): Promise<void> {
+  await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();
   await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
   await page.evaluate(async (p) => {
@@ -239,10 +253,14 @@ export async function moveToDryWeather(page: Page, dryMs = 12 * 60_000): Promise
   const now = await page.evaluate(() => Date.now());
   // The game clock may already run slightly ahead of this reading; allow a margin.
   const margin = 5_000;
-  if (!rainedOn('tropical-lowland', now, now + margin + dryMs)) return;
+  // A sowing's head start (v1.12) counts a crop as planted up to 12% of its growing time
+  // earlier, so the dry spell must reach back a minute too: landing one second into a dry slot
+  // after rain, a crop sown at once counted as watered by that rain (v1.14).
+  const back = 60_000;
+  if (!rainedOn('tropical-lowland', now - back, now + margin + dryMs)) return;
   let t = (Math.floor(now / WEATHER_SLOT_MS) + 1) * WEATHER_SLOT_MS;
-  while (rainedOn('tropical-lowland', t, t + margin + dryMs)) t += WEATHER_SLOT_MS;
-  await advanceGameTime(page, t + 1_000 - now);
+  while (rainedOn('tropical-lowland', t, t + back + margin + dryMs)) t += WEATHER_SLOT_MS;
+  await advanceGameTime(page, t + back - now);
 }
 
 /**
@@ -262,4 +280,107 @@ export async function holdAction(page: Page, isMobile: boolean): Promise<() => P
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await cdp.detach();
   };
+}
+
+/** Whether the page is a touch screen (the phone project), to tap rather than click. */
+async function isTouch(page: Page): Promise<boolean> {
+  return page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+}
+
+/**
+ * v1.12: the Guide, the Journal and Build are in the Menu (☰) at the top right, which pauses
+ * the game while it is open. Opens the Menu and picks one; the Menu closes and it opens.
+ */
+export async function fromMenu(page: Page, name: 'Guide' | 'Journal' | 'Build'): Promise<void> {
+  const touch = await isTouch(page);
+  const go = (l: Locator): Promise<void> => (touch ? l.tap() : l.click());
+  await go(page.getByRole('button', { name: /^Menu/ }));
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await go(menu.getByRole('button', { name: name === 'Journal' ? /^Journal/ : name }));
+  await expect(menu).toHaveCount(0);
+}
+
+/**
+ * Sows a plot's three seeds (the sowing row must be showing). v1.13: a seed that misses its
+ * hole is lost, so each press is timed in the page against the swing (the row carries the time
+ * it started): a key press or a tap on the row, sent while the seed is over its hole. A press the
+ * page couldn't send in time is not sent at all, and the next pass over the hole is used.
+ */
+export async function sowSeeds(page: Page): Promise<number> {
+  const touch = await isTouch(page);
+  const bar = page.getByRole('status', { name: 'Sowing' });
+  await expect(bar).toBeVisible();
+  for (let i = 1; i <= SOW.seeds; i += 1) {
+    await expect(bar).toContainText(`Seed ${i} of ${SOW.seeds}`);
+    const sent = await page.evaluate(
+      async ({ touch, hole, period }) => {
+        const row = document.querySelector<HTMLElement>('.sow');
+        if (!row) return false;
+        const start = Number(row.dataset.startedAt);
+        const since = (): number => performance.now() - start;
+        // The seed is over its hole twice a swing: on the way out and on the way back.
+        const next = (): number => {
+          const now = since();
+          const k = Math.floor(now / period);
+          return [k, k + 1, k + 2].flatMap((c) => [c * period + (hole / 2) * period, c * period + (1 - hole / 2) * period]).filter((at) => at > now + 450).sort((a, b) => a - b)[0]!;
+        };
+        for (let tries = 0; tries < 8; tries += 1) {
+          const at = next();
+          // Woken well before, then the last stretch waited out here: a slow frame of the game
+          // can't land in between (a timer fires only between frames).
+          await new Promise((r) => setTimeout(r, Math.max(0, at - since() - 400)));
+          while (since() < at - 2) {
+            /* waiting out the last stretch */
+          }
+          if (Math.abs(since() - at) > 60) continue;
+          if (touch) row.querySelector('.sow__row')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true }));
+          else {
+            window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true, cancelable: true }));
+            window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', key: 'e', bubbles: true }));
+          }
+          return true;
+        }
+        return false;
+      },
+      { touch, hole: SOW.holes[i - 1]!, period: SOW.periodMs },
+    );
+    expect(sent, `seed ${i} sent over its hole`).toBe(true);
+  }
+  await expect(bar).toBeHidden();
+  return 0;
+}
+
+/**
+ * v1.14: buyers walk to the stall from the gapura (ten seconds or more, every 20 to 50 seconds);
+ * this calls one straight to the counter, of `kind` if given (the stall must be open).
+ */
+export async function callBuyer(page: Page, kind?: 'regular' | 'hurried' | 'haggler' | 'bulk'): Promise<void> {
+  await page.evaluate((k) => (window as unknown as { __kebunDebug: { summonBuyer(kind?: string): void } }).__kebunDebug.summonBuyer(k), kind);
+  await expect(page.getByRole('dialog', { name: 'Market stall' }).getByRole('region', { name: /^Buyer: / })).toBeVisible();
+}
+
+/**
+ * v1.12: serves the buyer at the open market stall: puts what they ask for on the scale, one
+ * at a time from the crates, and hands it over. Returns what was sold and for how much each.
+ * v1.14: with nobody at the counter yet, one is called there (callBuyer).
+ */
+export async function serveBuyer(page: Page): Promise<{ itemId: string; name: string; quantity: number; offer: number }> {
+  const touch = await isTouch(page);
+  const go = (l: Locator): Promise<void> => (touch ? l.tap() : l.click());
+  const stall = page.getByRole('dialog', { name: 'Market stall' });
+  const buyer = stall.getByRole('region', { name: /^Buyer: / });
+  await expect(stall).toBeVisible();
+  if (!(await buyer.isVisible())) await callBuyer(page);
+  await expect(buyer).toBeVisible();
+  const crate = stall.locator('.crate.is-asked');
+  const quantity = await stall.locator('.scale__slot').count();
+  const name = (await crate.locator('.crate__name').textContent()) ?? '';
+  const offerText = (await stall.locator('.stall__sum').textContent()) ?? '';
+  const offer = Number(/×\s*(\d+)/.exec(offerText)?.[1] ?? NaN);
+  const itemId = await crate.evaluate((el) => el.closest('li')?.getAttribute('data-item') ?? '');
+  for (let i = 0; i < quantity; i += 1) await go(crate);
+  await expect(stall.locator('.scale__slot.is-full')).toHaveCount(quantity);
+  await go(stall.getByRole('button', { name: 'Hand over' }));
+  await expect(buyer).toBeHidden();
+  return { itemId, name, quantity, offer };
 }

@@ -20,7 +20,7 @@ test('main quest: claim the reward once from the tracker, and it is saved', asyn
 test('region gate: before opening it, the card previews the region from the real data', async ({ page }) => {
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.highlandGate, coins: 120 });
-  await expect(page.locator('.prompt')).toContainText('Gate to the Highland Plantation');
+  await expect(page.locator('.action-touch')).toContainText('Gate to the Highland Plantation');
   const card = page.getByRole('region', { name: 'Region details' });
   await expect(card).toContainText('Highland Plantation');
   await expect(card).toContainText('Cool terraced slopes');
@@ -33,7 +33,7 @@ test('region gate: before opening it, the card previews the region from the real
 test('region gate: opens at level 5 for 500 coins and stays open after reload', async ({ page }) => {
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.highlandGate, coins: 800, data: { xp: 500, levelRewardsClaimed: 5 } });
-  await expect(page.locator('.prompt')).toContainText('Gate to the Highland Plantation');
+  await expect(page.locator('.action-touch')).toContainText('Gate to the Highland Plantation');
   await expect(page.getByRole('region', { name: 'Region details' }).locator('li.is-ok')).toHaveCount(2);
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Highland Plantation' });
@@ -44,7 +44,7 @@ test('region gate: opens at level 5 for 500 coins and stays open after reload', 
   await expect.poll(() => readSaved(page, 'coins')).toBe(300);
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.locator('.prompt')).toContainText('Road to the Highland Plantation');
+  await expect(page.locator('.action-touch')).toContainText('Road to the Highland Plantation');
   await expect(page.getByRole('region', { name: 'Region details' })).toContainText('Open: walk on through');
   expect(errors).toEqual([]);
 });
@@ -53,7 +53,7 @@ test('workers: hire, assign, and they harvest while the game is closed', async (
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.workerHut, coins: 500, data: { xp: 150, levelRewardsClaimed: 3 } });
   // Plant the first four lowland plots through the save, starting now.
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();
   const now = await page.evaluate(() => Date.now());
   await page.evaluate(
@@ -87,7 +87,7 @@ test('workers: hire, assign, and they harvest while the game is closed', async (
   );
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.locator('.prompt')).toContainText('Visit the worker hut');
+  await expect(page.locator('.action-touch')).toContainText('Visit the worker hut');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Worker hut' });
   await dialog.getByRole('button', { name: 'Hire a field worker' }).click();
@@ -97,7 +97,7 @@ test('workers: hire, assign, and they harvest while the game is closed', async (
   await page.keyboard.press('Escape');
 
   // Close the game for ten minutes.
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('button', { name: 'Save and return to title' }).click();
   await page.clock.setSystemTime(new Date(now + 10 * 60_000));
   await page.reload();
@@ -114,7 +114,7 @@ test('villager side quest: accept from Mbok Ijah and hand over the tomatoes once
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.mbokIjah, coins: 60, items: [{ itemId: 'tomato', quantity: 8 }], hour: 9 });
   await calmWeather(page);
-  await expect(page.locator('.prompt')).toContainText('Talk to Mbok Ijah');
+  await expect(page.locator('.action-touch')).toContainText('Talk to Mbok Ijah');
   await page.keyboard.press('KeyE');
   const dialog = page.getByRole('dialog', { name: 'Mbok Ijah' });
   await dialog.getByRole('button', { name: 'Accept' }).click();
@@ -129,10 +129,10 @@ test('villager side quest: accept from Mbok Ijah and hand over the tomatoes once
 test('exploration: discover the old shrine once and find rare seeds', async ({ page }) => {
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { ...STAND.shrine, items: [] });
-  await expect(page.locator('.prompt')).toContainText('Look around');
+  await expect(page.locator('.action-touch')).toContainText('Look around');
   await page.keyboard.press('KeyE');
   await expect(page.locator('.toast').filter({ hasText: 'Discovered: Old banyan shrine' })).toBeVisible();
-  await expect(page.locator('.prompt')).toContainText('Old banyan shrine');
+  await expect(page.locator('.action-touch')).toContainText('Old banyan shrine');
   await page.keyboard.press('KeyB');
   await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: 'Honey Pineapple seeds' })).toContainText('4');
   await expect.poll(() => readSavedJson(page, 'exploration.discovered')).toEqual(['old-shrine']);

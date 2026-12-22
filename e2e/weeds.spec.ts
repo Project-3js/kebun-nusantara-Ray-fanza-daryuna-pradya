@@ -10,7 +10,7 @@ test.describe('desktop: weed clearing', () => {
   test('clear alang-alang with the sickle, get fiber, and it stays cleared after reload', async ({ page }) => {
     const errors = watchErrors(page);
     await continueFromPreparedSave(page, { ...AT_ALANG, items: [] });
-    const prompt = page.locator('.prompt');
+    const prompt = page.locator('.action-touch');
     await expect(prompt).toContainText('Clear alang-alang');
     await page.keyboard.press('KeyE');
     await expect(page.locator('.toast').filter({ hasText: 'Cleared the alang-alang. You got 2 fiber.' })).toBeVisible();
@@ -19,12 +19,12 @@ test.describe('desktop: weed clearing', () => {
     await page.getByRole('button', { name: /^Backpack/ }).click();
     await expect(page.getByRole('complementary', { name: 'Backpack' }).locator('.item', { hasText: 'Fiber' })).toContainText('2');
     // Clearing again is impossible: the patch is gone, so no clearing prompt is offered.
-    await expect(page.locator('.prompt').filter({ hasText: 'Clear alang-alang' })).toHaveCount(0);
+    await expect(page.locator('.action-touch').filter({ hasText: 'Clear alang-alang' })).toHaveCount(0);
 
     await page.reload();
     await page.getByRole('button', { name: 'Continue' }).click();
     await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
-    await expect(page.locator('.prompt').filter({ hasText: 'Clear alang-alang' })).toHaveCount(0);
+    await expect(page.locator('.action-touch').filter({ hasText: 'Clear alang-alang' })).toHaveCount(0);
     await expect.poll(() => readSavedJson(page, 'nature.weeds.meadow-1.clearedAt')).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   });

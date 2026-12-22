@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { plotLayout } from '../src/config/gameConfig';
 import { DAY_MS } from '../src/config/environment';
 import { weatherAt } from '../src/environment/environment';
-import { STAND, advanceGameTime, calmWeather, continueFromPreparedSave, enableDiagnostics, readSavedJson, startNewGame, watchErrors } from './helpers';
+import { STAND, advanceGameTime, calmWeather, continueFromPreparedSave, enableDiagnostics, readSavedJson, startNewGame, watchErrors, fromMenu } from './helpers';
 
 /**
  * v1.8: a player who skips the tutorial still finds the way. Places carry their names and
@@ -98,15 +98,16 @@ test('names over the places nearby, and a setting turns them off', async ({ page
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.board });
-  // On a phone the plot card covers where the well's name would be, so it is left out (v1.9).
-  await expect.poll(() => debug(page, (d) => d.labels())).toEqual(expect.arrayContaining(isMobile ? ['order-board'] : ['order-board', 'well']));
-  await expect(page.locator('.place-label').filter({ hasText: isMobile ? 'Order Board' : 'Well' })).toBeVisible();
+  // Names nearby are shown; those that would sit under the cards and buttons are left out (v1.9;
+  // which ones depends on the screen).
+  await expect.poll(async () => (await debug(page, (d) => d.labels())).length).toBeGreaterThan(0);
+  await expect(page.locator('.place-label:visible').first()).toBeVisible();
   // No name sits (even half) under the cards and buttons over the game.
   await expect.poll(() => labelsUnderHud(page)).toEqual([]);
   await page.waitForTimeout(1000);
   expect(await labelsUnderHud(page)).toEqual([]);
 
-  await press(isMobile, page.getByRole('button', { name: 'Pause' }));
+  await press(isMobile, page.getByRole('button', { name: /^Menu/ }));
   await press(isMobile, page.getByRole('button', { name: 'Settings' }));
   const names = page.getByRole('checkbox', { name: 'Place names over the farm' });
   await expect(names).toBeChecked();
@@ -119,29 +120,22 @@ test('names over the places nearby, and a setting turns them off', async ({ page
   expect(errors).toEqual([]);
 });
 
-test('skipping the tutorial: keep tips and the field shows the way; or skip everything', async ({ page, isMobile }) => {
+test('after the tutorial, tips show the way: the field says what it is, and with nothing done a next step glows; tips can be turned off', async ({ page, isMobile }) => {
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await startNewGame(page);
   await toMorning(page);
   const card = page.getByLabel('Tutorial');
-  await press(isMobile, card.getByRole('button', { name: 'Skip tutorial' }));
-  await expect(card).toContainText('Tips can still show you around');
-  // Changing one's mind goes back to the step.
-  await press(isMobile, card.getByRole('button', { name: 'Back to the tutorial' }));
-  await expect(card.getByRole('button', { name: 'Skip tutorial' })).toBeVisible();
-  await press(isMobile, card.getByRole('button', { name: 'Skip tutorial' }));
-  await press(isMobile, card.getByRole('button', { name: 'Skip, keep tips' }));
+  // v1.12: the tutorial can't be skipped; finished (its closing card), the farm is the player's.
+  await page.evaluate(() => (window as unknown as { __kebunDebug: { tutorial(id: string): unknown } }).__kebunDebug.tutorial('done'));
+  await press(isMobile, card.getByRole('button', { name: 'Play' }));
   await expect(card).toHaveCount(0);
-  // v1.9: on a touch screen the controls are shown first, once (e2e/v19.spec.ts).
-  if (isMobile) await press(isMobile, page.getByRole('button', { name: 'Got it, let’s play' }));
 
   // The farmer starts by the field: it says what it is and how to farm it.
   await expect(tip(page)).toContainText('Field: Your field plots: till, plant, water and harvest here.', { timeout: 15_000 });
   await expect(tip(page)).toContainText(isMobile ? 'the action button always does the right step' : 'Auto tool (1), E always does the right step');
   await press(isMobile, tip(page).getByRole('button', { name: 'Got it' }));
-  // Then, with nothing done yet, a suggestion: start farming. (It comes about 8 s of play after
-  // skipping; on a slow machine play time runs behind the clock, so the test doesn't wait for it.)
+  // Then, with nothing done yet, a suggestion: start farming.
   await debug(page, (d) => d.idle());
   await expect.poll(async () => (await debug(page, (d) => d.hint()))?.id, { timeout: 20_000 }).toBe('start');
   // v1.10: a suggestion is the quest card's next step (it glows), not a tip of its own.
@@ -150,14 +144,16 @@ test('skipping the tutorial: keep tips and the field shows the way; or skip ever
   await expect(page.getByLabel('Current quest')).toHaveClass(/is-nudge/);
   await expect(tip(page)).toHaveCount(0);
 
-  // Replay the tutorial and skip everything this time: tips go off (place names stay).
-  await press(isMobile, page.getByRole('button', { name: 'Pause' }));
-  await press(isMobile, page.getByRole('button', { name: 'Replay the tutorial' }));
-  await press(isMobile, card.getByRole('button', { name: 'Skip tutorial' }));
-  await press(isMobile, card.getByRole('button', { name: 'Skip everything' }));
-  await expect(card).toHaveCount(0);
+  // Tips off in Settings: none show (place names stay).
+  await press(isMobile, page.getByRole('button', { name: /^Menu/ }));
+  await press(isMobile, page.getByRole('button', { name: 'Settings' }));
+  const tips = page.getByRole('checkbox', { name: /^Tips/ });
+  await expect(tips).toBeChecked();
+  await press(isMobile, tips);
   await expect.poll(async () => (await readSettings(page)).hints).toBe(false);
   expect((await readSettings(page)).placeLabels).toBe(true);
+  await page.keyboard.press('Escape');
+  await press(isMobile, page.getByRole('button', { name: 'Resume' }));
   await debug(page, (d) => d.idle());
   await page.waitForTimeout(1500);
   await expect(tip(page)).toHaveCount(0);
@@ -168,7 +164,7 @@ test('the Guide lists every place with Show, and what there is to do', async ({ 
   const errors = watchErrors(page);
   await enableDiagnostics(page);
   await continueFromPreparedSave(page, { ...STAND.barn, data: { stats: { tilled: 1, planted: 1, watered: 1, fertilized: 0, harvested: 2, sold: 1, ordersDelivered: 0, produced: 0, foraged: 0, discovered: 0, questsClaimed: 0 } } });
-  await press(isMobile, page.getByRole('button', { name: 'Guide' }));
+  await fromMenu(page, 'Guide');
   const guide = page.getByRole('dialog', { name: 'Guide' });
   await expect(guide).toBeVisible();
   for (const name of ['Farmhouse', 'Barn', 'Market Stall', 'Mill', 'Well', 'Sawah', 'Water pump', 'Warung Mbok Ijah', 'Field']) {

@@ -224,12 +224,12 @@ describe('with buildings put down all over the farm', () => {
   });
 
   it('shut in on every side, a villager waits in plain sight and moves on only where nobody can see', () => {
-    // A ring of boxes round Bu Sari's stall: no way in.
+    // A ring of boxes round Bu Sari's stall (v1.14: in the market square): no way in.
     const ring: Collider[] = [
-      { kind: 'box', minX: -14, maxX: -6.4, minZ: 5.6, maxZ: 6.2 },
-      { kind: 'box', minX: -14, maxX: -6.4, minZ: 12.6, maxZ: 13.2 },
-      { kind: 'box', minX: -14.6, maxX: -14, minZ: 5.6, maxZ: 13.2 },
-      { kind: 'box', minX: -6.4, maxX: -5.8, minZ: 5.6, maxZ: 13.2 },
+      { kind: 'box', minX: -28.6, maxX: -20.4, minZ: 6.6, maxZ: 7.2 },
+      { kind: 'box', minX: -28.6, maxX: -20.4, minZ: 12.4, maxZ: 13.0 },
+      { kind: 'box', minX: -29.2, maxX: -28.6, minZ: 6.6, maxZ: 13.0 },
+      { kind: 'box', minX: -20.4, maxX: -19.8, minZ: 6.6, maxZ: 13.0 },
     ];
     const seen = simulate({ from: 5.6, to: 7.5, structures: ring, visible: true, sampleHours: [7.4] });
     const sari = seen.samples.get(7.4)!.find((x) => x.id === 'npc:bu-sari')!;

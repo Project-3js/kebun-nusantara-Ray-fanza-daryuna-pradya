@@ -85,3 +85,35 @@ export function riverTexture(): THREE.DataTexture {
   tex.needsUpdate = true;
   return tex;
 }
+
+/**
+ * Still water seen from above (v1.13, the embung): the kali's blue and its light streaks, but in
+ * soft ripples that drift slowly instead of running one way, so the embung looks like the same
+ * water as the stream that fills it.
+ */
+export function pondTexture(): THREE.DataTexture {
+  const n = 64;
+  const data = new Uint8Array(n * n * 4);
+  const tau = Math.PI * 2;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const u = (x / n) * tau;
+      const v = (y / n) * tau;
+      // Waves that repeat across the tile, so it can be tiled over the pond.
+      const wave = Math.sin(u * 2 + Math.sin(v * 3) * 0.9) * 0.5 + Math.sin(v * 2 + Math.sin(u * 3 + 1.3) * 0.8) * 0.5;
+      const s = Math.pow(Math.max(0, wave), 6);
+      const i = (y * n + x) * 4;
+      data[i] = 79 + s * 120;
+      data[i + 1] = 160 + s * 80;
+      data[i + 2] = 196 + s * 50;
+      data[i + 3] = 235;
+    }
+  }
+  const tex = new THREE.DataTexture(data, n, n);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}

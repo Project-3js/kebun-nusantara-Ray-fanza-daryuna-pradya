@@ -16,7 +16,7 @@ test.describe('desktop: tree cutting', () => {
   test('hold E to chop: release keeps progress, holding again resumes, the sengon falls once; the stump stays after reload', async ({ page }) => {
     const errors = watchErrors(page);
     await continueFromPreparedSave(page, { ...AT_SENGON, items: [] });
-    const prompt = page.locator('.prompt');
+    const prompt = page.locator('.action-touch');
     await expect(prompt).toContainText('Hold to chop sengon (0/3)');
     await expect(prompt.locator('kbd')).toHaveText('Hold E');
 
@@ -56,10 +56,10 @@ test.describe('desktop: tree cutting', () => {
     expect(errors).toEqual([]);
   });
 
-  test('the mouse can hold the prompt to chop, and walking away stops it', async ({ page }) => {
+  test('the mouse can hold the action button to chop, and walking away stops it', async ({ page }) => {
     const errors = watchErrors(page);
     await continueFromPreparedSave(page, { ...AT_SENGON, items: [] });
-    const press = page.locator('.prompt__press');
+    const press = page.locator('.action-button');
     await expect(press).toBeVisible();
     const box = (await press.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -80,7 +80,7 @@ test.describe('desktop: tree cutting', () => {
   test('a protected banyan cannot be cut', async ({ page }) => {
     const errors = watchErrors(page);
     await continueFromPreparedSave(page, { ...AT_BANYAN, items: [] });
-    const prompt = page.locator('.prompt');
+    const prompt = page.locator('.action-touch');
     await expect(prompt).toContainText('Banyan (protected)');
     await expect(prompt).toContainText('never cut');
     await page.keyboard.press('KeyE');

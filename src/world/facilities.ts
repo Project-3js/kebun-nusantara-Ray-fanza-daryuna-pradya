@@ -49,6 +49,47 @@ function marketGeometry(): THREE.BufferGeometry {
   return mergeParts(parts);
 }
 
+/**
+ * Kios benih (v1.14): a small green kiosk with a tiled roof, open sacks of seed on the counter
+ * and packets on the shelves behind; its sign hangs in front of the roof.
+ */
+function seedShopGeometry(): THREE.BufferGeometry {
+  const rng = createRng(1414);
+  const parts: THREE.BufferGeometry[] = [];
+  const GREEN = '#3f7a52';
+  const ROOF = '#a8432f';
+  parts.push(paint(new THREE.BoxGeometry(3.2, 0.14, 2.0), WOOD_DARK, { position: [0, 0.07, -0.1] }));
+  // Back and side walls, the counter along the front.
+  parts.push(paint(new THREE.BoxGeometry(3.2, 2.1, 0.1), GREEN, { position: [0, 1.12, -1.05] }, 0.04, rng));
+  for (const sx of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.1, 2.1, 1.5), GREEN, { position: [sx * 1.55, 1.12, -0.35] }, 0.04, rng));
+  parts.push(paint(new THREE.BoxGeometry(3.0, 0.92, 0.5), WOOD, { position: [0, 0.6, 0.62] }, 0.05, rng));
+  parts.push(paint(new THREE.BoxGeometry(3.12, 0.07, 0.62), WOOD_DARK, { position: [0, 1.08, 0.62] }));
+  parts.push(paint(new THREE.BoxGeometry(2.9, 0.16, 0.02), '#f2b531', { position: [0, 0.78, 0.88] }));
+  // Front posts and the tiled roof, sloping to the back.
+  for (const sx of [-1, 1]) parts.push(paint(new THREE.CylinderGeometry(0.06, 0.07, 2.4, 6), BAMBOO, { position: [sx * 1.48, 1.2, 0.95] }));
+  parts.push(paint(new THREE.BoxGeometry(3.7, 0.1, 2.7), ROOF, { position: [0, 2.42, -0.05], rotation: [-0.16, 0, 0] }, 0.05, rng));
+  for (let i = 0; i < 6; i++) parts.push(paint(new THREE.BoxGeometry(3.72, 0.03, 0.05), '#8a3424', { position: [0, 2.49 - i * 0.075, 1.15 - i * 0.44], rotation: [-0.16, 0, 0] }));
+  // Open sacks of seed on the counter: corn, chili, rice, beans.
+  const seeds: Array<[string, number]> = [['#f2c230', -1.05], ['#c7442e', -0.35], ['#e9dca8', 0.35], ['#6b4a2b', 1.05]];
+  for (const [color, x] of seeds) {
+    parts.push(paint(new THREE.CylinderGeometry(0.24, 0.27, 0.34, 9), '#c8a46e', { position: [x, 1.28, 0.6] }, 0.06, rng));
+    parts.push(paint(new THREE.CylinderGeometry(0.21, 0.21, 0.03, 9), color, { position: [x, 1.45, 0.6] }));
+    parts.push(paint(new THREE.TorusGeometry(0.23, 0.035, 4, 9), '#b08a4f', { position: [x, 1.45, 0.6], rotation: [Math.PI / 2, 0, 0] }));
+  }
+  // Shelves of seed packets on the back wall.
+  const packets = ['#e8475f', '#f2c94c', '#6aa64b', '#f28c38', '#4f8fc0', '#d2361f', '#9c6bc4'];
+  for (const y of [1.45, 1.9]) {
+    parts.push(paint(new THREE.BoxGeometry(2.9, 0.05, 0.3), WOOD_DARK, { position: [0, y, -0.85] }));
+    for (let k = 0; k < 11; k++) parts.push(paint(new THREE.BoxGeometry(0.16, 0.24, 0.04), packets[Math.floor(rng() * packets.length)]!, { position: [-1.3 + k * 0.26, y + 0.15, -0.82], rotation: [-0.12, 0, 0] }));
+  }
+  // A scoop and a little hand scale on the counter.
+  parts.push(paint(new THREE.CylinderGeometry(0.05, 0.07, 0.12, 6), '#b8b4a8', { position: [1.4, 1.18, 0.75] }));
+  parts.push(paint(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 10), '#b8b4a8', { position: [1.4, 1.26, 0.75] }));
+  // The sign board under the roof's front edge.
+  parts.push(paint(new THREE.BoxGeometry(1.5, 0.42, 0.06), '#f6ecd3', { position: [0, 2.02, 1.02] }));
+  return mergeParts(parts);
+}
+
 /** Papan pesanan: a notice board with pinned orders under a little roof. */
 function orderBoardGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
@@ -167,6 +208,7 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
   const barnContents = new BarnContents(cache);
   barn.detail.add(barnContents.group);
   make('market', 'facility:market', marketGeometry, 3.6);
+  make('seed-shop', 'facility:seed-shop', seedShopGeometry, 3.3);
   make('order-board', 'facility:order-board', orderBoardGeometry, 2.9);
   const mill = walkIn('corn-mill', MILL_BUILDING, MILL_TOP);
   const millContents = new MillContents(cache, mill.interior);
@@ -198,6 +240,7 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
   };
   plaque('barn', BUILDING_INFO.barn, -1.45, 1.5, 0.315, 0.9, 0.42);
   plaque('market', BUILDING_INFO.market, 0, 2.0, 1.105, 1.36, 0.36);
+  plaque('seed-shop', BUILDING_INFO['seed-shop'], 0, 2.02, 1.06, 1.36, 0.36);
   plaque('order-board', BUILDING_INFO['order-board'], 0, 0.7, 0.065, 1.36, 0.28);
   plaque('corn-mill', BUILDING_INFO['corn-mill'], 1.25, 0.74, 1.315, 1.0, 0.3);
   plaque('worker-hut', BUILDING_INFO['worker-hut'], 1.45, 0.8, 1.365, 0.9, 0.24);
@@ -212,7 +255,8 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
     return { kind: 'box', minX: s.x - hw, maxX: s.x + hw, minZ: s.z - hd, maxZ: s.z + hd };
   };
   const orderBoard: Collider = { kind: 'segment', ax: FACILITY_SITES['order-board'].x, az: FACILITY_SITES['order-board'].z - 0.85, bx: FACILITY_SITES['order-board'].x, bz: FACILITY_SITES['order-board'].z + 0.85, r: 0.15 };
-  const colliders: Collider[] = [box(FACILITY_SITES.market, 0), orderBoard];
+  const seedShop = box(FACILITY_SITES['seed-shop'], 0);
+  const colliders: Collider[] = [box(FACILITY_SITES.market, 0), seedShop, orderBoard];
   const m = FACILITY_SITES.market;
   const marketFrame = new Frame(m.x, m.z, 0, m.rotY);
   const npcColliders: Collider[] = [
@@ -222,6 +266,7 @@ export function buildFacilities(cache: AssetCache): FacilitySet {
       { kind: 'circle', x: -1.5, z: -0.9, r: 0.08 },
       { kind: 'circle', x: 1.5, z: -0.9, r: 0.08 },
     ]),
+    seedShop,
     orderBoard,
   ];
   const siteColliders: Collider[] = [{ kind: 'circle', x: FACILITY_SITES['sambal-kitchen'].x, z: FACILITY_SITES['sambal-kitchen'].z, r: 1.45 }];

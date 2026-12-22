@@ -248,17 +248,18 @@ export class GameRenderer {
     this.moonDisc.visible = moonShown > 0.01;
     const day = env.daylight;
     // v1.10: a brighter moon (on unless turned off in Settings) keeps the farm readable at night;
-    // by day the light is the same either way.
+    // by day the light is the same either way. v1.13: brighter again (players found the night
+    // too dark on phones), with the village's street lamps lighting the roads.
     const bright = this.brightNights;
-    const nightSun = bright ? 0.9 : 0.35;
-    const nightSky = bright ? 1.55 : 0.55;
+    const nightSun = bright ? 1.2 : 0.45;
+    const nightSky = bright ? 1.95 : 0.7;
     const shade = 1 - env.cloud * 0.45 - (env.rain ? 0.15 : 0);
     this.sun.color.set(day > 0.15 ? (env.phase < 0.32 || env.phase > 0.7 ? '#ffc98a' : '#fff0d4') : '#9fb4ff');
     // Dimmer while the light crosses over between sun and moon at dusk and dawn.
     this.sun.intensity = (nightSun + day * (2.55 - nightSun)) * shade * (1 - 0.6 * bodies.changeover);
     this.hemi.intensity = (nightSky + day * (1.5 - nightSky)) * (1 - env.cloud * 0.2);
     this.hemi.color.set(day > 0.2 ? '#d6ecff' : bright ? '#9eaedf' : '#6f7fb8');
-    this.renderer.toneMappingExposure = (bright ? 0.95 : 0.85) + day * (bright ? 0.07 : 0.17);
+    this.renderer.toneMappingExposure = (bright ? 1.0 : 0.87) + day * (bright ? 0.02 : 0.15);
     (this.stars.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - day * 3) * (1 - env.cloud);
     this.lantern.intensity = Math.max(0, 1 - day * 2.5) * 3.2;
   }

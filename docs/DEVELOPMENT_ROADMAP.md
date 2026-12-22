@@ -1,8 +1,95 @@
 # Development Roadmap and Status
 
-Last updated: 2026-12-16.
+Last updated: 2026-12-21.
 
-## Current: v1.11 — Fishing you can feel: a tug of war, the catch shown, keep it or let it go (branch `feature/v1.11-tarik-ikan`, on top of v1.10)
+## Current: v1.14 — A market with people, a market square by the west gapura, a seed kiosk, the Journal's badges (branch `feature/v1.14`, on top of v1.13)
+
+From the owner's QA after trying v1.13 (see CHANGELOG.md). The owner chose: buyers walk up to the stall and queue; the market by the west gapura; a seed kiosk of its own at the market; buyers at a pace that makes sense, not without end.
+
+### Implemented
+1. The Journal: a red badge with the count on each tab with a reward to claim; it opens on the first of them (TD-110).
+2. Buyers as people: walking in from outside the west gapura, waiting in line (three at most), served at the counter, walking off; open 06:00–18:00, 14 a day, 20–50 s apart, only while the farmer is there with something to sell (TD-109).
+3. Serving watched: the farmer behind the counter, the camera on the counter and the line, the stall's panel down the left (TD-109).
+4. The market square by the west gapura: the stall, the seed kiosk, the warung, a fruit stall, an arch, paving, pennants, shoppers; the workers' hut south of the field; schema 15 (TD-108).
+5. A seed kiosk apart from the stall (TD-110).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| A tab with a reward shows it, without opening it | Browser-tested; screenshots inspected (emulation) | `e2e/v114.spec.ts`, TESTING.md |
+| Buyers are people who come to the stall and wait | Unit- and browser-tested; screenshots inspected (emulation) | `tests/unit/marketDay.test.ts`, `e2e/v114.spec.ts`, TESTING.md |
+| Buyers don't keep coming: by day only, a few at a time, a limited number a day | Unit- and browser-tested | `tests/unit/marketDay.test.ts`, `e2e/v114.spec.ts` |
+| Buildings spaced out; the market apart from the houses and livelier | Unit-tested (places, routes, colliders); screenshots inspected (emulation) | `tests/unit/marketDay.test.ts`, `tests/unit/villagerDay.test.ts`, `tests/unit/walkIn.test.ts`, TESTING.md |
+| Seeds bought at a different shop from where the harvest is sold | Browser-tested | `e2e/economy.spec.ts`, `e2e/v114.spec.ts` |
+| Old saves load; anything built on the new square moved or put away | Integration-tested | `tests/integration/v114Migration.test.ts` |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (emulation in Chromium only).
+- Buyers walk fixed ways (checked against everything solid) and don't step round villagers; they wait if the farmer stands in their way.
+- The buyers in line are not saved: after loading a farm the line starts empty and the first buyer comes a few seconds after the farmer reaches the market.
+
+## v1.13 — A village you can read, sowing that counts, a quieter screen, less waiting (done; branch `feature/v1.13`, on top of v1.12)
+
+From the owner's QA after trying v1.12 (see CHANGELOG.md). The owner chose: the seed swings slower; a missed seed is lost and the hole tried again; the exploring quest leaves the main quests.
+
+### Implemented
+1. Sowing: a slower swing; a seed beside its hole lost and the hole tried again; planted only with all three holes filled (TD-102).
+2. The village: roads, earth inside and grass outside, boundary stones, a gapura on each road out, twelve street lamps lighting up at night; saved buildings keep their place (TD-103).
+3. Brighter nights; the embung's water like the kali's (TD-104).
+4. A quieter screen: level and save in the Menu; smaller messages and tips (TD-105).
+5. "Secrets of the lowland" out of the main quests; schema 14 (TD-106).
+6. Less of the same: buyers in a hurry, hagglers and bulk buyers; a perfect streak at the workshops; the wait said while crops grow, with something to do (TD-107).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| The seed swings slower; a missed seed doesn't plant and costs a seed | Unit- and browser-tested | `tests/unit/minigames.test.ts`, `e2e/v113.spec.ts` |
+| Street lamps light the roads at night; nights brighter | Unit- and browser-tested; screenshots inspected (emulation) | `tests/unit/village.test.ts`, `e2e/v113.spec.ts`, TESTING.md |
+| Smaller messages; no "1" or dot in the top bar | Browser-tested; screenshots inspected (emulation) | `e2e/v113.spec.ts`, TESTING.md |
+| No main quest outside the village; old saves keep their place | Integration-tested | `tests/integration/v113Migration.test.ts` |
+| Clear roads; earth in the village, grass outside, a visible edge | Unit-tested; screenshots inspected (emulation) | `tests/unit/village.test.ts`, TESTING.md |
+| The embung's water like the kali's | Screenshots inspected (emulation) | TESTING.md |
+| Fewer boring stretches (buyer kinds, streak, the wait) | Unit- and browser-tested | `tests/unit/boredom.test.ts`, `e2e/v113.spec.ts` |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (emulation in Chromium only).
+- The roads are scenery: villagers keep their own ways, and nothing makes the farmer keep to a road.
+- The village's edge follows the terrain's triangles (about 2.7 m), so it is stepped, not smooth.
+
+## v1.12 — A cleaner screen, a short tutorial, and doing it yourself (done; branch `feature/v1.12-interaktif`, on top of v1.11)
+
+From the owner's mentor, in two rounds (see CHANGELOG.md). The wish to play upright was built and turned back at the owner's call; the game stays sideways.
+
+### Implemented
+1. Only the backpack and the Menu (☰) on screen; the Guide, the Journal, Build and Settings in the Menu (TD-95). One layout for phones on their side and computers (TD-94).
+2. The core tutorial: seven steps, no skip, its words in one card under the top bar, the tool rung before the place, seeds chosen before planting; schema 13 maps old progress (TD-96).
+3. Messages one at a time (TD-97).
+4. Serving buyers at the stall, asking for more, tips; the tengkulak buys in bulk at 70% (TD-98).
+5. Making goods by hand: pound, turn, grind, keep the fire; one extra for a great job; the queue as before (TD-99).
+6. Sowing a seed at a time, with a head start for seeds in their holes (TD-100).
+7. The flow said plainly: Grow › Make › Sell › Expand in the Guide and the tutorial's last card (TD-101).
+
+### Acceptance criteria
+
+| Criterion | Status | Evidence |
+| --- | --- | --- |
+| Only the backpack and the Menu on screen; Guide, Journal, Build, Settings reachable from the Menu | Browser-tested | `e2e/helpers.ts` (`fromMenu`), every spec that opens them |
+| Tutorial: core loop only, no skip, words in one place, choose seeds before planting | Unit- and browser-tested | `tests/unit/tutorial.test.ts`, `e2e/tutorial.spec.ts` |
+| Old saves carry on in the new tutorial (schema 13) | Integration-tested, on a real v1.11 save | `tests/integration/v112Migration.test.ts` and every older migration test |
+| Selling is done by the player; bulk selling costs 30% | Unit- and browser-tested | `tests/unit/buyers.test.ts`, `e2e/economy.spec.ts`, `e2e/v112.spec.ts` |
+| Making goods needs a task, different by kind; a great job pays | Unit- and browser-tested | `tests/unit/minigames.test.ts`, `tests/unit/buyers.test.ts`, `e2e/v112.spec.ts` |
+| Planting needs the player (sowing) | Unit- and browser-tested | `tests/unit/minigames.test.ts`, `e2e/v112.spec.ts`, every spec that plants |
+| Messages don't pile down the screen | Browser-tested | `e2e/v112.spec.ts` |
+| It all fits on a phone on its side and a laptop | Screenshots inspected (emulation) | TESTING.md |
+
+### Known limitations
+- Not tested on physical phones, Safari or Firefox (emulation in Chromium only).
+- Hired warehouse assistants still sell at the day's price (they are a purchase).
+- A buyer, a sowing or a hand task in progress is not saved.
+
+## v1.11 — Fishing you can feel: a tug of war, the catch shown, keep it or let it go (done; branch `feature/v1.11-tarik-ikan`, on top of v1.10; merged into `main` through PR #11)
 
 Asked for by the owner after trying v1.10 on his phone (a real Android phone, in Chrome): a pulling back and forth before a catch, the fish shown, then a choice to keep it or let it go; and whether fish can be sold (they can, at the market stall). He chose "hold and let go" for the pulling.
 

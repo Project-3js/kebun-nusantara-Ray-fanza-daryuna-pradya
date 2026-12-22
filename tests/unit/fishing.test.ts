@@ -373,7 +373,7 @@ describe('landing a fish (v1.10; keep or let go, v1.11)', () => {
 
 describe('save schema 12 (v1.10)', () => {
   it('adds an empty fishing record to older saves; a new farm has one; it is checked', () => {
-    expect(SCHEMA_VERSION).toBe(12);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(12);
     const t = at('rainy', 10);
     const fresh = createNewGameState(t);
     expect(fresh.fishing).toEqual({ caught: {}, day: -1, bySpot: {} });

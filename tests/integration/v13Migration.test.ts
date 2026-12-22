@@ -1,10 +1,10 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { beforeV14 } from './v14Changes';
+import { beforeV14, expectedTutorial, type SavedTutorial } from './v14Changes';
 import { SaveManager } from '../../src/persistence/SaveManager';
 import { SCHEMA_VERSION, type SaveRecord } from '../../src/persistence/schema';
-import { acknowledgeTutorialStep, currentTutorialStep } from '../../src/tutorial/tutorial';
+import { currentTutorialStep } from '../../src/tutorial/tutorial';
 
 const fixture = (name: string): SaveRecord => JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'utf8')) as SaveRecord;
 /**
@@ -32,10 +32,11 @@ describe('v1.2 → v1.3 → v1.4 (schemas 8 and 9: the guided tutorial, the padd
     for (const key of Object.keys(old)) if (key !== 'tutorial') expect(kept[key], key).toEqual(old[key]);
     expect(Object.keys(state).sort()).toEqual([...Object.keys(old), 'fishing'].sort());
     expect(state.tutorial.status).toBe('active');
-    expect(state.tutorial.seen).toEqual(old.tutorial.seen);
-    // The player was about to water: first the new explanation of the tools, then watering.
-    expect(currentTutorialStep(state.tutorial)?.id).toBe('tools');
-    expect(currentTutorialStep(acknowledgeTutorialStep(state.tutorial))?.id).toBe('water');
+    // The player was about to water (v1.2's step 4): since v1.12, the core tutorial carries on at
+    // watering (walked, hoed, planted; the seeds count as chosen).
+    expect(state.tutorial).toEqual(expectedTutorial({ tutorial: old.tutorial as SavedTutorial['tutorial'], schema: 7 }));
+    expect(state.tutorial.seen).toEqual(['intro', 'moved', 'tilled', 'seedChosen', 'planted']);
+    expect(currentTutorialStep(state.tutorial)?.id).toBe('water');
     // The corn planted in v1.2 is still there.
     expect(state.plots[0]!.state).toMatchObject({ kind: 'planted', cropId: 'corn' });
     // Saving again writes the new schema, and a reload gives the same tutorial.
@@ -52,8 +53,10 @@ describe('v1.2 → v1.3 → v1.4 (schemas 8 and 9: the guided tutorial, the padd
       const record = fixture(name);
       const { m, state } = await load(record, name);
       expect((record.data as { tutorial: { stepIndex: number } }).tutorial.stepIndex).toBe(0);
-      // Activities done before are remembered; the welcome comes first.
+      // Activities done before are remembered (hoed, planted, so the seeds were chosen, watered);
+      // the welcome comes first.
       expect(currentTutorialStep(state.tutorial)?.id).toBe('intro');
+      expect(state.tutorial.seen).toEqual(['tilled', 'seedChosen', 'planted', 'watered']);
       m.close();
     }
   });

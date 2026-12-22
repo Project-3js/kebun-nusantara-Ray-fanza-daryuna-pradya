@@ -4,7 +4,7 @@ import { xpForLevel } from '../src/config/progression';
 import { CROSSINGS, KALI, crossingEnds, levelAt, nearKali } from '../src/world/kali';
 import { naturalHeight } from '../src/world/terrain';
 import { FACILITY_SITES, facilityFront } from '../src/world/layout';
-import { continueFromPreparedSave, enableDiagnostics, openMenuOnLowQuality, readSavedJson, startNewGame, watchErrors } from './helpers';
+import { continueFromPreparedSave, enableDiagnostics, openMenuOnLowQuality, readSavedJson, watchErrors, fromMenu } from './helpers';
 
 /**
  * v1.9: for phones first. The season pill explains itself when tapped; skipping the tutorial on
@@ -45,43 +45,12 @@ test('the season pill explains itself when tapped', async ({ page, isMobile }) =
   expect(errors).toEqual([]);
 });
 
-test('skipping the tutorial on a touch screen shows the controls, once', async ({ page, isMobile }) => {
-  const errors = watchErrors(page);
-  await startNewGame(page);
-  const card = page.getByLabel('Tutorial');
-  await press(isMobile, card.getByRole('button', { name: 'Skip tutorial' }));
-  await press(isMobile, card.getByRole('button', { name: 'Skip, keep tips' }));
-  const guide = page.getByRole('dialog', { name: 'Guide' });
-  if (!isMobile) {
-    // With a keyboard and mouse: no card, the note says where the Guide is.
-    await expect(page.locator('.toast').filter({ hasText: 'Tips will show the way' })).toBeVisible();
-    await expect(guide).toHaveCount(0);
-    expect(errors).toEqual([]);
-    return;
-  }
-  await expect(guide).toBeVisible();
-  await expect(guide).toContainText('How to play on a touch screen');
-  for (const part of ['Joystick', 'The view', 'Tap things', 'Big button', 'Tools', 'Top buttons']) await expect(guide.getByRole('heading', { name: part })).toBeVisible();
-  await expect(guide).toContainText('Pinch with two fingers to zoom');
-  await guide.getByRole('button', { name: 'Got it, let’s play' }).tap();
-  await expect(guide).toHaveCount(0);
-  // Replaying and skipping again does not show it a second time.
-  await page.getByRole('button', { name: 'Pause' }).tap();
-  await page.getByRole('button', { name: 'Replay the tutorial' }).tap();
-  await card.getByRole('button', { name: 'Skip tutorial' }).tap();
-  await card.getByRole('button', { name: 'Skip everything' }).tap();
-  await expect(card).toHaveCount(0);
-  await expect(page.locator('.toast').filter({ hasText: 'Tutorial and tips off' })).toBeVisible();
-  await expect(guide).toHaveCount(0);
-  expect(errors).toEqual([]);
-});
-
 test('the Guide says what the game is for, and shows the controls for the device in hand', async ({ page, isMobile }) => {
   const errors = watchErrors(page);
   await continueFromPreparedSave(page, { x: -8.2, z: 3.2, facing: -Math.PI / 2 });
-  await press(isMobile, page.getByRole('button', { name: 'Guide' }));
+  await fromMenu(page, 'Guide');
   const guide = page.getByRole('dialog', { name: 'Guide' });
-  await expect(guide.getByRole('heading', { name: 'Your goal' })).toBeVisible();
+  await expect(guide.getByRole('heading', { name: 'How the game goes' })).toBeVisible();
   await expect(guide).toContainText('Areas open: 1 of 4');
   await press(isMobile, guide.getByRole('tab', { name: 'Controls' }));
   if (isMobile) await expect(guide.getByRole('heading', { name: 'Joystick' })).toBeVisible();
@@ -105,7 +74,7 @@ test('a region workshop: build the tea house from its site and make jam in it', 
   });
   // Pak Made is home for the evening, out of the way.
   await expect.poll(async () => (await debug(page, (d) => d.npcs())).find((n) => n.id === 'npc:pak-made')?.activity).toBe('rest');
-  const action = isMobile ? page.locator('.action-touch') : page.locator('.prompt');
+  const action = isMobile ? page.locator('.action-touch') : page.locator('.action-touch');
   await expect(action).toContainText('Look at the building site');
   if (isMobile) await page.locator('.action-button').tap();
   else await page.keyboard.press('KeyE');
@@ -114,9 +83,11 @@ test('a region workshop: build the tea house from its site and make jam in it', 
   await press(isMobile, panel.getByRole('button', { name: /Build for/ }));
   await expect(page.locator('.toast').filter({ hasText: 'Tea house built!' })).toBeVisible();
   await expect.poll(() => readSavedJson(page, 'buildings')).toContainEqual(expect.objectContaining({ id: 'tea-house', owned: true }));
-  await press(isMobile, panel.getByRole('button', { name: 'Make Strawberry jam' }));
+  await press(isMobile, panel.getByRole('button', { name: 'Queue Strawberry jam' }));
   await expect(panel).toContainText(/In progress\s*Strawberry jam/);
-  await expect(panel.getByRole('button', { name: 'Make Strawberry jam' })).toBeEnabled();
+  await expect(panel.getByRole('button', { name: 'Queue Strawberry jam' })).toBeEnabled();
+  // v1.12: or made by hand, at once (four are left for it).
+  await expect(panel.getByRole('button', { name: 'Make Strawberry jam by hand' })).toBeEnabled();
   expect(await readSavedJson(page, 'coins')).toBe(700);
   expect(errors).toEqual([]);
 });
@@ -220,7 +191,7 @@ test('a farm saved by v1.8 loads: the workshops added, a coop in the way moved w
   await page.reload();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toBeVisible();
-  await expect(page.locator('.save-dot--saved')).toBeVisible();
+  await expect(page.locator('.hud')).toHaveAttribute('data-saving', 'saved');
   // Saved again in v1.9's shape: the coop moved off the tea house's site, the fence put away.
   await expect.poll(async () => ((await readSavedJson(page, 'buildings')) as unknown[]).length).toBe(5);
   const structures = (await readSavedJson(page, 'structures')) as typeof record.data.structures;

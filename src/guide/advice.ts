@@ -2,7 +2,9 @@ import { BEDTIME_HOUR } from '../config/environment';
 import { getItem } from '../config/items';
 import { slotFor } from '../config/gameConfig';
 import { canSleep } from '../sleep/sleep';
-import { COMPOST_SPEEDUP, WATER_SPEEDUP, isPaddy, isReady, isWatered, paddyNeedsWater } from '../farming/farming';
+import { COMPOST_SPEEDUP, WATER_SPEEDUP, isPaddy, isReady, isWatered, paddyNeedsWater, plotRemainingMs } from '../farming/farming';
+import { recipesFor } from '../config/production';
+import { handMadeAvailability } from '../economy/production';
 import { totalSeeds } from '../farming/farmProps';
 import type { GameState } from '../game/state';
 import { claimableCount } from '../game/worldView';
@@ -97,7 +99,7 @@ export function suggestion(state: GameState, now: number, skip: ReadonlySet<stri
   const field = plots.filter((p) => lowlandField(p.id));
   const seeds = totalSeeds(state.backpack);
   const growing = plots.some((p) => p.state.kind === 'planted');
-  if (seeds === 0 && field.some((p) => p.state.kind !== 'planted')) add('no-seeds', t('You’re out of seeds. Buy them at the market, or take free ones from the seed crate.'), 'seed-crate');
+  if (seeds === 0 && field.some((p) => p.state.kind !== 'planted')) add('no-seeds', t('You’re out of seeds. Buy them at the seed kiosk in the market, or take free ones from the seed crate.'), 'seed-crate');
   if (!growing && field.every((p) => p.state.kind === 'wild')) add('start', t('Start farming: till a plot in the field with the hoe, then plant seeds in it.'), 'field:tropical-lowland');
   if (seeds > 0 && field.some((p) => p.state.kind === 'tilled')) add('empty-plots', t('Tilled plots are waiting. Plant seeds in them.'), 'field:tropical-lowland');
 
@@ -105,17 +107,45 @@ export function suggestion(state: GameState, now: number, skip: ReadonlySet<stri
   if (produce.reduce((n, s) => n + s.quantity, 0) >= 6) add('sell', t('Sell some of your harvest at the market for coins.'), 'market');
   if (claimableCount(state) > 0) add('reward', t('A reward is waiting in your Journal.'), null);
 
-  // While crops grow, there is plenty else to do.
+  // While crops grow, there is plenty else to do. v1.13: how long the wait is comes first, and
+  // the livelier things (fishing, making goods, serving buyers) before chopping wood.
   if (growing) {
-    add('wait-chop', t('While crops grow: chop trees for wood with the axe. Wood is for building.'), null);
-    add('wait-orders', t('While crops grow: see what villagers want at the order board.'), 'order-board');
-    add('wait-talk', t('While crops grow: talk to the villagers. Some have jobs for you.'), 'warung');
-    if (produce.some((s) => s.quantity >= 4)) add('wait-compost', t('While crops grow: make compost from 4 of any crop at the compost bin.'), 'compost-bin');
+    const wait = nextHarvestMs(state, now);
+    const when = wait === null ? '' : wait < 60_000 ? t('Next harvest in under a minute.') : t('Next harvest in about {n} min.', { n: Math.round(wait / 60_000) });
+    const w = (text: string): string => (when ? `${when} ${text}` : text);
     // v1.10: fishing at the embung.
-    if (fishLeft(state, 'embung', now) > 0) add('wait-fish', t('While crops grow: go fishing at the landing by the embung.'), 'fishing:embung');
+    if (fishLeft(state, 'embung', now) > 0) add('wait-fish', w(t('While crops grow: go fishing at the landing by the embung.')), 'fishing:embung');
+    if (recipesFor('corn-mill').some((r) => handMadeAvailability(state, 'corn-mill', r).ok)) add('wait-make', w(t('While crops grow: make goods by hand at the mill. They sell for more.')), 'corn-mill');
+    if (produce.length > 0) add('wait-sell', w(t('While crops grow: serve the buyers at the market stall.')), 'market');
+    add('wait-orders', w(t('While crops grow: see what villagers want at the order board.')), 'order-board');
+    add('wait-talk', w(t('While crops grow: talk to the villagers. Some have jobs for you.')), 'warung');
+    if (produce.some((s) => s.quantity >= 4)) add('wait-compost', w(t('While crops grow: make compost from 4 of any crop at the compost bin.')), 'compost-bin');
+    add('wait-chop', w(t('While crops grow: chop trees for wood with the axe. Wood is for building.')), null);
   }
   return out[0] ?? null;
 }
+
+/** How long until the first growing crop is ready (v1.13); null when nothing is growing. */
+export function nextHarvestMs(state: GameState, now: number): number | null {
+  let best: number | null = null;
+  for (const p of state.plots) {
+    if (p.state.kind !== 'planted' || isReady(p, now)) continue;
+    const left = plotRemainingMs(p, now);
+    if (best === null || left < best) best = left;
+  }
+  return best;
+}
+
+/**
+ * Nothing on the farm needs the farmer now and something is growing (v1.13): the wait the
+ * game fills with a suggestion sooner than when the player has simply stopped.
+ */
+export function waitingOnCrops(state: GameState, now: number): boolean {
+  const first = suggestion(state, now, NOTHING_SAID);
+  return first !== null && first.id.startsWith('wait-');
+}
+
+const NOTHING_SAID: ReadonlySet<string> = new Set();
 
 export interface GuideActivity {
   id: string;
@@ -132,18 +162,18 @@ export function guideActivities(state: GameState, touch: boolean): GuideActivity
   const water = Math.round(WATER_SPEEDUP * 100);
   const compost = Math.round(COMPOST_SPEEDUP * 100);
   return [
-    { id: 'farm', title: t('Grow crops'), how: pick(t('Till a plot with the hoe, plant seeds, water them, then harvest. With the Auto tool (1), E always does the right step.'), t('Till a plot with the hoe, plant seeds, water them, then harvest. With the Auto tool, the action button always does the right step.')), done: s.harvested > 0 },
+    { id: 'farm', title: t('Grow crops'), how: pick(t('Till a plot with the hoe, sow the seeds (press E as each is over its hole), water, then harvest. With the Auto tool (1), E always does the right step.'), t('Till a plot with the hoe, sow the seeds (tap as each is over its hole), water, then harvest. With the Auto tool, the action button always does the right step.')), done: s.harvested > 0 },
     { id: 'care', title: t('Water and compost'), how: t('Watering makes a crop grow {water}% faster and compost {compost}% more, and both give more. Fill the can at the well; make compost at the compost bin.', { water, compost }), done: s.watered > 0 && s.fertilized > 0 },
-    { id: 'sell', title: t('Sell and buy'), how: t('Sell your harvest at the market stall. Seeds and saplings are sold there too.'), done: s.sold > 0 },
+    { id: 'sell', title: t('Sell and buy'), how: t('Serve the buyers who come to the market stall yourself, or sell in bulk to the tengkulak for less. Seeds and saplings are sold at the seed kiosk across the road.'), done: s.sold > 0 },
     { id: 'store', title: t('Store your harvest'), how: t('The barn keeps what your backpack can’t carry.'), done: state.warehouse.storage.stacks.length > 0 },
     { id: 'wood', title: t('Chop trees'), how: pick(t('Pick the axe (6) and hold E by a tree. Wood is for building, and the tree grows back.'), t('Pick the axe and hold the action button by a tree. Wood is for building, and the tree grows back.')), done: Object.keys(state.nature.trees).length > 0 },
     { id: 'weeds', title: t('Clear weeds'), how: pick(t('Pick the sickle (7) and press E by a weed patch. Weeds give fiber.'), t('Pick the sickle and tap the action button by a weed patch. Weeds give fiber.')), done: Object.keys(state.nature.weeds).length > 0 },
     { id: 'rice', title: t('Grow rice'), how: t('Plant rice in the sawah. In the dry season, start the water pump first. When birds come for the rice, pull the tali kaleng.'), done: null },
     { id: 'orders', title: t('Fill orders'), how: t('The order board lists what villagers want. Deliver it for coins and XP.'), done: s.ordersDelivered > 0 },
     { id: 'fish', title: t('Go fishing'), how: pick(t('Stand on a landing by the embung or the kali and press E to cast. When the float bobs, press E to strike, then hold E to reel in and let go while the fish thrashes.'), t('Stand on a landing by the embung or the kali and tap the action button to cast. When the float bobs, tap to strike, then hold the button to reel in and let go while the fish thrashes.')), done: Object.keys(state.fishing.caught).length > 0 },
-    { id: 'goods', title: t('Make goods'), how: t('The mill and the sambal kitchen turn your harvest into goods worth more. Each new region has a workshop of its own to build.'), done: s.produced > 0 },
+    { id: 'goods', title: t('Make goods'), how: t('Make goods by hand at the mill and the sambal kitchen: pound, turn, grind or roast. They sell for more. Each new region has a workshop of its own.'), done: s.produced > 0 },
     { id: 'villagers', title: t('Talk to villagers'), how: t('Villagers go about their day around the village. Talk to them for news and jobs.'), done: state.quests.side.length > 0 || state.quests.sideDone.length > 0 },
-    { id: 'build', title: t('Build'), how: t('The hammer at the top builds coops, pens, torches and paths.'), done: state.structures.length > 0 },
+    { id: 'build', title: t('Build'), how: t('Build, in the Menu (☰), makes coops, pens, torches and paths.'), done: state.structures.length > 0 },
     { id: 'sleep', title: t('Sleep'), how: t('From {time}, sleep in your bed upstairs in the farmhouse to skip to morning.', { time: BEDTIME }), done: null },
     { id: 'explore', title: t('Explore'), how: t('Look around the village for hidden spots, and wild food to forage.'), done: s.discovered > 0 || s.foraged > 0 },
     { id: 'quests', title: t('Quests'), how: t('The Journal shows your main quest. Finish it for a reward and the next step.'), done: s.questsClaimed > 0 },

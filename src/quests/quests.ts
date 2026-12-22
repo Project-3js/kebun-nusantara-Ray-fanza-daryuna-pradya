@@ -120,7 +120,7 @@ export function describeObjective(objective: Objective): string {
     case 'store':
       return t('Store items in the barn');
     case 'collect':
-      return objective.itemId ? t('Collect {item}', { item: item(objective.itemId) }) : t('Collect products');
+      return objective.itemId ? t('Make {item}', { item: item(objective.itemId) }) : t('Make products');
     case 'deliver':
       return t('Deliver orders');
     case 'discover':

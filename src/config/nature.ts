@@ -108,7 +108,8 @@ export const WEED_PATCHES: readonly WeedPatch[] = [
   { id: 'east-1', species: 'alang-alang', region: 'tropical-lowland', x: 21, z: -6 },
   { id: 'east-2', species: 'semak', region: 'tropical-lowland', x: 24, z: 0 },
   { id: 'west-1', species: 'alang-alang', region: 'tropical-lowland', x: -27, z: -9 },
-  { id: 'west-2', species: 'semak', region: 'tropical-lowland', x: -27, z: 3 },
+  // v1.14: moved out of the new market square (where it stood until v1.13: -27, 3).
+  { id: 'west-2', species: 'semak', region: 'tropical-lowland', x: -29, z: -13 },
   { id: 'highland-weed-1', species: 'alang-alang', region: 'highland-plantation', x: -4, z: -124 },
   { id: 'highland-weed-2', species: 'semak', region: 'highland-plantation', x: 14, z: -106 },
   { id: 'spice-weed-1', species: 'semak', region: 'spice-garden', x: -106, z: -10 },

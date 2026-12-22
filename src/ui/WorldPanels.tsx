@@ -82,7 +82,16 @@ function QuestCard({ q, onClaim, extra }: { q: QuestView; onClaim?: () => void; 
 export function JournalPanel({ view }: { view: Extract<PanelView, { kind: 'journal' }> }): ReactElement {
   const { commands } = useGame();
   const t = useT();
-  const [tab, setTab] = useState<'main' | 'side' | 'daily' | 'places' | 'fish'>('main');
+  // v1.14: how many rewards wait on each tab (a red badge, so no tab has to be opened to find
+  // out); the Journal opens on the first tab with one.
+  const ready: Record<'main' | 'side' | 'daily' | 'places' | 'fish', number> = {
+    main: view.main?.claimable ? 1 : 0,
+    side: view.side.filter((q) => q.claimable).length,
+    daily: view.daily.filter((q) => q.claimable).length,
+    places: 0,
+    fish: 0,
+  };
+  const [tab, setTab] = useState<'main' | 'side' | 'daily' | 'places' | 'fish'>(() => (['main', 'side', 'daily'] as const).find((id) => ready[id] > 0) ?? 'main');
   const caught = view.fish.filter((f) => f.caught > 0).length;
   const tabs: Array<[typeof tab, string]> = [
     ['main', t('Main')],
@@ -96,8 +105,16 @@ export function JournalPanel({ view }: { view: Extract<PanelView, { kind: 'journ
     <div className="journal">
       <div className="segmented segmented--five" role="tablist" aria-label={t('Journal')}>
         {tabs.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
+          <button key={id} role="tab" aria-selected={tab === id} className={`${tab === id ? 'is-on' : ''}${ready[id] > 0 ? ' has-reward' : ''}`} onClick={() => setTab(id)}>
             {label}
+            {ready[id] > 0 && (
+              <>
+                <span className="tab-badge" aria-hidden="true">
+                  {ready[id]}
+                </span>
+                <span className="sr-only">{t('({n} rewards ready)', { n: ready[id] })}</span>
+              </>
+            )}
           </button>
         ))}
       </div>

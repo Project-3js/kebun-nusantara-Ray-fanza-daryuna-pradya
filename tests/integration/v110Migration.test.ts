@@ -21,11 +21,11 @@ describe('v1.9.1 → v1.10 (schema 12: fishing)', () => {
     await m.writeRecord({ ...V191, slot: 'main' });
     const loaded = await m.load();
     if (loaded.status !== 'ok') throw new Error(JSON.stringify(loaded));
-    expect(beforeV110(loaded.state)).toEqual(old);
+    expect(beforeV110(loaded.state, { tutorial: old.tutorial, schema: 11 })).toEqual(old);
     expect(loaded.state.fishing).toEqual({ caught: {}, day: -1, bySpot: {} });
     await m.save(loaded.state, Date.now());
     const again = await m.load();
     expect(again.status === 'ok' && again.state.fishing).toEqual({ caught: {}, day: -1, bySpot: {} });
-    expect(SCHEMA_VERSION).toBe(12);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(12);
   });
 });

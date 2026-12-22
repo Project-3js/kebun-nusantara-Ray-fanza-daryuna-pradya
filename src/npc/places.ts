@@ -3,6 +3,7 @@ import type { Point2 } from '../world/colliders';
 import { FACILITY_SITES, facilityFront } from '../world/layout';
 import { Frame } from '../world/walkIn';
 import { WARUNG_BENCH_TOP, WARUNG_COOK, WARUNG_FRAME, WARUNG_SEAT_Z, WARUNG_SEATS_X } from '../world/warung';
+import { FRUIT_STALL } from '../world/marketSquare';
 
 /**
  * Where villagers go about their day (v1.6): behind the market counter, at Mbok Ijah's warung,
@@ -46,16 +47,30 @@ export const MARKET = {
   /**
    * Bu Sari beside the end of her counter, turned to her customers: out from under the awning,
    * where the farmer's camera (looking down) can see her and the farmer can walk up to her.
+   * v1.14: at the east end, where her customers stand, away from the buyers' line.
    */
-  vendor: at(market, 1.98, 0.35, -0.86),
-  /** Behind the counter under the awning, where she keeps the stall when it rains. */
-  underAwning: at(market, 0, -0.68, 0),
-  /** Room behind the counter, under the awning, to wait out a shower. */
-  behind: [at(market, 0.92, -0.68, 0), at(market, -0.92, -0.68, 0)],
-  /** In front of the counter, buying. */
-  customers: [at(market, 0.72, 1.45, Math.PI), at(market, -0.72, 1.45, Math.PI)],
+  vendor: at(market, -1.98, 0.35, 0.86),
+  /**
+   * Behind the counter under the awning, where she keeps the stall when it rains. v1.14: at its
+   * east end, clear of the middle, where the farmer stands to serve.
+   */
+  underAwning: at(market, -1.1, -0.68, 0.3),
+  /**
+   * Room behind the counter, under the awning, to wait out a shower. v1.14: none; that is where
+   * the farmer serves now, so villagers shelter on the warung's bench (or under a banana leaf).
+   */
+  behind: [] as Spot[],
+  /**
+   * In front of the counter, buying: v1.14, at its east end, clear of the line of buyers the
+   * farmer serves (which runs back west along the road, towards the gapura they come from).
+   */
+  customers: [at(market, -0.95, 1.5, Math.PI), at(market, -1.9, 1.4, Math.PI)],
+  /** v1.14: behind the counter, under the awning's back edge: where the farmer serves. */
+  seller: at(market, 0, -1.55, 0),
+  /** v1.14: the buyers' line: at the counter, then two places back along the road. */
+  line: [at(market, 0, 1.45, Math.PI), at(market, 1.35, 2.0, Math.PI + 1.18), at(market, 2.7, 2.45, Math.PI + 1.2)],
   /** Beside Bu Sari, where Pak Budi hands over a sack of flour. */
-  delivery: at(market, 2.0, -0.55, Math.PI / 2 + 0.6),
+  delivery: at(market, -2.0, -0.55, -(Math.PI / 2 + 0.6)),
 } as const;
 
 export const WARUNG = {
@@ -114,9 +129,19 @@ export const STROLL: readonly Spot[] = [
   { x: -20, z: -4, face: 0 },
 ];
 
-/** Under cover from the rain: behind the market counter and on the warung's bench. */
+/**
+ * Under the fruit seller's big umbrella, in front of her table (v1.14), out of the rain.
+ */
+const fruitStall = new Frame(FRUIT_STALL.x, FRUIT_STALL.z, 0, FRUIT_STALL.rotY);
+export const UMBRELLA: readonly Spot[] = [at(fruitStall, -0.55, 1.15, Math.PI), at(fruitStall, 0.55, 1.15, Math.PI)];
+
+/**
+ * Under cover from the rain: on the warung's bench, and (v1.14) under the fruit seller's
+ * umbrella; no longer behind the market counter, where the farmer serves.
+ */
 export const SHELTERS: readonly { spot: Spot; seat?: Seat }[] = [
   ...MARKET.behind.map((spot) => ({ spot })),
+  ...UMBRELLA.map((spot) => ({ spot })),
   ...WARUNG.seats.map((seat) => ({ spot: seat.stand, seat })),
 ];
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { continueFromPreparedSave, enableDiagnostics, moveToDryWeather, readSavedJson, watchErrors } from './helpers';
+import { continueFromPreparedSave, enableDiagnostics, moveToDryWeather, readSavedJson, watchErrors, sowSeeds } from './helpers';
 
 type Well = { water: number | null; busy: boolean; depth: number; full: boolean; pose: string };
 type Debug = { well(): Well; toScreen(x: number, z: number, lift?: number): { x: number; y: number }; lookToward(x: number, z: number): void };
@@ -28,12 +28,14 @@ async function emptyCanWithPlantedPlot(page: Page, touch: boolean): Promise<void
     await action.tap();
     await expect(action).toHaveAttribute('aria-label', 'Plant corn');
     await action.tap();
+    await sowSeeds(page);
   } else {
-    const prompt = page.locator('.prompt');
+    const prompt = page.locator('.action-touch');
     await expect(prompt).toContainText('Till soil');
     await page.keyboard.press('KeyE');
     await expect(prompt).toContainText('Plant corn');
     await page.keyboard.press('KeyE');
+    await sowSeeds(page);
   }
 }
 
@@ -43,7 +45,7 @@ test.describe('desktop: the well', () => {
   test('an empty can cannot water; the well fills it (the bucket goes down and comes up full), and watering uses it', async ({ page }) => {
     const errors = watchErrors(page);
     await emptyCanWithPlantedPlot(page, false);
-    const prompt = page.locator('.prompt');
+    const prompt = page.locator('.action-touch');
     const can = page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', { name: /^Water: / });
     await expect(can).toHaveAccessibleName('Water: 0 of 10 left');
     await expect(can.locator('.tool__badge')).toHaveText('0');

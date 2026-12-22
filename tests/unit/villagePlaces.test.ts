@@ -7,7 +7,7 @@ import { DISCOVERIES, FORAGE_SPOTS } from '../../src/config/exploration';
 import { NATURE_TREES, WEED_PATCHES } from '../../src/config/nature';
 import { buildLowlandGrid, ROADS_HOME } from '../../src/npc/lowland';
 import { colliderDistance } from '../../src/npc/navGrid';
-import { DARTO_POST, GRAZING, HUT_FRONT, INSPECTION, MARKET, MILL, SHELTERS, STROLL, SWEEP_LINE, WARUNG } from '../../src/npc/places';
+import { DARTO_POST, GRAZING, HUT_FRONT, INSPECTION, MARKET, MILL, SHELTERS, STROLL, SWEEP_LINE, UMBRELLA, WARUNG } from '../../src/npc/places';
 import type { Collider, Point2 } from '../../src/world/colliders';
 import { buildFacilities } from '../../src/world/facilities';
 import { WARUNG_FRAME, WARUNG_RADIUS, buildWarung, warungColliders, warungPlayerColliders } from '../../src/world/warung';
@@ -80,6 +80,10 @@ describe('where villagers go', () => {
   const spots: Array<[string, Point2]> = [
     ['market vendor', MARKET.vendor],
     ...MARKET.behind.map((s, i): [string, Point2] => [`behind the counter ${i}`, s]),
+    ['market under the awning', MARKET.underAwning],
+    ...UMBRELLA.map((s, i): [string, Point2] => [`under the umbrella ${i}`, s]),
+    // v1.14: the buyers' line at the stall.
+    ...MARKET.line.map((s, i): [string, Point2] => [`buyers' line ${i}`, s]),
     ...MARKET.customers.map((s, i): [string, Point2] => [`customer ${i}`, s]),
     ['delivery', MARKET.delivery],
     ['warung cook', WARUNG.cook],
@@ -110,7 +114,7 @@ describe('where villagers go', () => {
     }
   });
 
-  it('the shelters are under the market awning or on the warung bench', () => {
+  it('the shelters are on the warung bench and under the fruit seller’s umbrella (v1.14: behind the market counter is where the farmer serves)', () => {
     expect(SHELTERS).toHaveLength(5);
     for (const s of SHELTERS) expect(grid.standable(s.spot)).toBe(true);
   });

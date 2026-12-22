@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { STAND, WORKSHOP_STATES, continueFromPreparedSave, readSavedJson, watchErrors } from './helpers';
+import { STAND, WORKSHOP_STATES, continueFromPreparedSave, readSavedJson, watchErrors, fromMenu } from './helpers';
 
 /*
  * Scrolling inside panels, with real touch gestures (Chrome DevTools Protocol
@@ -137,7 +137,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('kebun-debug', '1'));
 });
 
-test.describe('phone landscape: touch scrolling inside panels', () => {
+test.describe('phone: touch scrolling inside panels', () => {
   test.skip(({ isMobile }) => !isMobile, 'touch gestures on the phone profile');
 
   test('backpack scrolls by touch to its last line; header fixed; the world does not react', async ({ page }) => {
@@ -172,7 +172,7 @@ test.describe('phone landscape: touch scrolling inside panels', () => {
       daily: { day: today(), items: [{ id: 'daily-deliver', progress: 0, claimed: false }, { id: 'daily-harvest', progress: 4, claimed: false }, { id: 'daily-water', progress: 6, claimed: false }] },
     };
     await continueFromPreparedSave(page, { ...STAND.barn, coins: 60, data: { quests } });
-    await page.getByRole('button', { name: /^Journal/ }).tap();
+    await fromMenu(page, 'Journal');
     const journal = page.getByRole('dialog', { name: 'Journal' });
     await expect(journal).toBeVisible();
     await settle(journal);
@@ -206,6 +206,8 @@ test.describe('phone landscape: touch scrolling inside panels', () => {
     const errors = watchErrors(page);
     await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: FULL_BACKPACK });
     await page.locator('.action-button').tap();
+    // v1.12: the long list of everything at once is the tengkulak's.
+    await page.getByRole('dialog', { name: 'Market stall' }).getByRole('tab', { name: 'Tengkulak' }).tap();
     const { body } = await checkDialogTouchScroll(page, 'Market stall');
     const lastSell = body.getByRole('button', { name: /^Sell 1 / }).last();
     await expectFullyVisibleIn(body, lastSell);
@@ -265,6 +267,8 @@ test.describe('desktop: mouse wheel and fitting content', () => {
     await continueFromPreparedSave(page, { ...STAND.market, coins: 60, items: FULL_BACKPACK });
     await page.setViewportSize({ width: 1280, height: 480 });
     await page.keyboard.press('KeyE');
+    // v1.12: the long list of everything at once is the tengkulak's.
+    await page.getByRole('dialog', { name: 'Market stall' }).getByRole('tab', { name: 'Tengkulak' }).click();
     const { body, header } = await dialogParts(page, 'Market stall');
     const m = await metrics(body);
     expect(m.height).toBeGreaterThan(m.visible + 20);
@@ -280,7 +284,7 @@ test.describe('desktop: mouse wheel and fitting content', () => {
 
     // A panel whose content fits shows no scrollbar and cannot scroll.
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByRole('button', { name: /^Menu/ }).click();
     await page.getByRole('button', { name: 'Settings' }).click();
     const settings = page.getByRole('dialog', { name: 'Settings' }).locator('.dialog__body');
     const fit = await settings.evaluate((el) => ({ overflow: el.scrollHeight - el.clientHeight, gutter: (el as HTMLElement).offsetWidth - el.clientWidth }));
@@ -298,8 +302,8 @@ test.describe('desktop: keyboard with panels', () => {
     const { dialog } = await dialogParts(page, 'Mill');
     // A running job makes the panel update several times a second. (Since v1.4 the first
     // recipe is beras, which needs gabah, so the buttons are picked by name.)
-    await dialog.getByRole('button', { name: 'Make Corn flour' }).click();
-    const target = dialog.getByRole('button', { name: 'Make Chili powder' });
+    await dialog.getByRole('button', { name: 'Queue Corn flour' }).click();
+    const target = dialog.getByRole('button', { name: 'Queue Chili powder' });
     await target.focus();
     await page.waitForTimeout(1500);
     await expect(target).toBeFocused();

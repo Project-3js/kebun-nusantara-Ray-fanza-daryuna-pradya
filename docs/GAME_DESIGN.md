@@ -13,11 +13,12 @@ Oil palm is excluded from the game entirely.
 ## Core loop (Built)
 
 1. Till a wild plot with the hoe.
-2. Plant a seed (corn, chili or tomato to start).
+2. Choose the seeds and sow them (corn, chili or tomato to start): since v1.12 three holes, one press each while the swinging seed is over its hole. Since v1.13 the seed swings slower (2.1 s there and back) and a seed pressed beside its hole is lost (one seed fewer) while the hole waits for another; the plot is planted when all three holes are filled, with a 12% head start if no seed was lost, 5% if one was.
 3. Optionally water it and add compost for a bigger, better harvest.
 4. The crop grows through five visible stages in real time, including while the game is closed.
 5. Harvest when it sparkles: produce plus seeds go to the backpack.
 6. Turn spare produce into compost; replant.
+7. (v1.12) Make goods by hand in a workshop, serve the buyers at the market stall, and spend the coins on seeds, workshops and new regions: grow, make, sell, expand.
 
 ### Casual rules (Built)
 - Crops never die or wilt, however long the player is away.
@@ -44,7 +45,11 @@ Coins are the currency. The player starts with 60. The shop sells seeds and sapl
 Rules: items stack (50 produce, 30 seeds, products and compost per stack); full storage refuses additions with a message and never deletes anything; upgrades keep existing contents.
 
 ### Market stall (warung)
-Sells produce and products at the day's price (v1.4; see “Market prices” below), taking from the backpack first, then the barn. The shop sells seeds of growable crops (half the crop’s price, at least 2 coins) and compost (10 coins). Seeds are never bought back, so seeds can’t be farmed for coins.
+Since v1.12 the player sells by hand. Since v1.14 the stall stands on the market square by the west gapura, buyers are people who walk up to it and wait in line (see "A market with people" below), and seeds are sold at the seed kiosk across the square. Two tabs (three until v1.14):
+- **Serve buyers.** Buyers come one at a time (Mbak Ayu, Kang Ujang, Nek Siti…; since v1.14 none has a villager's name), each asking for 1–5 of a harvest, fish or product the player has (1–2 of a product; the day's wanted item three times as often). The player taps the crate of what was asked for once per piece, onto the scale, and taps **Hand over**. The buyer offers 80–92% of the day's price and would pay up to 100–132% of it: **Ask for more** raises the offer by a tenth of the day's price while there is room; the buyer's face shows whether there is (pleased: yes; unsure: no). Asked too much once, the buyer is cross and keeps the offer; twice, they walk off. A buyer waits 32 seconds (a wrong pick costs 4); served within 14 seconds they tip 10%. The next buyer comes 1.2 seconds later; **Not today** sends one away. Since v1.13, once 8 pieces have been sold, some buyers are of another kind, named under their face: **In a hurry** (18 s, wants one or two, tips 30% within 11 s, walks off at the first refusal), **Loves to haggle** (opens at 62–72% of the day's price but would pay 105–130%, takes three refusals, never tips), **Buys in bulk** (5–10 pieces of something the player has plenty of, or 3–4 products; 48 s; a 15% bonus for the whole lot instead of a tip). About two buyers in five are ordinary; the tutorial's buyer always is.
+- **Tengkulak.** The middleman buys any amount of anything sellable at once, at 70% of the day's price (rounded down, at least 1): quick, and cheaper.
+- **Buy** (until v1.14; since then the **seed kiosk**). Seeds and compost.
+Sales take from the backpack first, then the barn (see “Market prices” below for the day's price). The shop (the seed kiosk since v1.14) sells seeds of growable crops (half the crop’s price, at least 2 coins) and compost (10 coins). Seeds are never bought back, so seeds can’t be farmed for coins.
 
 ### Order board
 Three orders from villagers (Bu Sari, Pak Budi, Warung Mbok Ijah and others), each for one to three items. Rewards are 1.4× market value plus 5 coins. A delivered order is replaced after 30 seconds; one set aside after 60 seconds. There is no penalty and no streak. Orders never ask for anything the player can’t make yet.
@@ -59,7 +64,16 @@ Three orders from villagers (Bu Sari, Pak Budi, Warung Mbok Ijah and others), ea
 | | | Tomato sauce (saus tomat) | 3 tomato | 1 min 30 s | 48 |
 | | | Spiced corn crisps (marning jagung) | 3 corn, 1 chili | 1 min 40 s | 42 |
 
-Every product is worth more than its ingredients. Levels: 2/3/4 queue slots and 6/10/15 storage; upgrades cost 100 then 250 (mill) and 200 then 400 (kitchen). Ingredients are taken when a job is queued. Production runs while the game is closed and pauses when storage is full until the player collects. The products of the brief (mango juice, chocolate, packaged coffee, banana chips, coconut products, ginger drink) need crops and buildings from later regions and arrive with them.
+Every product is worth more than its ingredients. Since v1.12 a recipe is **made by hand**: a short task (5–8 seconds) that depends on the recipe, then the batch is in the backpack (or the barn) at once; a great job makes one extra. Since v1.13 every third great batch in a row (by hand, any recipe) makes one more again (a perfect streak, shown as three dots under the result; anything less starts it again). Or it is **queued** as before and the building makes it in the time above, with no bonus. Levels: 2/3/4 queue slots and 6/10/15 storage; upgrades cost 100 then 250 (mill) and 200 then 400 (kitchen). Ingredients are taken when a job is queued or the hand task is done.
+
+| Task | How | Recipes |
+| --- | --- | --- |
+| Pound in the lesung | The pestle rises and falls; tap (E, Space) while it is at the top. Five pounds; each miss counts against the job, taps in quick succession are ignored. | Milled rice, wedang jahe, ground coffee, Gayo coffee, spice mix |
+| Turn the millstone | Go round the stone with a finger or the mouse, three turns, at a steady pace (0.3–1.6 turns a second; faster spills). | Corn flour, chili powder, strawberry jam, es buah, durian dodol |
+| Grind on the cobek | Swipe from one side of the cobek to the other and back (← and → on a keyboard), eight strokes in an easy rhythm (0.26–1 s each). | Tomato sambal, jamu |
+| Keep the fire right | Hold to fan the fire (it flares unevenly), let go to let it settle; the pan cooks while the heat is in the green band (3.6 s), too hot burns. | Tomato sauce, marning, banana chips, dried tea, cured vanilla, candied salak |
+
+A score of 0.8 or more is great (one extra), 0.5 or more good, less rough; every job makes its batch. Production runs while the game is closed and pauses when storage is full until the player collects. The products of the brief (mango juice, chocolate, packaged coffee, banana chips, coconut products, ginger drink) need crops and buildings from later regions and arrive with them.
 
 ## Progression (Built in Phase 3)
 
@@ -193,7 +207,7 @@ The lowland villagers live in the village beyond the farm and keep a day on the 
 
 - **Warung Mbok Ijah:** table with a glass case of gorengan, charcoal stove and wok, kerupuk tin, a long bench for three under a blue tarp. Three eat there at a time; a caping comes off to eat.
 - **Chats:** two villagers who meet while walking or standing about may stop and talk for 6–10 seconds (a speech bubble over whoever is speaking), then not again for a while.
-- **Rain:** those outdoors go under the market's awning or onto the warung's bench, whichever is free and nearest; walking in the rain, a villager in a peci or kerudung holds a banana leaf over the head (a caping is a rain hat already). If every shelter is taken they carry on.
+- **Rain:** those outdoors go under the market's awning (since v1.14: the fruit stall's umbrella on the market square) or onto the warung's bench, whichever is free and nearest; walking in the rain, a villager in a peci or kerudung holds a banana leaf over the head (a caping is a rain hat already). If every shelter is taken they carry on.
 - **The farmer:** villagers stop and turn to the farmer within about 3 m; walkers carry on after a few seconds. The panel shows what they are doing and a line that fits the moment: their activity, the time of day, rain, the season, and the farm (crops or padi ready, a nearly full lumbung, the mill at work, the sambal kitchen, hired workers), mixed with their old sayings. A villager walking past doesn't take the prompt from a building or plot beside the farmer; tap them to talk. While they're gone home they can't be talked to; quests can still be claimed from the journal.
 - **Finding the way:** villagers walk round anything solid, the player's buildings included, and plan again when something is put down in their way. With no way at all they wait, and move on only where the camera can't see it.
 - **Workers:** out of the hut at 05:45, to the plots, or in through the door of the mill, kitchen or barn; lunch 12:00–12:45 sitting down with a bowl; lowland field workers carry a basket to the barn at 10:00 and 15:00; back to their place in the hut at 17:30. Workers sent to a far region walk out along its road. Workers with no job rest in the hut.
@@ -291,36 +305,29 @@ Growth times range from 1 minute (corn) to 30 minutes (durian); since v1.8 short
 | Close a panel | Escape or the close button | Close button |
 | Select / walk to | Click a plot or prop | Tap a plot or prop |
 | Tools | 1–7 (6 axe, 7 sickle); 3 again cycles seeds | Tap the toolbar; tap Seeds again to choose |
-| Backpack / journal / pause | B / J / Escape | Buttons in the top-right corner |
+| Backpack / journal / Menu | B / J / Escape | The backpack button and the Menu (☰) at the top right (v1.12) |
+| Sow (v1.12) | E as each seed swings over its hole | The action button, or a tap on the row of holes |
+| Hand tasks (v1.12) | Click or E / Space (pound), drag round (turn), drag or ← → (grind), hold the button, E or Space (fire) | Tap, go round, swipe, hold |
 
 Manual movement always cancels auto-walk. There are no permanent on-screen action buttons beyond the single contextual one.
 
-## Tutorial (Built; guided since v1.3)
+## Tutorial (Built; guided since v1.3; the core loop only since v1.12)
 
-Eighteen steps (sixteen in v1.3; v1.4 adds the paddies), each about one thing a new player does not know yet, shown with a pulsing ring around it and a short card next to it saying what it is for:
+Since v1.12 the tutorial teaches only the core of farming, can't be skipped, and leaves the rest to the player. Seven steps to do, between a welcome and a closing card. Its words are in one card that always stays in the same place, under the top bar, and say exactly what to do (choose the seeds first, then plant):
 
-| # | Step | Ring around (computer / phone) | Moves on when |
+| # | Step | Ring around | Moves on when |
 | --- | --- | --- | --- |
-| 1 | Welcome | nothing; the card is in the middle | Start |
-| 2 | Walk | the farmer / the joystick | the farmer walks |
-| 3 | Look around | nothing (the card says drag and scroll) / the side of the screen to swipe | the camera turns |
-| 4 | Till the soil | the nearest grassy plot, then the prompt / action button when standing on it | a plot is tilled |
-| 5 | Plant a seed | the plot, then the prompt / action button | a seed is planted |
-| 6 | Your tools | the toolbar | Next (or picking a tool) |
-| 7 | Water it | the plot, then the prompt / action button | a crop is watered |
-| 8 | The well | the well | Next (or filling the can) |
-| 9 | Level, coins, season and time | the status bar | Next |
-| 10 | The rice paddies (v1.4) | the paddies | Next |
-| 11 | Plant rice (v1.4) | the nearest paddy, then the prompt / action button | rice is planted |
-| 12 | Harvest | the ripe plot, then the prompt / action button | a harvest; until something is ripe the card says how long the corn still needs and offers "Skip the wait" (the quick crop closest to ready ripens at once), or "Skip this step" with nothing quick growing (v1.7) |
-| 13 | Your backpack | the backpack button | the backpack opens |
-| 14 | The barn | the barn, then the prompt / action button | something is stored |
-| 15 | The market | the market stall, then the prompt / action button | something is sold |
-| 16 | Your journal | the journal button | the journal opens |
-| 17 | Build | the build button | Next (or opening the build menu) |
-| 18 | Pause and settings | the pause button | Finish (or pausing) |
+| – | Welcome | nothing | Start |
+| 1 | Walk | the farmer (computer) / the joystick (phone) | the farmer walks |
+| 2 | Hoe the soil | the Hoe tool until it is picked, then the nearest grassy plot | a plot is tilled |
+| 3 | Choose your seeds | the Seeds tool; its list opens | corn (or any seed) is chosen |
+| 4 | Plant | the tilled plot | a seed is sown (three presses, see the core loop) |
+| 5 | Water | the Water tool until it is picked, then the plot | the crop is watered |
+| 6 | Harvest | the plot; "Skip the wait" ripens the corn at once | a harvest |
+| 7 | Sell | the market stall (an arrow at the screen's edge when it is off screen) | something is sold, by serving a buyer or to the tengkulak |
+| – | Your farm now! | nothing; "Grow, make, sell, expand. Your next goal is in the card at the top; the rest is in ☰." | Play |
 
-A place in the farm that is off the screen gets an arrow on the screen's edge instead; tapping it turns the camera there. The 3D arrow over the plot, barn, market or well is kept. Instructions match the device. Activities done early are remembered, so the player is never stuck on an old step. The card keeps clear of the ring, of other controls where it can and of the middle of the view (where the farmer is), and hides while a panel is open. Skippable at every step, saved, replayable from the pause menu.
+Activities done early are remembered, so the player is never stuck on an old step. The tutorial can be replayed from the Menu. Farms in the middle of the old eighteen-step tutorial carry on at the first core step they haven't done (schema 13).
 
 ## Finding the way (v1.8)
 
@@ -362,6 +369,34 @@ Three landings: the embung (carp, tilapia, rare gourami by day; catfish at night
 ## Fishing, felt (v1.11)
 
 After the strike the fish is fought: hold to reel it in, let go while it thrashes, or the line snaps; let go too long and it swims off. The bar shows how far out it is and how tight the line is. Rare fish thrash harder and more often. A landed fish is held up and shown (its picture, rarity, price, "A new fish!"), then kept in the backpack or let go; either way it counts as caught. The camera frames the water over the farmer's shoulder while fishing (TD-91, TD-92, TD-93).
+
+## A cleaner screen, and doing it yourself (v1.12)
+
+From the mentor's review: too many buttons on the screen, a tutorial that was too long, and a wish to play upright (built, then turned back at the owner's call: the game stays sideways); then, after trying it, a flow that still confused, gameplay that felt automatic and samey, and achievement messages piling down the screen.
+
+- **Fewer buttons.** On the right of the top bar only the backpack and the Menu (☰), which holds the Guide, the Journal, Build and Settings. Under the top bar, on the left, one column of cards (the tutorial's words, fishing, sowing, the quest card and a tip); on the right the plot's card; along the bottom the joystick (touch screens only), the tools and the action button. One layout for phones on their side and computers.
+- **Doing it yourself.** Sowing (core loop), serving buyers (market stall), making goods by hand (production). The old quick ways stay but cost something: the tengkulak pays 70%, the queue takes its time with no bonus, hired workers are a mid-game purchase.
+- **One message at a time.** Messages (a quest done, a level, a sale) are shown one at a time in one place above the controls, with "+2" for those waiting; while others wait each stays 1.8 s, the last 3.2 s (warnings 4.2 s); a tap sends one away.
+- **The flow.** The Guide opens with how the game goes: Grow (till, sow, water, harvest) › Make (goods by hand in a workshop) › Sell (serve buyers at the stall) › Expand (level up, open new regions); the quest card at the top always shows the next step, and the tutorial's last card says the same.
+
+## A village you can read, and less waiting (v1.13)
+
+From the owner's QA after trying v1.12: sowing too fast and missed seeds planted anyway, nights too dark, messages too big, a main quest out where not everyone goes, a "1" and a dot nobody understood, green ground hiding what can be used, a world that felt endless, the embung's water unlike the river's, and the boring stretches.
+
+- **The village.** Bare earth inside an oval of about 54 × 44 m round the farm, grass outside, white boundary stones along the edge. Pale roads with darker edges join the farmhouse, well, field gate, order board, barn, market, warung, workers' hut, mill, sambal kitchen, fruit trees, paddies and the embung's landing; three main roads go out through a **gapura** (whitewashed pillars, red brick footings and caps, red and white pennants, a lantern) to the region passes. Twelve **street lamps** at the junctions glow at night with a pool of light, the nearest lighting their surroundings. Roads are scenery: walking is free, and villagers keep their ways. The meadow's weed patches, the woodlot, the old shrine and the far kali are out in the grass.
+- **Nights** are brighter; the **embung's water** is the kali's.
+- **A quieter screen.** The top bar shows only coins and the day, season and weather; the level, XP and the save state are in the Menu. Messages and tips are smaller; a message sits at the top, just before the backpack and the Menu.
+- **Main quests** stay in the village: "Secrets of the lowland" is gone from the chain (the places and their rewards stay).
+- **Less of the same.** Buyers of different kinds once the stall is known; a perfect streak at the workshops; while crops grow, after 10 s of doing nothing the game says how long the wait is and suggests something livelier first (fishing, making goods, serving buyers).
+
+## A market with people (v1.14)
+
+From the owner's QA after trying v1.13: a Journal that hides its rewards behind tabs, selling that is boring ("make it like real people coming"), buildings crammed together with the market lost among the houses, and seeds bought where the harvest is sold. And buyers should come at a pace that makes sense, not without end.
+
+- **The Journal's badges.** A tab with rewards to claim shows a red badge with how many; the Journal opens on it.
+- **Buyers are people.** They come from other villages along the west road, through the gapura, to Bu Sari's stall, and wait in line in front of the counter (three at most). The one at the counter is served as before (the scale, the offer, asking for more, the tip or the bulk bonus); then they walk off and the next steps up. The market is open 06:00–18:00; a buyer sets off only while the farmer is at the market with something they want: the first a few seconds after the farmer arrives, then one every 20–50 seconds, 14 a day. Patience starts at the counter; those further back leave after 90 seconds. At night the tengkulak still buys.
+- **Serving, watched.** The farmer steps behind the counter, the camera looks over the square along the road from the gapura, and the stall's panel is a narrow one down the left, so the buyers walking up and waiting are always in view.
+- **The market square.** At the west end of the village, inside the west gapura, on its own paved square: Bu Sari's stall, the **seed kiosk** across from it (seeds and compost, with its own seller), Mbok Ijah's warung, a fruit stall under an umbrella, a bamboo arch with flags where the road from the farm comes in, pennants and a few shoppers by day. The workers' hut moved south of the field. The farm's buildings and the market are apart, with open ground between.
 
 ## Languages (v1.3)
 

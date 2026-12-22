@@ -1,3 +1,5 @@
+import type { CraftKind } from '../crafting/minigames';
+
 /**
  * Data-driven production: buildings, their upgrade levels and their recipes. Balancing
  * happens here, not in code. Phase 2 recipes use only crops a new player can grow.
@@ -14,6 +16,8 @@ export interface RecipeDefinition {
   inputs: readonly ItemAmount[];
   output: ItemAmount;
   durationSec: number;
+  /** v1.12: how it is made by hand (pounded, turned, ground or roasted). */
+  craft: CraftKind;
 }
 
 export interface BuildingLevel {
@@ -103,25 +107,25 @@ export const BUILDINGS: readonly BuildingDefinition[] = [
 ];
 
 export const RECIPES: readonly RecipeDefinition[] = [
-  { id: 'rice-grain', buildingId: 'corn-mill', inputs: [{ itemId: 'rice', quantity: 5 }], output: { itemId: 'rice-grain', quantity: 3 }, durationSec: 90 },
-  { id: 'corn-flour', buildingId: 'corn-mill', inputs: [{ itemId: 'corn', quantity: 3 }], output: { itemId: 'corn-flour', quantity: 1 }, durationSec: 60 },
-  { id: 'chili-powder', buildingId: 'corn-mill', inputs: [{ itemId: 'chili', quantity: 3 }], output: { itemId: 'chili-powder', quantity: 1 }, durationSec: 80 },
-  { id: 'sambal', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'chili', quantity: 2 }, { itemId: 'tomato', quantity: 2 }], output: { itemId: 'sambal', quantity: 1 }, durationSec: 120 },
-  { id: 'tomato-sauce', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'tomato', quantity: 3 }], output: { itemId: 'tomato-sauce', quantity: 1 }, durationSec: 90 },
-  { id: 'marning', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'corn', quantity: 3 }, { itemId: 'chili', quantity: 1 }], output: { itemId: 'marning', quantity: 1 }, durationSec: 100 },
-  { id: 'banana-chips', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'banana', quantity: 3 }], output: { itemId: 'banana-chips', quantity: 1 }, durationSec: 90 },
-  { id: 'ginger-drink', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'ginger', quantity: 2 }, { itemId: 'lemongrass', quantity: 1 }], output: { itemId: 'ginger-drink', quantity: 1 }, durationSec: 80 },
+  { id: 'rice-grain', buildingId: 'corn-mill', inputs: [{ itemId: 'rice', quantity: 5 }], output: { itemId: 'rice-grain', quantity: 3 }, durationSec: 90, craft: 'pound' },
+  { id: 'corn-flour', buildingId: 'corn-mill', inputs: [{ itemId: 'corn', quantity: 3 }], output: { itemId: 'corn-flour', quantity: 1 }, durationSec: 60, craft: 'turn' },
+  { id: 'chili-powder', buildingId: 'corn-mill', inputs: [{ itemId: 'chili', quantity: 3 }], output: { itemId: 'chili-powder', quantity: 1 }, durationSec: 80, craft: 'turn' },
+  { id: 'sambal', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'chili', quantity: 2 }, { itemId: 'tomato', quantity: 2 }], output: { itemId: 'sambal', quantity: 1 }, durationSec: 120, craft: 'grind' },
+  { id: 'tomato-sauce', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'tomato', quantity: 3 }], output: { itemId: 'tomato-sauce', quantity: 1 }, durationSec: 90, craft: 'roast' },
+  { id: 'marning', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'corn', quantity: 3 }, { itemId: 'chili', quantity: 1 }], output: { itemId: 'marning', quantity: 1 }, durationSec: 100, craft: 'roast' },
+  { id: 'banana-chips', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'banana', quantity: 3 }], output: { itemId: 'banana-chips', quantity: 1 }, durationSec: 90, craft: 'roast' },
+  { id: 'ginger-drink', buildingId: 'sambal-kitchen', inputs: [{ itemId: 'ginger', quantity: 2 }, { itemId: 'lemongrass', quantity: 1 }], output: { itemId: 'ginger-drink', quantity: 1 }, durationSec: 80, craft: 'pound' },
   // v1.9: the region workshops.
-  { id: 'dried-tea', buildingId: 'tea-house', inputs: [{ itemId: 'tea', quantity: 4 }], output: { itemId: 'dried-tea', quantity: 1 }, durationSec: 100 },
-  { id: 'strawberry-jam', buildingId: 'tea-house', inputs: [{ itemId: 'strawberry', quantity: 4 }], output: { itemId: 'strawberry-jam', quantity: 1 }, durationSec: 100 },
-  { id: 'ground-coffee', buildingId: 'tea-house', inputs: [{ itemId: 'coffee', quantity: 3 }], output: { itemId: 'ground-coffee', quantity: 1 }, durationSec: 120 },
-  { id: 'gayo-ground', buildingId: 'tea-house', inputs: [{ itemId: 'gayo-coffee', quantity: 3 }], output: { itemId: 'gayo-ground', quantity: 1 }, durationSec: 150 },
-  { id: 'jamu', buildingId: 'spice-shed', inputs: [{ itemId: 'turmeric', quantity: 2 }, { itemId: 'ginger', quantity: 1 }], output: { itemId: 'jamu', quantity: 1 }, durationSec: 100 },
-  { id: 'spice-mix', buildingId: 'spice-shed', inputs: [{ itemId: 'pepper', quantity: 1 }, { itemId: 'cloves', quantity: 1 }, { itemId: 'lemongrass', quantity: 1 }], output: { itemId: 'spice-mix', quantity: 1 }, durationSec: 120 },
-  { id: 'dried-vanilla', buildingId: 'spice-shed', inputs: [{ itemId: 'vanilla', quantity: 3 }], output: { itemId: 'dried-vanilla', quantity: 1 }, durationSec: 160 },
-  { id: 'candied-salak', buildingId: 'fruit-kitchen', inputs: [{ itemId: 'salak', quantity: 4 }], output: { itemId: 'candied-salak', quantity: 1 }, durationSec: 100 },
-  { id: 'fruit-ice', buildingId: 'fruit-kitchen', inputs: [{ itemId: 'rambutan', quantity: 2 }, { itemId: 'mangosteen', quantity: 1 }, { itemId: 'salak', quantity: 1 }], output: { itemId: 'fruit-ice', quantity: 1 }, durationSec: 90 },
-  { id: 'durian-dodol', buildingId: 'fruit-kitchen', inputs: [{ itemId: 'durian', quantity: 2 }], output: { itemId: 'durian-dodol', quantity: 1 }, durationSec: 180 },
+  { id: 'dried-tea', buildingId: 'tea-house', inputs: [{ itemId: 'tea', quantity: 4 }], output: { itemId: 'dried-tea', quantity: 1 }, durationSec: 100, craft: 'roast' },
+  { id: 'strawberry-jam', buildingId: 'tea-house', inputs: [{ itemId: 'strawberry', quantity: 4 }], output: { itemId: 'strawberry-jam', quantity: 1 }, durationSec: 100, craft: 'turn' },
+  { id: 'ground-coffee', buildingId: 'tea-house', inputs: [{ itemId: 'coffee', quantity: 3 }], output: { itemId: 'ground-coffee', quantity: 1 }, durationSec: 120, craft: 'pound' },
+  { id: 'gayo-ground', buildingId: 'tea-house', inputs: [{ itemId: 'gayo-coffee', quantity: 3 }], output: { itemId: 'gayo-ground', quantity: 1 }, durationSec: 150, craft: 'pound' },
+  { id: 'jamu', buildingId: 'spice-shed', inputs: [{ itemId: 'turmeric', quantity: 2 }, { itemId: 'ginger', quantity: 1 }], output: { itemId: 'jamu', quantity: 1 }, durationSec: 100, craft: 'grind' },
+  { id: 'spice-mix', buildingId: 'spice-shed', inputs: [{ itemId: 'pepper', quantity: 1 }, { itemId: 'cloves', quantity: 1 }, { itemId: 'lemongrass', quantity: 1 }], output: { itemId: 'spice-mix', quantity: 1 }, durationSec: 120, craft: 'pound' },
+  { id: 'dried-vanilla', buildingId: 'spice-shed', inputs: [{ itemId: 'vanilla', quantity: 3 }], output: { itemId: 'dried-vanilla', quantity: 1 }, durationSec: 160, craft: 'roast' },
+  { id: 'candied-salak', buildingId: 'fruit-kitchen', inputs: [{ itemId: 'salak', quantity: 4 }], output: { itemId: 'candied-salak', quantity: 1 }, durationSec: 100, craft: 'roast' },
+  { id: 'fruit-ice', buildingId: 'fruit-kitchen', inputs: [{ itemId: 'rambutan', quantity: 2 }, { itemId: 'mangosteen', quantity: 1 }, { itemId: 'salak', quantity: 1 }], output: { itemId: 'fruit-ice', quantity: 1 }, durationSec: 90, craft: 'turn' },
+  { id: 'durian-dodol', buildingId: 'fruit-kitchen', inputs: [{ itemId: 'durian', quantity: 2 }], output: { itemId: 'durian-dodol', quantity: 1 }, durationSec: 180, craft: 'turn' },
 ];
 
 export function getBuilding(id: string): BuildingDefinition | undefined {

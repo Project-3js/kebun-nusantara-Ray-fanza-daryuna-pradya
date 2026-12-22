@@ -42,11 +42,12 @@ describe('villagers and the prompt', () => {
  */
 describe('a farmer standing at a building all day keeps its prompt', () => {
   const STANDS = {
-    market: { x: -8.1, z: 9.4, facing: -Math.PI / 2 },
+    // v1.14: behind the stall's counter, where the farmer serves.
+    market: { x: -24.6, z: 11.15, facing: Math.PI },
     barn: { x: -8.2, z: 3.2, facing: -Math.PI / 2 },
     'order-board': { x: -6.15, z: -0.9, facing: -Math.PI / 2 },
     'corn-mill': { x: 4.6, z: -4.3, facing: Math.PI },
-    'worker-hut': { x: -15.2, z: 3.4, facing: -Math.PI / 2 },
+    'worker-hut': { x: -9.5, z: 12.8, facing: 0 },
   } as const;
 
   for (const [id, at] of Object.entries(STANDS)) {
@@ -54,7 +55,8 @@ describe('a farmer standing at a building all day keeps its prompt', () => {
       const world = new World(new AssetCache(), 1);
       const npcs: InteractionTarget[] = world.npcs.snapshot().filter((s) => s.id.startsWith('npc:')).map((s) => ({ id: s.id, kind: 'npc' as const, x: s.x, z: s.z, reach: 2.6 }));
       const targets: InteractionTarget[] = [
-        ...Object.values(FACILITY_SITES).map((site) => ({ id: site.id, kind: 'facility' as const, ...facilityFront(site, 0), reach: INTERACTION.facilityReach })),
+        // As Game has them (v1.14: the stall by its middle, from either side).
+        ...Object.values(FACILITY_SITES).map((site) => (site.id === 'market' ? { id: site.id, kind: 'facility' as const, x: site.x, z: site.z, reach: 2.6 } : { id: site.id, kind: 'facility' as const, ...facilityFront(site, 0), reach: INTERACTION.facilityReach })),
         ...plotLayout().map((s) => ({ id: s.id, kind: 'plot' as const, x: s.x, z: s.z, reach: INTERACTION.plotReach })),
         ...npcs,
       ];

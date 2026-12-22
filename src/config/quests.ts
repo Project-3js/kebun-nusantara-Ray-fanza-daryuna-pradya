@@ -44,13 +44,14 @@ export const MAIN_QUESTS: readonly QuestDefinition[] = [
   { id: 'main-first-harvest', title: 'A first harvest', description: 'Pak Darto wants to see the field producing. Harvest 3 crops.', objective: { kind: 'harvest', count: 3 }, reward: { coins: 25, xp: 20 } },
   { id: 'main-market-day', title: 'Market day', description: 'Sell 8 items at the market stall.', objective: { kind: 'sell', count: 8 }, reward: { coins: 30, xp: 20 } },
   { id: 'main-lumbung', title: 'Fill the lumbung', description: 'Store 5 items in the barn for leaner days.', objective: { kind: 'store', count: 5 }, reward: { coins: 20, xp: 15 } },
-  { id: 'main-millstone', title: 'The millstone turns', description: 'Collect 2 products from the mill.', objective: { kind: 'collect', count: 2 }, reward: { coins: 40, xp: 30 } },
+  { id: 'main-millstone', title: 'The millstone turns', description: 'Make 2 products at the mill.', objective: { kind: 'collect', count: 2 }, reward: { coins: 40, xp: 30 } },
   { id: 'main-requests', title: 'Village requests', description: 'Deliver 2 orders from the order board.', objective: { kind: 'deliver', count: 2 }, reward: { coins: 50, xp: 40 } },
   { id: 'main-level-3', title: 'A farmer people know', description: 'Reach level 3.', objective: { kind: 'reach-level', level: 3 }, reward: { coins: 60, xp: 20, items: [{ itemId: 'seed-pineapple', quantity: 3 }] } },
   { id: 'main-extra-hands', title: 'Extra hands', description: 'Hire a worker at the worker hut.', objective: { kind: 'hire', count: 1 }, reward: { coins: 40, xp: 30 } },
   { id: 'main-sambal', title: 'Sambal season', description: 'Build the sambal kitchen.', objective: { kind: 'own-building', buildingId: 'sambal-kitchen' }, reward: { coins: 50, xp: 40 } },
   { id: 'main-pineapple', title: 'Sweet as pineapple', description: 'Harvest 3 pineapples.', objective: { kind: 'harvest', count: 3, cropId: 'pineapple' }, reward: { coins: 80, xp: 60 } },
-  { id: 'main-explore', title: 'Secrets of the lowland', description: 'Discover 2 hidden places.', objective: { kind: 'discover', count: 2 }, reward: { coins: 60, xp: 50 } },
+  // (v1.13: "Secrets of the lowland", discover 2 hidden places, stood here: the places are out
+  // of the village and not everyone explores. They are still there to find. Saves: schema 14.)
   { id: 'main-highland', title: 'Up into the hills', description: 'Open the gate to the Highland Plantation (level 5).', objective: { kind: 'unlock-region', regionId: 'highland-plantation' }, reward: { coins: 100, xp: 80, items: [{ itemId: 'seed-tea', quantity: 4 }] } },
   { id: 'main-first-tea', title: 'First flush', description: 'Harvest 5 tea.', objective: { kind: 'harvest', count: 5, cropId: 'tea' }, reward: { coins: 120, xp: 100 } },
   { id: 'main-spice', title: 'The spice road', description: 'Open the gate to the Spice Garden (level 7).', objective: { kind: 'unlock-region', regionId: 'spice-garden' }, reward: { coins: 150, xp: 120, items: [{ itemId: 'seed-ginger', quantity: 4 }, { itemId: 'seed-lemongrass', quantity: 2 }] } },

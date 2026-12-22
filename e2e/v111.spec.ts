@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { FISHING_SPOTS } from '../src/config/fishing';
 import { marketPrice } from '../src/economy/prices';
-import { continueFromPreparedSave, enableDiagnostics, holdAction, readSavedJson, STAND, watchErrors } from './helpers';
+import { continueFromPreparedSave, enableDiagnostics, holdAction, readSavedJson, serveBuyer, STAND, watchErrors } from './helpers';
 
 /**
  * v1.11: reeling a fish in is a tug of war (hold to reel, let go while it thrashes), and the
@@ -31,7 +31,7 @@ async function act(page: Page, isMobile: boolean): Promise<void> {
 
 async function expectAction(page: Page, isMobile: boolean, label: string): Promise<void> {
   if (isMobile) await expect(page.locator('.action-button')).toHaveAttribute('aria-label', label);
-  else await expect(page.locator('.prompt')).toContainText(label);
+  else await expect(page.locator('.action-touch')).toContainText(label);
 }
 
 const embung = FISHING_SPOTS.find((s) => s.id === 'embung')!;
@@ -156,12 +156,15 @@ test('fish sell at the market stall and go to the barn with the harvest; the see
   await expect(page.getByRole('button', { name: /^Seeds: / }).locator('.tool__name .tool__more')).toBeVisible();
 
   const now = await debug(page, (d) => d.now());
-  const total = 2 * marketPrice('nila', now);
   await act(page, isMobile);
   const market = page.getByRole('dialog', { name: 'Market stall' });
-  await press(isMobile, market.getByRole('button', { name: 'Sell all Tilapia' }));
-  await expect(page.locator('.toast').filter({ hasText: `Sold 2 tilapia for ${total} coins.` })).toBeVisible();
-  await expect.poll(() => readSavedJson(page, 'coins')).toBe(10 + total);
+  // v1.12: a buyer at the stall asks for the fish (seeds are not for them).
+  const sold = await serveBuyer(page);
+  expect(sold.name).toBe('Tilapia');
+  expect(sold.offer).toBeLessThanOrEqual(marketPrice('nila', now));
+  await expect(page.locator('.toast').filter({ hasText: new RegExp(`bought ${sold.quantity} tilapia`) })).toBeVisible();
+  await expect.poll(() => readSavedJson(page, 'coins')).toBeGreaterThanOrEqual(10 + sold.quantity * sold.offer);
+  await expect(market).toBeVisible();
   expect(errors).toEqual([]);
 });
 

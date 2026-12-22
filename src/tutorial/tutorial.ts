@@ -1,62 +1,34 @@
 /**
- * Guided first-time tutorial (v1.3). Each step points at one thing with a glowing ring, a
- * button on the screen or a place in the farm, and says in a line or two what it is for.
- * Action steps finish when the player actually does the thing; info steps when they tap
- * Next. Events are remembered even if they happen early, so a player who tills before
- * walking never gets stuck on an old step.
+ * Guided first-time tutorial (v1.3; v1.12: only the core of farming, and it can't be skipped).
+ * Each step says in a short line what to do next, in one card that stays at the top of the
+ * screen, while a glowing ring points at the button or the place. Action steps finish when the
+ * player actually does the thing; the welcome and the closing card when they tap the button.
+ * Events are remembered even if they happen early, so a player who tills before walking never
+ * gets stuck on an old step. Everything else (the barn, rice, the journal, building, fishing)
+ * is the player's to find: the quest card's next step and the Guide are there for it.
  */
 
-export type TutorialEvent =
-  | 'intro'
-  | 'moved'
-  | 'camera'
-  | 'tilled'
-  | 'planted'
-  | 'tools'
-  | 'watered'
-  | 'well'
-  | 'status'
-  | 'sawah'
-  | 'paddy'
-  | 'harvested'
-  | 'backpack'
-  | 'stored'
-  | 'sold'
-  | 'journal'
-  | 'build'
-  | 'pause';
+export type TutorialEvent = 'intro' | 'moved' | 'tilled' | 'seedChosen' | 'planted' | 'watered' | 'harvested' | 'sold' | 'done';
 
 /**
- * What the ring points at. Buttons on the screen: the joystick, the side of the screen that
- * turns the camera, the action button (or prompt), the tools, the top-left status pills and
- * the top-right buttons. Places in the farm: the farmer, the plot to work on, the rice
- * paddies (v1.4) and a paddy to plant, the barn, the market and the well. A place becomes the action button once the farmer is standing at it.
+ * What the ring points at. Buttons on the screen: the joystick, the action button and a tool
+ * (by its name). Places in the farm: the farmer, the plot to work on and the market. A place
+ * becomes the action button once the farmer is standing at it.
  */
-export type TutorialSpot =
-  | 'joystick'
-  | 'look-area'
-  | 'action'
-  | 'toolbar'
-  | 'status'
-  | 'backpack'
-  | 'journal'
-  | 'build'
-  | 'pause'
-  | 'farmer'
-  | 'plot'
-  | 'sawah'
-  | 'paddy'
-  | 'barn'
-  | 'market'
-  | 'well';
+export type TutorialSpot = 'joystick' | 'action' | 'farmer' | 'plot' | 'market' | 'tool-seeds';
+
+/** A tool the step needs in hand: until it is picked (or Auto is), the ring is on its button. */
+export type TutorialTool = 'hoe' | 'can';
 
 export interface TutorialStep {
   id: string;
   event: TutorialEvent;
-  /** Info steps finish with the Next button; action steps when the player does the thing. */
+  /** Info steps finish with the card's button; action steps when the player does the thing. */
   kind: 'info' | 'action';
   /** What the glowing ring points at on a computer and on a touch screen (null: nothing). */
   target: { desktop: TutorialSpot | null; touch: TutorialSpot | null };
+  /** The tool the step is done with, pointed at first. */
+  tool?: TutorialTool;
   title: string;
   desktop: string;
   touch: string;
@@ -70,9 +42,9 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     event: 'intro',
     kind: 'info',
     target: both(null),
-    title: 'Welcome to Kebun Nusantara!',
-    desktop: 'This short tour shows you the buttons and places you need. Follow the glowing circle. You can skip it at any time.',
-    touch: 'This short tour shows you the buttons and places you need. Follow the glowing circle. You can skip it at any time.',
+    title: 'Welcome to your farm!',
+    desktop: 'Seven short steps to your first harvest. Follow the glowing circle.',
+    touch: 'Seven short steps to your first harvest. Follow the glowing circle.',
   },
   {
     id: 'move',
@@ -80,89 +52,46 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     kind: 'action',
     target: { desktop: 'farmer', touch: 'joystick' },
     title: 'Walk',
-    desktop: 'This is you, the farmer. Walk with W A S D or the arrow keys; hold Shift to run.',
-    touch: 'This is the joystick. Press and drag anywhere on the left side to walk; drag all the way out to run.',
-  },
-  {
-    id: 'camera',
-    event: 'camera',
-    kind: 'action',
-    target: { desktop: null, touch: 'look-area' },
-    title: 'Look around',
-    desktop: 'Drag with the mouse to turn the camera (drag up to look at the sky), and scroll to zoom.',
-    touch: 'Swipe on this side of the screen to turn the camera. Pinch with two fingers to zoom.',
+    desktop: 'Walk with W A S D (or drag the joystick) to the field.',
+    touch: 'Drag the joystick to walk to the field.',
   },
   {
     id: 'till',
     event: 'tilled',
     kind: 'action',
     target: both('plot'),
-    title: 'Till the soil',
-    desktop: 'Walk to a grassy plot in the field. When the prompt says “Till soil”, press E.',
-    touch: 'Walk to a grassy plot in the field. The round action button shows what you can do there: tap it to till.',
+    tool: 'hoe',
+    title: 'Hoe the soil',
+    desktop: 'Pick the Hoe, then press E on a grassy plot.',
+    touch: 'Tap the Hoe, then tap the action button on a grassy plot.',
+  },
+  {
+    id: 'seed',
+    event: 'seedChosen',
+    kind: 'action',
+    target: both('tool-seeds'),
+    title: 'Choose your seeds',
+    desktop: 'Click Seeds and choose corn from the list.',
+    touch: 'Tap Seeds and choose corn from the list.',
   },
   {
     id: 'plant',
     event: 'planted',
     kind: 'action',
     target: both('plot'),
-    title: 'Plant a seed',
-    desktop: 'Press E again to plant corn. The prompt always shows what E will do where you stand.',
-    touch: 'Tap the action button again to plant corn. It always shows what you can do where you stand.',
-  },
-  {
-    id: 'tools',
-    event: 'tools',
-    kind: 'info',
-    target: both('toolbar'),
-    title: 'Your tools',
-    desktop: 'Auto picks the right step for you. Or choose a tool with 1 to 7: hoe, seeds, watering can (the blue number is the water left), compost, axe for trees and sickle for wild grass.',
-    touch: 'Auto picks the right step for you. Or tap a tool: hoe, seeds, watering can (the blue number is the water left), compost, axe for trees and sickle for wild grass.',
+    title: 'Plant',
+    desktop: 'Press E on the hoed plot, then press E as each seed swings over its hole.',
+    touch: 'Tap the action button on the hoed plot, then tap as each seed is over its hole.',
   },
   {
     id: 'water',
     event: 'watered',
     kind: 'action',
     target: both('plot'),
-    title: 'Water it',
-    desktop: 'Press E to water the crop. Watering is optional, but it gives a bigger harvest.',
-    touch: 'Tap the action button to water the crop. Watering is optional, but it gives a bigger harvest.',
-  },
-  {
-    id: 'well',
-    event: 'well',
-    kind: 'info',
-    target: both('well'),
-    title: 'The well',
-    desktop: 'Every watering uses some of the water in your can. When it runs out, come to this well and press E to fill it up.',
-    touch: 'Every watering uses some of the water in your can. When it runs out, come to this well and tap the action button to fill it up.',
-  },
-  {
-    id: 'status',
-    event: 'status',
-    kind: 'info',
-    target: both('status'),
-    title: 'Level, coins, season and time',
-    desktop: 'Your level and XP, the region you are in, your coins, the season, and the time and weather. A day lasts 24 minutes and a season 10 days; crops keep growing while the game is closed.',
-    touch: 'Your level and XP, the region you are in, your coins, the season, and the time and weather. A day lasts 24 minutes and a season 10 days; crops keep growing while the game is closed.',
-  },
-  {
-    id: 'sawah',
-    event: 'sawah',
-    kind: 'info',
-    target: both('sawah'),
-    title: 'The rice paddies',
-    desktop: 'These terraced paddies are for rice. In the rainy season the rain keeps them flooded; in the dry season, start the water pump by the embung. Birds come for ripening rice: chase them off. Rice is harvested as gabah, and the mill turns gabah into beras.',
-    touch: 'These terraced paddies are for rice. In the rainy season the rain keeps them flooded; in the dry season, start the water pump by the embung. Birds come for ripening rice: chase them off. Rice is harvested as gabah, and the mill turns gabah into beras.',
-  },
-  {
-    id: 'paddy',
-    event: 'paddy',
-    kind: 'action',
-    target: both('paddy'),
-    title: 'Plant rice',
-    desktop: 'Walk into a paddy and press E to plough it, then press E again to plant the rice seedlings from your backpack. Rice takes about 7 minutes.',
-    touch: 'Walk into a paddy and tap the action button to plough it, then tap it again to plant the rice seedlings from your backpack. Rice takes about 7 minutes.',
+    tool: 'can',
+    title: 'Water',
+    desktop: 'Pick Water, then press E on the corn. Watered crops grow faster.',
+    touch: 'Tap Water, then tap the action button on the corn. Watered crops grow faster.',
   },
   {
     id: 'harvest',
@@ -170,80 +99,55 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     kind: 'action',
     target: both('plot'),
     title: 'Harvest',
-    desktop: 'Corn takes about a minute, less with water and compost. When it sparkles, stand next to it and press E to harvest.',
-    touch: 'Corn takes about a minute, less with water and compost. When it sparkles, stand next to it and tap the action button to harvest.',
-  },
-  {
-    id: 'backpack',
-    event: 'backpack',
-    kind: 'action',
-    target: both('backpack'),
-    title: 'Your backpack',
-    desktop: 'Your harvest goes into your backpack. Press B or this button to look inside.',
-    touch: 'Your harvest goes into your backpack. Tap this button to look inside.',
-  },
-  {
-    id: 'store',
-    event: 'stored',
-    kind: 'action',
-    target: both('barn'),
-    title: 'The barn',
-    desktop: 'This is the lumbung, the barn. Walk up to it, press E and store some harvest: it holds much more than your backpack.',
-    touch: 'This is the lumbung, the barn. Walk up to it, tap the action button and store some harvest: it holds much more than your backpack.',
+    desktop: 'When the corn sparkles (about a minute), press E on it.',
+    touch: 'When the corn sparkles (about a minute), tap the action button on it.',
   },
   {
     id: 'sell',
     event: 'sold',
     kind: 'action',
     target: both('market'),
-    title: 'The market',
-    desktop: 'Sell your harvest at the market stall for coins, and buy new seeds. Prices change every day. Walk up to it and press E.',
-    touch: 'Sell your harvest at the market stall for coins, and buy new seeds. Prices change every day. Walk up to it and tap the action button.',
+    title: 'Sell',
+    desktop: 'At the market stall, put what the buyer asks for on the scale and hand it over.',
+    touch: 'At the market stall, put what the buyer asks for on the scale, then tap Hand over.',
   },
   {
-    id: 'journal',
-    event: 'journal',
-    kind: 'action',
-    target: both('journal'),
-    title: 'Your journal',
-    desktop: 'Quests, daily tasks and their rewards are in the journal. Press J or this button.',
-    touch: 'Quests, daily tasks and their rewards are in the journal. Tap this button.',
-  },
-  {
-    id: 'build',
-    event: 'build',
+    id: 'done',
+    event: 'done',
     kind: 'info',
-    target: both('build'),
-    title: 'Build',
-    desktop: 'Build coops, torches and decorations here. Click the ground to put a building there, and drag it to slide it.',
-    touch: 'Build coops, torches and decorations here. While placing, drag on the screen to move the building.',
-  },
-  {
-    id: 'pause',
-    event: 'pause',
-    kind: 'info',
-    target: both('pause'),
-    title: 'Pause and settings',
-    desktop: 'Pause the game here. Settings for language, sound and graphics are inside, and so is this tutorial if you want it again. Happy farming!',
-    touch: 'Pause the game here. Settings for language, sound and graphics are inside, and so is this tutorial if you want it again. Happy farming!',
+    target: both(null),
+    title: 'Your farm now!',
+    desktop: 'Grow, make, sell, expand. Your next goal is in the card at the top; the rest is in ☰.',
+    touch: 'Grow, make, sell, expand. Your next goal is in the card at the top; the rest is in ☰.',
   },
 ];
 
+/** The steps the player does (the welcome and the closing card aside), for "Step 2 of 7". */
+export const TUTORIAL_ACTION_STEPS = TUTORIAL_STEPS.filter((s) => s.kind === 'action').length;
+
 /**
- * Where a farm that was in the middle of the v1.3 tutorial (sixteen steps) carries on in this
- * one (schema 8 → 9): the rice steps come after the status bar, so the steps after it move two
- * places on. A farm that was about to harvest is shown the rice steps first. The last entry
+ * The tutorial of v1.4 to v1.11 (eighteen steps), by the event each step waited for, for saves
+ * made then (schema 12 → 13). Older saves are moved onto this list first (V12_STEP_TO_V13,
+ * V13_STEP_TO_V14), then onto the v1.12 list by migrateV14Tutorial.
+ */
+export const V14_TUTORIAL_EVENTS: readonly string[] = ['intro', 'moved', 'camera', 'tilled', 'planted', 'tools', 'watered', 'well', 'status', 'sawah', 'paddy', 'harvested', 'backpack', 'stored', 'sold', 'journal', 'build', 'pause'];
+
+/**
+ * Where a farm that was in the middle of the v1.3 tutorial (sixteen steps) carries on in the
+ * v1.4 one (schema 8 → 9): the rice steps come after the status bar, so the steps after it move
+ * two places on. A farm that was about to harvest is shown the rice steps first. The last entry
  * is "finished".
  */
-export const V13_STEP_TO_V14: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, TUTORIAL_STEPS.length];
+export const V13_STEP_TO_V14: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, V14_TUTORIAL_EVENTS.length];
 
 /**
  * Where a farm that was in the middle of the v1.2 tutorial (ten action steps: moved, camera,
- * tilled, planted, watered, harvested, backpack, stored, sold, journal) carries on in this one,
- * for saves made before v1.3 (schema 7 → 8). Each v1.2 step maps to the step right after the
- * one before it, so the new explanations in between (tools, the well, the status bar) are not
- * skipped; steps whose activity the save has already seen are passed over as usual. The last
- * entry is "finished". These are v1.3 step numbers; schema 9 then moves them on (V13_STEP_TO_V14).
+ * tilled, planted, watered, harvested, backpack, stored, sold, journal) carries on in the v1.3
+ * one, for saves made before v1.3 (schema 7 → 8). Each v1.2 step maps to the step right after
+ * the one before it, so the new explanations in between (tools, the well, the status bar) are
+ * not skipped; steps whose activity the save has already seen are passed over as usual. The
+ * last entry is "finished". These are v1.3 step numbers; schema 9 then moves them on
+ * (V13_STEP_TO_V14).
  */
 export const V12_STEP_TO_V13: readonly number[] = [0, 2, 3, 4, 5, 7, 10, 11, 12, 13, 16];
 
@@ -292,4 +196,19 @@ export function restartTutorial(): TutorialState {
 export function currentTutorialStep(state: TutorialState): TutorialStep | null {
   if (state.status !== 'active') return null;
   return TUTORIAL_STEPS[state.stepIndex] ?? null;
+}
+
+/**
+ * A farm's tutorial from v1.4–v1.11 (eighteen steps, by index) on the v1.12 one (schema 12 →
+ * 13). Finished or skipped stays so. In the middle of it: every old step before the one it was
+ * on counts as done, with the activities it has seen; those that are steps now carry over (a
+ * farm that has planted has chosen its seeds), and it carries on at the first step left, which
+ * for a farm past the market is the closing card.
+ */
+export function migrateV14Tutorial(old: { status: string; stepIndex: number; seen: readonly string[] }): TutorialState {
+  const events = TUTORIAL_STEPS.map((s) => s.event);
+  if (old.status === 'completed' || old.status === 'skipped') return { status: old.status, stepIndex: TUTORIAL_STEPS.length, seen: events.filter((e) => old.seen.includes(e)) };
+  const done = new Set<string>([...old.seen, ...V14_TUTORIAL_EVENTS.slice(0, Math.max(0, old.stepIndex))]);
+  if (done.has('planted')) done.add('seedChosen');
+  return settle({ status: 'active', stepIndex: 0, seen: events.filter((e) => done.has(e)) });
 }

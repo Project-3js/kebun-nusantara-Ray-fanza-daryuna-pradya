@@ -2,6 +2,113 @@
 
 All notable changes are recorded here. Dates are in UTC.
 
+## [1.14.0] — 2026-12-21 — A market with people: buyers who walk up and wait in line, a market square by the west gapura, a seed kiosk; the Journal marks its rewards (branch `feature/v1.14`, on top of v1.13)
+
+From the owner's QA after trying v1.13: the Journal should mark a tab that has a reward to claim, so nobody has to open each one; selling is boring, it should feel like real people coming to buy; the buildings are crammed together, they should be spaced out, with a livelier market area clearly apart from the houses; and buying seeds and selling the harvest should be different shops. The owner chose: buyers walk up to the stall and queue; the market by the west gapura; a seed kiosk of its own at the market. And buyers should not keep coming without end: they come at a pace that makes sense.
+
+### Added: the Journal says where the rewards are
+- A tab with a reward to claim (Main, Side, Daily) shows a **red badge with how many**, and its name turns red. The Journal opens on the first such tab. Claimed, the count goes down and the badge goes. Screen readers hear "Daily (2 rewards ready)".
+
+### Changed: buyers are people
+- Buyers are villagers from elsewhere who **walk in** along the west road, through the gapura, to Bu Sari's stall, and **wait in line** in front of the counter: the first at the counter, up to two more behind. The one at the counter is served (the scale, the offer, asking for more, as before); served or sent away, they walk off back the way they came and the next steps up.
+- **At a pace that makes sense**: the market is open from 06:00 to 18:00 on the farm's clock; buyers come only while the farmer is at the market with something they want; the first sets off a few seconds after the farmer arrives, then one every 20 to 50 seconds, three in line at most, **14 a day**. Patience starts when a buyer reaches the counter; those further back give up after 90 seconds. At night the stall says when buyers come ("The market is closed for the night…"); the tengkulak buys at any hour. While nobody is at the counter the stall says who is on the way, or when the next one comes.
+- **Serving at the stall**: the farmer steps behind the counter and the camera looks over the square from its east end, along the road: the buyers coming in through the gapura, the line and the one at the counter are in view; the stall's panel is a narrow one down the left side (the buyer, the scale and the price, the crates in one row that swipes sideways), and the top bar, the tools and the joystick step aside meanwhile. Closing it gives the camera back.
+- "In demand today" is now shown on the tengkulak's tab (the serving side is the short panel beside the buyers).
+- Buyers no longer share a villager's name ("Bu Sari" and "Pak Budi" were among them): Bu Wati and Pak Joko instead.
+
+### Added: the market square
+- The market has a **square of its own** at the west end of the village, inside the west gapura (which moved out with it), about 13 × 11 m on levelled ground with stone paving: **Bu Sari's stall** on its south side, the **seed kiosk** across from it, **Mbok Ijah's warung**, a **fruit stall** under an orange and white umbrella with its seller, a bamboo **market arch** with flags and a sign ("Village Market · Buyers · seeds · warung") where the road comes in from the farm, strings of pennants, a couple of street lamps, and a few shoppers browsing by day.
+- **More room between buildings.** The stall and the warung left the barn's side for the square; the **workers' hut** moved south of the field by the fruit trees. The farm (house, barn, order board, field) is on one side, the market on the other, with open ground and the road between. The village's ground reaches further west to take the square in; the west road runs through it.
+- A farm saved before v1.14 with something built where the square or the hut now is: an animal house is moved to the nearest free spot (with its animals and goods), anything else is put away to be placed again for free from Build. Nothing new can be built on the square.
+
+### Added: a seed kiosk
+- **Buying is a shop of its own**: a small green kiosk with a tiled roof, open sacks of seed and packets on its shelves, across the square from the stall, with its own seller. It sells seeds and compost (the same prices and season tags as before); the stall only buys (Serve buyers, Tengkulak). Prompts, the Guide, tips and the tools' help now send the player to the kiosk for seeds and to the stall to sell.
+
+### Save
+- **Schema 14 → 15** (explicit, tested): placed structures in the way of the market square or the hut's new place are moved (animal houses) or put away (anything else), as v1.9's migration did. Nothing else changes. The buyers, the line and the day's count are not saved: buyers are passers-by.
+
+### Tests
+- Unit: the market day (open hours, who may set off and why not, the gaps between buyers, a step of walking, a walk's time); the buyers' way in from outside the gapura to each place in the line and back out, through nothing solid; the line on the square in front of the counter, a step apart, across from the farmer. Updated: the villagers' days and places round the moved stall, warung and hut (shelters under the fruit stall's umbrella), the stall's and the hut's stand, the kiosk's colliders, the village's roads, lamps and gapura.
+- Integration: the schema 15 migration (a coop with hens moved off the square with its hens, benches on the square and on the hut's site put away, one out of the way kept; nothing can be built on the square).
+- End-to-end on a computer and a phone on its side (`e2e/v114.spec.ts`): the Journal's badges (count, accessible name, opening on that tab, counting down as rewards are claimed); a buyer setting off from outside the gapura, on the way, at the counter, served, and walking off with nobody stepping up straight away; the buyer at the counter on screen beside the panel, the farmer behind the counter, the top bar hidden and back; no buyers at night, the tengkulak still buying; the seed kiosk selling seeds. Older specs: the stall's prompt, card and tabs; seeds bought at the kiosk; buyers called straight to the counter (`callBuyer`) where a test serves one; the new places to stand at the stall, the warung and the hut. `moveToDryWeather` now leaves a minute of dry weather before the farm's clock too: a sowing's head start dates a crop back, and landing one second into a dry slot after rain the crop counted as watered by it (the phone's well test failed this way on v1.13 too, at such an hour).
+- After the first run on GitHub (PR #13), three tests made robust for a slow machine (no change to the game): a buyer's walk is on the game's clock, and where the browser draws only a few frames a second the game runs slower, so the market tests wait up to 90 seconds for the buyer (and up to 3 minutes in all); after serving, a second buyer may already have set off, so they check that nobody is at the counter at once rather than that nobody has set off; and the quest-card test sends the field's first-meeting tip away first, since the card steps aside while it shows and on a slow machine it comes before the checks (this one failed on v1.13 too).
+
+## [1.13.0] — 2026-12-21 — A village you can read: roads, a gapura on each road out, street lamps; sowing that counts; a quieter screen; less waiting (branch `feature/v1.13`, on top of v1.12)
+
+From the owner's QA after trying v1.12: the sowing seed still swings too fast; a seed that misses its hole is planted anyway, so pressing at random works just as well; nights are too dark (street lamps, say); messages are too big; the main quest out beyond the village is easy to miss (its gold sparkle looks like a lantern) and not everyone wants to explore; the "1" and the dot in the top bar look like money and nobody knows what they are; the roads should be clear and the ground not green, so what can be used stands out; the village's ground should differ from outside it (the world feels endless, and sometimes as if there is nothing more); the embung's water should look like the river's; and the boring stretches should be fixed. The owner chose: the seed swings slower while sowing; a missed seed is lost and the hole tried again; the exploring quest is taken out of the main quests (the places stay).
+
+### Changed: sowing counts
+- The seed swings **slower**: 2.1 s there and back (was 1.3 s).
+- A press with the seed **beside** its hole: the seed is **lost** (one seed fewer in the backpack, "Missed: −1 seed" over the row, "1 lost" beside it) and the **same hole** waits for another. The plot is planted only when all three holes are filled. No seed lost: a 12% head start; one lost: 5%; more: none. Out of seeds after a miss, the sowing ends ("Out of seeds: the ones that missed their holes are lost.") and the plot stays tilled. Walking off stops it; only seeds already missed are gone.
+
+### Added: the village
+- **Roads.** Pale packed-earth roads with darker worn edges join the farmhouse, the well, the field gate, the order board, the barn, the market, the warung, the workers' hut, the mill, the sambal kitchen, the fruit trees, the paddies and the embung's landing. Three main roads leave the village for the region passes (west, east and north). The roads are drawn on the ground: nobody has to keep to them, and the villagers walk the ways they always did.
+- **Village ground.** Inside the village the ground is bare, swept earth (the field's beds a darker earth); outside, the grass begins. The edge is marked by small white boundary stones. Grass tufts mostly stay outside; no tree, bush or rock stands on a road.
+- **A gapura** where each main road leaves the village: two whitewashed pillars with red brick footings and caps, a beam with red and white pennants, and a lantern.
+- **Street lamps.** Twelve lamps (a wooden post, an arm over the road, a tin shade) at the junctions and by the places the farmer works at night. After dark they glow with a pool of light on the ground, and the nearest share the real lights with the farmer's torches and lanterns (as many as the graphics quality allows).
+- A farm saved before v1.13 with a building where a lamp, a gapura or a stone now stands keeps its building; the lamp, gapura or stone makes way. New buildings can't be put on them.
+
+### Changed: brighter nights, and the embung's water
+- With **Brighter nights** on (the default) the moonlight and the sky's light at night are stronger (sun 0.9 → 1.2, sky 1.55 → 1.95, exposure 0.95 → 1.0); off, a little brighter too.
+- The **embung** has the same water as the kali that runs into it: the same blue, the same light streaks (as soft ripples that drift slowly), the same transparency.
+
+### Changed: a quieter screen
+- The top bar's left keeps only the **coins** and the **day, season and weather**. The **level** ("1") and the **save dot** are gone from the screen: the **Menu** now shows the level, the XP bar ("{into} / {needed} XP to the next level"; on a phone on its side, one line with the numbers only), the region and whether the farm is saved ("Saved automatically", "Saving…", "Last save failed").
+- **Messages are smaller**: narrower (at most 340 px or 34% of the width, 33% on a narrow phone; was 440 px or 46%), smaller text (12.5 px) and less padding, and they sit in the top bar's free stretch just before the backpack and the Menu, so they no longer cover the coins or the day. Tips too: smaller text and buttons, three lines at most.
+
+### Changed: the main quests stay in the village
+- "Secrets of the lowland" (discover two hidden places) is no longer a main quest: the next one follows straight on. The hidden places are still there to find, with their rewards.
+
+### Added: less of the same
+- **Buyers of different kinds**, once the stall is known (8 pieces sold): **In a hurry** (18 s of patience, wants one or two, tips 30% if served within 11 s), **Loves to haggle** (opens low, has room above the day's price, walks off only after the third refusal, never tips), **Buys in bulk** (5 to 10 pieces of something you have plenty of, or 3 to 4 products; 48 s of patience; a 15% bonus for the whole lot instead of a tip). A label under the buyer's name says which, and the line under the patience bar says what it means. The tutorial's buyer is always an ordinary one.
+- **A perfect streak** at the workshops: every third perfect batch in a row, by hand, gives one more on top of the great job's extra ("Perfect streak! You made … two extra."). Three dots under the result show the streak; anything less than perfect starts it again. Not saved: a streak lasts a session.
+- **While crops grow**: with everything planted watered and growing, the game suggests something to do after 10 seconds of doing nothing (was 35), and says how long the wait is ("Next harvest in about 2 min."). The livelier things come first: fishing, making goods at the mill, serving buyers, the order board, the villagers, compost, then chopping wood.
+
+### Save
+- **Schema 13 → 14** (explicit, tested): main quests are kept by their place in the list, so a farm that was on the removed quest moves on to the next one with its progress at 0; a farm past it keeps its place; a farm before it is unchanged. Nothing else changes. Buyers, the perfect streak and a sowing in progress are not saved.
+
+### Tests
+- Unit: the village (earth inside and grass outside, the farm and the market inside, the meadow, the woodlot and the old shrine outside; every road off the water and the paddies and through the villagers' roads home; every lamp beside a road and clear of everything on the farm; a gapura on each main road at the edge, its pillars off the road; the boundary stones; lamps and gapura giving way to a building saved before, and coming back when it moves; placement rules unchanged so saved buildings always load). Sowing's slower swing and head starts by seeds lost. Buyers of each kind (when they come, what they ask, patience, tips, refusals, the bulk bonus, paid in one go). The perfect streak. The wait (time to the next harvest, the order of suggestions, when it counts as waiting).
+- Integration: the schema 14 migration (before, on, past and after the removed quest).
+- End-to-end on a computer and a phone on its side (`e2e/v113.spec.ts`): a missed seed lost and the hole tried again, a smaller head start, out of seeds ends it; sowing by pressing E in time and by tapping the row in time (the presses timed in the page against the swing); street lamps lighting up at night and going dark by day; the top bar with only coins and the weather, the level and the save in the Menu; a bulk buyer and its bonus; a buyer in a hurry served by taps; the wait said while crops grow. Older specs: the sowing helper now times each press over its hole; the torch test shares its light with the lamps.
+
+## [1.12.0] — 2026-12-18 — A cleaner screen, a short tutorial, and doing it yourself: sowing, serving buyers, making goods by hand (branch `feature/v1.12-interaktif`, on top of v1.11)
+
+From the owner's mentor, in two rounds. First: too many buttons on the screen (put them in a menu), a tutorial that is too long (make it mandatory, only the core, words in one place, say to choose the seed before planting), and the game should be played upright, truly for phones (built, then turned back at the owner's call: the game stays sideways). Then, after trying it: the flow still confuses, the gameplay feels automatic and samey, selling and milling are just pressing a button, and achievement messages pile down the screen. The owner chose: only the backpack on screen and the rest in a Menu; the game played sideways (a phone held upright is asked to turn, a computer fills its window); the tutorial's words under the top bar; all of it in one v1.12; serving buyers at the stall; a different hand task per kind of work; the old quick ways kept but costing something.
+
+### Changed: fewer buttons, one layout
+- One layout for phones and computers, played **sideways** as before (a phone held upright is still asked to turn). On a computer the round action button carries its key (E) and the tools their numbers; W A S D walk, so there is no joystick there.
+- **Fewer buttons.** On the right of the top bar only the **backpack** and the **Menu (☰)** are left. The Menu (it pauses the game) holds the **Guide**, the **Journal** (its badge shows on the Menu button), **Build** and **Settings**, plus Replay the tutorial and Save and return to title.
+- Under the top bar, on the left, one column of cards (the tutorial, fishing, sowing, the quest card and a tip); on the right the plot's card; along the bottom the joystick (on a touch screen), the seven tools and the action button. On a phone on its side, the quest card steps aside while the tutorial, fishing or sowing needs the room. The region's name is no longer repeated in the top bar. Panel rows keep the item's name on its own line, with prices under it. The stall and the hand tasks are laid out across the width, so on a phone on its side nothing has to be scrolled to.
+
+### Changed: a short tutorial that can't be skipped
+- Seven things to do, between a welcome and a closing card: walk, **hoe** (pick the Hoe first), **choose your seeds** (Seeds opens its list: pick corn), **plant** (sow), **water** (pick Water first), **harvest** ("Skip the wait" ripens the corn at once), **sell** at the market stall. Everything else (the barn, the journal, building, rice, fishing…) is left for the player to find, with the quest card and the Guide.
+- The tutorial's words are always in the same place, under the top bar, short and exact ("Step 3 of 7 · Choose your seeds: Tap Seeds and choose corn from the list."). A ring shows the tool to pick, then the place. There is no skip button. It can be replayed from the Menu.
+- The closing card: "Grow, make, sell, expand. Your next goal is in the card at the top; the rest is in ☰."
+
+### Added: sowing, a seed at a time
+- Planting starts a **sowing**: a seed swings along a row of three holes; press the action button (or E, or tap the row) as it passes over the glowing hole, three times. All three in their holes: the crop gets a head start (12% of its growing time); two: 5%. Every sowing plants. Walking off stops it with nothing used.
+
+### Added: serving buyers at the market stall
+- The stall's first tab is **Serve buyers**. One buyer at a time asks for some of what you have ("I'd like 3 corn, please. 9 each?"). Tap the crate of what they want once per piece to put it on the **scale**, then **Hand over**. **Ask for more** raises their offer while their face looks pleased; when they look unsure, asking again makes them cross, and a second time they walk off. Served quickly (within 14 s) they tip 10%; kept waiting too long (32 s) they leave. **Not today** sends one away. Buyers want harvest, fish and products, the day's wanted item most often.
+- **Tengkulak** (second tab): sells everything of a kind at once, as "Sell all" did, but at 70% of the day's price. The day's price, its trend and the usual one are shown beside it. **Buy** (third tab): seeds and compost, unchanged.
+
+### Added: making goods by hand
+- In the mill and every workshop, **Make** starts a short task, different by recipe: **pound** in the lesung (tap when the pestle is at the top: milled rice, wedang jahe, coffee, spice mix), **turn** the millstone (go round steadily: corn flour, chili powder, jam, es buah, dodol), **grind** on the cobek (swipe side to side in an easy rhythm: sambal, jamu), **keep the fire right** (hold to fan, let go when hot: tomato sauce, marning, banana chips, dried tea, vanilla, candied salak). On a keyboard: E or Space, the mouse, ← and →.
+- The batch goes straight into the backpack (or the barn); **a great job makes one extra**. "Make another" or "Done" after each. **Queue** still leaves it to the building, at its own pace and with no bonus.
+
+### Changed: one message at a time; the flow said plainly
+- Messages (a quest done, a level, a sale) appear **one at a time** in one place above the controls, with "+2" when more wait, instead of stacking down the screen.
+- The Guide opens with **how the game goes**: Grow › Make › Sell › Expand. The main quest "The millstone turns" now asks to make two products (by hand or queued). The Guide's texts follow the new buttons and ways.
+
+### Save
+- **Schema 12 → 13** (explicit, tested): the tutorial's progress is mapped onto the new core tutorial. A finished or skipped tutorial stays finished; one in the middle carries on at the first core step not yet done. Nothing else changes. Buyers, sowing and hand tasks in progress are not saved; a sowing's head start is a planting time moved back.
+
+### Tests
+- Unit: the core tutorial (order, texts within 90 characters, events done early, every old save's step mapped); the hand tasks' rules (pounding hits, misses and ignored taps; turns in either direction, too fast is rough, going back counts nothing; grinding rhythm; the fire's band, burning, long frames; sowing's swing, holes and head start); buyers (what they ask for, picking, asking more until they leave, tips, the sale, the tengkulak's price); making by hand (into the backpack or the barn, one extra for great, refused without ingredients or the building, with a full queue).
+- Integration: every migration test now also checks the tutorial mapped to schema 13; a real save written by the v1.11 build in the middle of the tutorial.
+- End-to-end on a computer (1280×720) and a phone on its side (Pixel 7 landscape): the core tutorial played through to serving the first buyer; sowing (head start, walking off); serving buyers, asking too much, the tengkulak; pounding with E and by taps, turning with the mouse, grinding with arrow keys (great and rough), keeping the fire; messages one at a time; every older test moved to the Menu, the core tutorial and the new ways.
+
 ## [1.11.0] — 2026-12-16 — Fishing you can feel: a tug of war, the catch shown, keep it or let it go (branch `feature/v1.11-tarik-ikan`, on top of v1.10)
 
 Asked for by the owner after trying v1.10 on his phone: catching a fish should not drop it straight into the bag. There should be a pulling back and forth, the fish shown first, and a choice to keep it or let it go. Of three ways to pull (hold and let go, tap quickly, or the v1.10 needle with an animation), he chose hold and let go.

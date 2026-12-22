@@ -28,6 +28,17 @@ const FOCUS_HEIGHT = 0.9;
  * Hybrid third-person camera: follows the player, orbits freely on drag/swipe, zooms on
  * wheel/pinch, and pulls in when a building would block the view.
  */
+/**
+ * The camera's vertical field of view for a screen's width over height (v1.12): 50° on a wide
+ * screen, opening up to 66° on a tall one (about 0.46: a narrow window, say), so that from side
+ * to side it still shows nearly as much (wider would bend the edges).
+ */
+export function verticalFov(aspect: number): number {
+  if (aspect >= 1) return 50;
+  const t = Math.min(1, (1 - aspect) / 0.54);
+  return 50 + 16 * t;
+}
+
 export class CameraRig {
   readonly camera: THREE.PerspectiveCamera;
   yaw = Math.PI;
@@ -57,6 +68,13 @@ export class CameraRig {
   private shotReturn: { pitch: number; distance: number } | null = null;
   sensitivity = 1;
   invertY = false;
+  /**
+   * v1.14: how far to move the picture, as shares of its width and height (positive: left and
+   * up), so what the camera looks at stays in view beside a panel (the market stall's, down the
+   * left: −0.25, the picture moved right).
+   */
+  screenShift = { x: 0, y: 0 };
+  private shift = { x: 0, y: 0 };
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 600);
@@ -64,6 +82,9 @@ export class CameraRig {
 
   setAspect(aspect: number): void {
     this.camera.aspect = aspect;
+    // v1.12: on a tall, narrow screen a wider vertical view keeps enough of the farm in sight
+    // from side to side; a wide screen (the game is played sideways) keeps the usual 50°.
+    this.camera.fov = verticalFov(aspect);
     this.camera.updateProjectionMatrix();
   }
 
@@ -170,6 +191,13 @@ export class CameraRig {
       this.camera.position.y = ground;
       this.camera.lookAt(this.aim(this.tmp));
     }
+
+    // The picture eases aside for a panel beside or below it, and back.
+    const k = damp(6, dt);
+    this.shift.x += (this.screenShift.x - this.shift.x) * k;
+    this.shift.y += (this.screenShift.y - this.shift.y) * k;
+    if (Math.abs(this.shift.x) > 0.002 || Math.abs(this.shift.y) > 0.002) this.camera.setViewOffset(1000, 1000, this.shift.x * 1000, this.shift.y * 1000, 1000, 1000);
+    else if (this.camera.view?.enabled) this.camera.clearViewOffset();
   }
 
   private measure(target: THREE.Vector3, occluders: readonly THREE.Object3D[]): number {

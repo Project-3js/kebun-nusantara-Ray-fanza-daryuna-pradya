@@ -52,7 +52,9 @@ interface PlaceDef {
 
 const FACILITY_TEXT = {
   barn: { name: mark('Barn'), what: mark('Store your harvest here so your backpack never fills up.'), lift: 4.3, hint: 5 },
-  market: { name: mark('Market Stall'), what: mark('Sell your harvest for coins and buy seeds. Prices change every day.'), lift: 3.4, hint: 5 },
+  market: { name: mark('Market Stall'), what: mark('Stand behind Bu Sari’s stall and serve the buyers who come, or sell in bulk to the tengkulak. Prices change every day.'), lift: 3.4, hint: 5 },
+  // v1.14: buying moved to its own kiosk, across the road in the market square.
+  'seed-shop': { name: mark('Seed Kiosk'), what: mark('Buy seeds and compost here.'), lift: 3.4, hint: 5 },
   'order-board': { name: mark('Order Board'), what: mark('Villagers ask for goods here. Deliver them for coins and XP.'), lift: 3.0, hint: 4 },
   'corn-mill': { name: mark('Mill'), what: mark('Turns paddy into rice, corn into flour and chili into powder, which sell for more.'), lift: 4.6, hint: 6 },
   'sambal-kitchen': { name: mark('Sambal Kitchen'), what: mark('Cooks sambal, sauces and snacks from your harvest.'), lift: 4.3, hint: 6 },
@@ -75,6 +77,8 @@ const FIXED: readonly PlaceDef[] = [
   { id: 'well', name: mark('Well'), what: mark('Fill your watering can here.'), x: WELL.x, z: WELL.z, lift: 2.9, hintRadius: 3.6 },
   { id: 'seed-crate', name: mark('Seed crate'), what: mark('Free seeds whenever you are nearly out.'), x: SEED_CRATE_POS.x, z: SEED_CRATE_POS.z, lift: 1.9, hintRadius: 3.2 },
   { id: 'compost-bin', name: mark('Compost bin'), what: mark('Turn 4 of any crop into compost. Compost makes crops grow faster and give more.'), x: COMPOST_BIN_POS.x, z: COMPOST_BIN_POS.z, lift: 2.0, hintRadius: 3.2 },
+  // v1.14: the market square, as a whole, from the road coming in from the village.
+  { id: 'market-square', name: mark('Village Market'), what: mark('Buyers come to Bu Sari’s stall here by day; seeds are sold at the kiosk across the road.'), x: -21.4, z: 6.1, lift: 4.4, hintRadius: 3.2 },
   { id: 'warung', name: mark('Warung Mbok Ijah'), what: mark('Villagers eat and chat here. Mbok Ijah sometimes has a job for you.'), x: mbokIjah.x, z: mbokIjah.z, lift: 3.4, hintRadius: 5 },
   { id: 'sawah', name: mark('Sawah'), what: mark('Rice grows in these paddies. Rain floods them in the rainy season; in the dry season, start the water pump.'), x: SAWAH_CENTRE.x, z: SAWAH_CENTRE.z, lift: 2.0, hintRadius: 6.5 },
   { id: 'pump', name: mark('Water pump'), what: mark('Floods the dry paddies with water from the embung.'), x: PUMP.x, z: PUMP.z, lift: 2.4, hintRadius: 3.4 },

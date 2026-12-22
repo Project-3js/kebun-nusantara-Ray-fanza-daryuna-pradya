@@ -30,7 +30,7 @@ export interface GreetingContext {
 
 const BY_ACTIVITY: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   'bu-sari': {
-    stall: [mark('Fresh seeds today, Nak! And the chillies came in this morning.')],
+    stall: [mark('Buyers are coming, Nak! Bring your harvest to my stall.')],
     pack: [mark('I’m packing up for today. Come back in the morning!')],
     lunch: [mark('Even a trader has to eat. Mbok Ijah’s rice is the best.')],
   },
