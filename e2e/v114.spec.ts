@@ -17,6 +17,7 @@ type Debug = {
   market(): Line;
   player(): { x: number; z: number };
   toScreen(x: number, z: number, lift?: number): { x: number; y: number };
+  camera(): { drawnAspect: number; canvasAspect: number };
 };
 const debug = <T>(page: Page, fn: (d: Debug) => T): Promise<T> => page.evaluate(`(${fn.toString()})(window.__kebunDebug)`) as Promise<T>;
 
@@ -121,6 +122,9 @@ test('market: buyers walk in from the gapura one at a time, take their place in 
   expect(at.y).toBeLessThan(view.height - 10);
   const farmer = await debug(page, (d) => d.player());
   expect(Math.hypot(farmer.x - MARKET.seller.x, farmer.z - MARKET.seller.z)).toBeLessThan(0.3);
+  // v1.14.1: moved aside, the picture keeps the screen's shape (v1.14 drew it square, squashed).
+  const shape = await debug(page, (d) => d.camera());
+  expect(shape.drawnAspect).toBeCloseTo(shape.canvasAspect, 2);
   // The bars over the world step aside meanwhile.
   await expect(page.locator('.topbar')).toBeHidden();
 
@@ -138,6 +142,11 @@ test('market: buyers walk in from the gapura one at a time, take their place in 
   await press(page, isMobile, stall.getByRole('button', { name: 'Close' }));
   await expect(stall).toHaveCount(0);
   await expect(page.locator('.topbar')).toBeVisible();
+  // ...in the screen's shape, with nothing moved aside (v1.14 left it squashed after the stall).
+  await expect.poll(async () => {
+    const c = await debug(page, (d) => d.camera());
+    return Math.abs(c.drawnAspect - c.canvasAspect) < 0.01;
+  }).toBe(true);
   expect(errors).toEqual([]);
 });
 

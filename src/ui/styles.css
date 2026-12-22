@@ -5838,6 +5838,85 @@ input[type='range'] {
   min-height: 36px;
 }
 
+/*
+ * v1.14.1: a phone on its side with the browser's bars showing can leave under 330 px of
+ * height (QA's phone: about 860 × 290). The stall's panel then fits a buyer and the sale
+ * without scrolling: the buyer on one row (who, then what they want), the buttons side by
+ * side, smaller crates.
+ */
+@media (max-height: 330px) {
+  .dialog--sheet,
+  .dialog--wide.dialog--sheet {
+    padding: 6px 10px 4px;
+  }
+
+  .dialog--sheet .dialog__head {
+    top: 6px;
+  }
+
+  .dialog--sheet .market .segmented button {
+    min-height: 28px;
+  }
+
+  .dialog--sheet .dialog__body,
+  .dialog--sheet .stall {
+    gap: 4px 8px;
+  }
+
+  .dialog--sheet .buyer {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    padding: 4px 8px;
+  }
+
+  .dialog--sheet .buyer__who {
+    grid-column: 1;
+    grid-auto-flow: row;
+    justify-items: center;
+    gap: 2px;
+    max-width: 92px;
+    text-align: center;
+  }
+
+  .dialog--sheet .buyer__talk {
+    grid-column: 2;
+    gap: 3px;
+  }
+
+  .dialog--sheet .buyer__line {
+    padding: 4px 8px;
+  }
+
+  .dialog--sheet .scale__pan {
+    min-height: 28px;
+    padding: 3px 6px;
+  }
+
+  .dialog--sheet .scale__slot,
+  .dialog--sheet .scale__slot .item-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dialog--sheet .stall__buttons {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .dialog--sheet .stall__buttons .btn {
+    min-height: 32px;
+    padding-inline: 6px;
+  }
+
+  .dialog--sheet .stall > .crates {
+    grid-auto-columns: 50px;
+  }
+
+  .dialog--sheet .crate .item-icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 @keyframes sheet-in {
   from {
     transform: translateX(-30%);

@@ -105,3 +105,53 @@ describe('camera vertical rotation', () => {
     expect(viewDir(rig).y).toBeLessThan(-0.9);
   });
 });
+
+describe('the picture moved beside a panel (v1.14, fixed in v1.14.1)', () => {
+  /** The picture's shape as drawn: a perspective matrix's [5] over [0] is its width over height. */
+  const drawnAspect = (rig: CameraRig): number => rig.camera.projectionMatrix.elements[5]! / rig.camera.projectionMatrix.elements[0]!;
+  const run = (rig: CameraRig, frames: number): void => {
+    for (let i = 0; i < frames; i++) rig.update(DT, farmer, { lookX: 0, lookY: 0, zoom: 0 }, [], FLAT);
+  };
+
+  for (const aspect of [16 / 9, 2.2, 3.0, 0.6]) {
+    it(`keeps the screen's shape (${aspect.toFixed(2)}) while moved and after, and moves it by the share asked`, () => {
+      const rig = new CameraRig(1);
+      rig.setAspect(aspect);
+      rig.snapBehind(farmer, 0);
+      run(rig, 10);
+      const ahead = new THREE.Vector3(0, 1.5, -6);
+      rig.camera.updateMatrixWorld();
+      const before = ahead.clone().project(rig.camera);
+      expect(drawnAspect(rig)).toBeCloseTo(aspect, 6);
+
+      // The market stall's panel: the picture moves right by a quarter of the screen.
+      rig.screenShift = { x: -0.25, y: 0 };
+      run(rig, 240);
+      expect(rig.camera.view?.enabled).toBe(true);
+      expect(drawnAspect(rig)).toBeCloseTo(aspect, 6);
+      expect(rig.camera.aspect).toBeCloseTo(aspect, 6);
+      rig.camera.updateMatrixWorld();
+      const moved = ahead.clone().project(rig.camera);
+      // Screen x runs from −1 to 1: a quarter of the width is 0.5 of it.
+      expect(moved.x - before.x).toBeCloseTo(0.5, 2);
+      expect(moved.y).toBeCloseTo(before.y, 3);
+
+      // Back: no offset, and still the screen's shape (it stayed square before the fix).
+      rig.screenShift = { x: 0, y: 0 };
+      run(rig, 240);
+      expect(rig.camera.view?.enabled ?? false).toBe(false);
+      expect(rig.camera.aspect).toBeCloseTo(aspect, 6);
+      expect(drawnAspect(rig)).toBeCloseTo(aspect, 6);
+    });
+  }
+
+  it('a new screen shape while moved is taken at once', () => {
+    const rig = new CameraRig(16 / 9);
+    rig.snapBehind(farmer, 0);
+    rig.screenShift = { x: -0.25, y: 0 };
+    run(rig, 60);
+    rig.setAspect(2.6);
+    run(rig, 1);
+    expect(drawnAspect(rig)).toBeCloseTo(2.6, 6);
+  });
+});
